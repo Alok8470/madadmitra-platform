@@ -41,6 +41,22 @@ interface AuthModalProps {
   cities: string[];
 }
 
+/**
+ * 10-Second Timeout Guard to prevent infinite loading spinners on network stalls
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number = 10000,
+  timeoutMessage: string = 'Request timed out after 10 seconds. Please try again.'
+): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs)
+    ),
+  ]);
+}
+
 export default function AuthModal({
   isOpen,
   onClose,
@@ -76,13 +92,38 @@ export default function AuthModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
-  // Sync state whenever modal opens or defaults change
+  // Explicit state reset handler when switching roles
+  const switchRole = (newRole: UserRole) => {
+    setRole(newRole);
+    setLoading(false);
+    setErrorMsg('');
+    setInfoMsg('');
+  };
+
+  // Explicit state reset handler when switching modes (Sign In vs Register vs Forgot Password)
+  const switchMode = (newMode: 'login' | 'signup' | 'forgot_password') => {
+    setMode(newMode);
+    setLoading(false);
+    setErrorMsg('');
+    setInfoMsg('');
+  };
+
+  // Explicit state reset handler when closing modal
+  const handleModalClose = () => {
+    setLoading(false);
+    setErrorMsg('');
+    setInfoMsg('');
+    onClose();
+  };
+
+  // Reset state whenever modal opens or defaults change
   useEffect(() => {
+    setLoading(false);
+    setErrorMsg('');
+    setInfoMsg('');
     if (isOpen) {
       setRole(defaultRole === 'admin' ? 'customer' : defaultRole);
       setMode(defaultWorkerMode || 'login');
-      setErrorMsg('');
-      setInfoMsg('');
       setShowPassword(false);
       const defaultArea = appLocation?.replace(/\(coming soon\)/i, '').trim() || 'Raghav Nagar';
       setArea(defaultArea);
@@ -111,66 +152,92 @@ export default function AuthModal({
     }
 
     setLoading(true);
-    const res = await signInWithEmailPassword(cleanEmail, cleanPassword);
+    try {
+      const res = await withTimeout(
+        signInWithEmailPassword(cleanEmail, cleanPassword),
+        10000,
+        isHi
+          ? 'लॉगिन में 10 सेकंड से अधिक समय लगा। कृपया पुनः प्रयास करें।'
+          : 'Sign in timed out after 10 seconds. Please try again.'
+      );
 
-    if (!res.success) {
-      setLoading(false);
-      setErrorMsg(res.message);
-      return;
-    }
-
-    const userId = res.user?.id;
-    let existingProfile: UserProfile | null = null;
-
-    if (userId && !userId.startsWith('usr_')) {
-      existingProfile = await fetchUserProfileFromSupabase(userId);
-    }
-
-    if (!existingProfile) {
-      existingProfile = await fetchUserProfileByEmail(cleanEmail);
-    }
-
-    // If profile row doesn't exist yet in Supabase profiles table, generate and persist it
-    if (!existingProfile) {
-      existingProfile = {
-        id: userId || `usr_${Date.now()}`,
-        email: cleanEmail,
-        fullName: res.user?.user_metadata?.full_name || (role === 'worker' ? 'Service Partner' : 'Customer'),
-        phone: res.user?.user_metadata?.phone || '',
-        role: role,
-        city: city || 'Deoria',
-        area: area || 'Deoria (All Areas)',
-        createdAt: new Date().toISOString(),
-      };
-      await saveUserProfileToSupabase(existingProfile);
-    }
-
-    // If user is a helper, restore helper profile from public.helpers
-    if (existingProfile.role === 'worker' || role === 'worker') {
-      try {
-        const { data: helperRow } = await supabase
-          .from('helpers')
-          .select('*')
-          .or(`user_id.eq.${userId},phone.eq.${existingProfile.phone}`)
-          .maybeSingle();
-
-        if (helperRow) {
-          const mappedWorker = mapHelperRowToWorker(helperRow);
-          addWorker(mappedWorker);
-        }
-      } catch (hErr) {
-        console.warn('Helper profile auto-restore note:', hErr);
+      if (!res.success) {
+        setErrorMsg(res.message);
+        return;
       }
-    }
 
-    setLoading(false);
-    saveSession(existingProfile);
-    showToast(
-      isHi ? `स्वागत है, ${existingProfile.fullName}!` : `Welcome back, ${existingProfile.fullName}!`,
-      'success'
-    );
-    onLoginSuccess(existingProfile);
-    onClose();
+      const userId = res.user?.id;
+      let existingProfile: UserProfile | null = null;
+
+      if (userId && !userId.startsWith('usr_')) {
+        try {
+          existingProfile = await withTimeout(fetchUserProfileFromSupabase(userId), 4000);
+        } catch {
+          // non-blocking fallback
+        }
+      }
+
+      if (!existingProfile) {
+        try {
+          existingProfile = await withTimeout(fetchUserProfileByEmail(cleanEmail), 4000);
+        } catch {
+          // non-blocking fallback
+        }
+      }
+
+      // If profile row doesn't exist yet in Supabase profiles table, generate and persist it
+      if (!existingProfile) {
+        existingProfile = {
+          id: userId || `usr_${Date.now()}`,
+          email: cleanEmail,
+          fullName: res.user?.user_metadata?.full_name || (role === 'worker' ? 'Service Partner' : 'Customer'),
+          phone: res.user?.user_metadata?.phone || '',
+          role: role,
+          city: city || 'Deoria',
+          area: area || 'Deoria (All Areas)',
+          createdAt: new Date().toISOString(),
+        };
+        try {
+          await withTimeout(saveUserProfileToSupabase(existingProfile), 4000);
+        } catch (saveErr) {
+          console.warn('Profile save note:', saveErr);
+        }
+      }
+
+      // If user is a helper, restore helper profile from public.helpers
+      if (existingProfile.role === 'worker' || role === 'worker') {
+        try {
+          const { data: helperRow } = await withTimeout(
+            supabase
+              .from('helpers')
+              .select('*')
+              .or(`user_id.eq.${userId},phone.eq.${existingProfile.phone}`)
+              .maybeSingle(),
+            4000
+          );
+
+          if (helperRow) {
+            const mappedWorker = mapHelperRowToWorker(helperRow);
+            addWorker(mappedWorker);
+          }
+        } catch (hErr) {
+          console.warn('Helper profile auto-restore note:', hErr);
+        }
+      }
+
+      saveSession(existingProfile);
+      showToast(
+        isHi ? `स्वागत है, ${existingProfile.fullName}!` : `Welcome back, ${existingProfile.fullName}!`,
+        'success'
+      );
+      onLoginSuccess(existingProfile);
+      handleModalClose();
+    } catch (err: any) {
+      console.error('Sign In error:', err);
+      setErrorMsg(err?.message || (isHi ? 'साइन इन करने में त्रुटि हुई' : 'Sign in failed. Please try again.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ── 2. Register (New User) ───────────────────────────────────────────────
@@ -217,102 +284,119 @@ export default function AuthModal({
     }
 
     setLoading(true);
-    const res = await signUpWithEmailPassword(cleanEmail, cleanPassword);
+    try {
+      const res = await withTimeout(
+        signUpWithEmailPassword(cleanEmail, cleanPassword),
+        10000,
+        isHi
+          ? 'पंजीकरण में 10 सेकंड से अधिक समय लगा। कृपया पुनः प्रयास करें।'
+          : 'Registration timed out after 10 seconds. Please try again.'
+      );
 
-    if (!res.success) {
-      setLoading(false);
-      setErrorMsg(res.message);
-      return;
-    }
-
-    const userId = res.user?.id || `usr_${Date.now()}`;
-    const cleanPhone = `+91 ${cleanPhoneDigits}`;
-    const selectedArea = area.trim() || 'Deoria (All Areas)';
-
-    const newProfile: UserProfile = {
-      id: userId,
-      email: cleanEmail,
-      fullName: fullName.trim(),
-      phone: cleanPhone,
-      role: role,
-      city: city || 'Deoria',
-      area: selectedArea,
-      createdAt: new Date().toISOString(),
-    };
-
-    // Save profile to Supabase public.profiles
-    await saveUserProfileToSupabase(newProfile);
-
-    // If registered as Helper, create row in public.helpers with default unsubmitted KYC
-    if (role === 'worker') {
-      const helperId = ensureValidUuid();
-      const primaryArea = selectedArea;
-      const serviceableAreas = [primaryArea, 'Deoria (All Areas)'];
-      const validUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
-        ? userId
-        : null;
-
-      const helperPayload = {
-        id: helperId,
-        user_id: validUserId,
-        full_name: fullName.trim(),
-        phone: cleanPhone,
-        service_category: service,
-        primary_area: primaryArea,
-        serviceable_areas: serviceableAreas,
-        price_per_visit: rate || 250,
-        experience_years: experienceYears || 3,
-        is_online: true,
-        is_verified: false,
-        verification_status: 'unsubmitted' as const,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      if (isSupabaseConfigured && supabase) {
-        try {
-          await supabase.from('helpers').upsert(helperPayload);
-        } catch (hErr) {
-          console.warn('Helper signup database insert note:', hErr);
-        }
+      if (!res.success) {
+        setErrorMsg(res.message);
+        return;
       }
 
-      const newWorker: Worker = {
-        id: helperId,
-        user_id: validUserId || undefined,
-        name: fullName.trim(),
-        phone: cleanPhone,
-        service: service,
-        service_category: service,
-        rating: 5.0,
-        jobs: 0,
-        city: city || 'Deoria',
-        area: primaryArea,
-        primary_area: primaryArea,
-        serviceable_areas: serviceableAreas,
-        online: true,
-        is_online: true,
-        pricePerVisit: rate || 250,
-        avatarColor: 'bg-brand-600',
-        verified: false,
-        is_verified: false,
-        verification_status: 'unsubmitted',
-        isRealPartner: true,
-        experienceYears: experienceYears || 3,
-        badgeTag: isHi ? 'सत्यापन प्रतीक्षित' : 'KYC Pending Review',
-        about: `${SERVICE_LABELS[service]} in ${city}. Pending KYC verification with Aadhaar.`,
-      };
-      addWorker(newWorker);
-    }
+      const userId = res.user?.id || `usr_${Date.now()}`;
+      const cleanPhone = `+91 ${cleanPhoneDigits}`;
+      const selectedArea = area.trim() || 'Deoria (All Areas)';
 
-    setLoading(false);
-    saveSession(newProfile);
-    showToast(
-      isHi ? `खाता सफलतापूर्वक बन गया! स्वागत है, ${newProfile.fullName}` : `Account created successfully! Welcome, ${newProfile.fullName}`,
-      'success'
-    );
-    onLoginSuccess(newProfile);
-    onClose();
+      const newProfile: UserProfile = {
+        id: userId,
+        email: cleanEmail,
+        fullName: fullName.trim(),
+        phone: cleanPhone,
+        role: role,
+        city: city || 'Deoria',
+        area: selectedArea,
+        createdAt: new Date().toISOString(),
+      };
+
+      // Save profile to Supabase public.profiles
+      try {
+        await withTimeout(saveUserProfileToSupabase(newProfile), 4000);
+      } catch (profErr) {
+        console.warn('Profile save note:', profErr);
+      }
+
+      // If registered as Helper, create row in public.helpers with default unsubmitted KYC
+      if (role === 'worker') {
+        const helperId = ensureValidUuid();
+        const primaryArea = selectedArea;
+        const serviceableAreas = [primaryArea, 'Deoria (All Areas)'];
+        const validUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+          ? userId
+          : null;
+
+        const helperPayload = {
+          id: helperId,
+          user_id: validUserId,
+          full_name: fullName.trim(),
+          phone: cleanPhone,
+          service_category: service,
+          primary_area: primaryArea,
+          serviceable_areas: serviceableAreas,
+          price_per_visit: rate || 250,
+          experience_years: experienceYears || 3,
+          is_online: true,
+          is_verified: false,
+          verification_status: 'unsubmitted' as const,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        if (isSupabaseConfigured && supabase) {
+          try {
+            await withTimeout(supabase.from('helpers').upsert(helperPayload), 4000);
+          } catch (hErr) {
+            console.warn('Helper signup database insert note:', hErr);
+          }
+        }
+
+        const newWorker: Worker = {
+          id: helperId,
+          user_id: validUserId || undefined,
+          name: fullName.trim(),
+          phone: cleanPhone,
+          service: service,
+          service_category: service,
+          rating: 5.0,
+          jobs: 0,
+          city: city || 'Deoria',
+          area: primaryArea,
+          primary_area: primaryArea,
+          serviceable_areas: serviceableAreas,
+          online: true,
+          is_online: true,
+          pricePerVisit: rate || 250,
+          avatarColor: 'bg-brand-600',
+          verified: false,
+          is_verified: false,
+          verification_status: 'unsubmitted',
+          isRealPartner: true,
+          experienceYears: experienceYears || 3,
+          badgeTag: isHi ? 'सत्यापन प्रतीक्षित' : 'KYC Pending Review',
+          about: `${SERVICE_LABELS[service]} in ${city}. Pending KYC verification with Aadhaar.`,
+        };
+        addWorker(newWorker);
+      }
+
+      saveSession(newProfile);
+      showToast(
+        isHi
+          ? `खाता सफलतापूर्वक बन गया! स्वागत है, ${newProfile.fullName}`
+          : `Account created successfully! Welcome, ${newProfile.fullName}`,
+        'success'
+      );
+      onLoginSuccess(newProfile);
+      handleModalClose();
+    } catch (err: any) {
+      console.error('Sign Up error:', err);
+      setErrorMsg(err?.message || (isHi ? 'पंजीकरण में त्रुटि हुई' : 'Registration failed. Please try again.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ── 3. Forgot Password Request ───────────────────────────────────────────
@@ -328,13 +412,27 @@ export default function AuthModal({
     }
 
     setLoading(true);
-    const res = await sendPasswordResetEmail(cleanEmail);
-    setLoading(false);
+    try {
+      const res = await withTimeout(
+        sendPasswordResetEmail(cleanEmail),
+        10000,
+        isHi
+          ? 'अनुरोध में 10 सेकंड से अधिक समय लगा। कृपया पुनः प्रयास करें।'
+          : 'Reset link request timed out after 10 seconds. Please try again.'
+      );
 
-    if (res.success) {
-      setInfoMsg(res.message);
-    } else {
-      setErrorMsg(res.message);
+      if (res.success) {
+        setInfoMsg(res.message);
+      } else {
+        setErrorMsg(res.message);
+      }
+    } catch (err: any) {
+      console.error('Forgot password error:', err);
+      setErrorMsg(
+        err?.message || (isHi ? 'रीसेट लिंक भेजने में त्रुटि हुई' : 'Failed to send reset email. Please try again.')
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -350,7 +448,7 @@ export default function AuthModal({
       : isHi ? 'ग्राहक लॉगिन' : 'Customer Sign In';
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={modalTitle}>
+    <Modal isOpen={isOpen} onClose={handleModalClose} title={modalTitle}>
       <div>
         {/* Header Branding */}
         <div className="text-center">
@@ -382,11 +480,7 @@ export default function AuthModal({
           <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
             <button
               type="button"
-              onClick={() => {
-                setRole('customer');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
+              onClick={() => switchRole('customer')}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
                 role === 'customer'
                   ? 'bg-white text-slate-900 shadow-sm font-extrabold'
@@ -398,11 +492,7 @@ export default function AuthModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setRole('worker');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
+              onClick={() => switchRole('worker')}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
                 role === 'worker'
                   ? 'bg-white text-slate-900 shadow-sm font-extrabold'
@@ -420,11 +510,7 @@ export default function AuthModal({
           <div className="mt-2.5 flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold">
             <button
               type="button"
-              onClick={() => {
-                setMode('login');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
+              onClick={() => switchMode('login')}
               className={`flex-1 py-1.5 rounded-lg transition-all text-center ${
                 mode === 'login'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
@@ -435,11 +521,7 @@ export default function AuthModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode('signup');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
+              onClick={() => switchMode('signup')}
               className={`flex-1 py-1.5 rounded-lg transition-all text-center ${
                 mode === 'signup'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
@@ -495,11 +577,7 @@ export default function AuthModal({
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('forgot_password');
-                    setErrorMsg('');
-                    setInfoMsg('');
-                  }}
+                  onClick={() => switchMode('forgot_password')}
                   className="text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline transition-colors"
                 >
                   {isHi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}
@@ -547,11 +625,7 @@ export default function AuthModal({
             <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setMode('signup');
-                  setErrorMsg('');
-                  setInfoMsg('');
-                }}
+                onClick={() => switchMode('signup')}
                 className="text-xs text-slate-500 hover:text-slate-800 font-medium"
               >
                 {isHi ? 'खाता नहीं है? ' : "Don't have an account? "}
@@ -766,11 +840,7 @@ export default function AuthModal({
             <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                  setInfoMsg('');
-                }}
+                onClick={() => switchMode('login')}
                 className="text-xs text-slate-500 hover:text-slate-800 font-medium"
               >
                 {isHi ? 'पहले से खाता है? ' : 'Already have an account? '}
@@ -828,11 +898,7 @@ export default function AuthModal({
             <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                  setInfoMsg('');
-                }}
+                onClick={() => switchMode('login')}
                 className="text-xs font-semibold text-slate-600 hover:text-brand-600 transition-colors"
               >
                 {isHi ? '← साइन इन पर वापस जाएं' : '← Back to Sign In'}
