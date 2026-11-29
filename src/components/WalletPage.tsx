@@ -1,179 +1,552 @@
-import { useState } from 'react';
-import { ArrowLeft, Wallet, Landmark, ArrowDownRight, Clock, ShieldCheck, PlusCircle, Sparkles } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  ArrowLeft,
+  Wallet,
+  Landmark,
+  ArrowDownRight,
+  Clock,
+  ShieldCheck,
+  PlusCircle,
+  Sparkles,
+  CheckCircle2,
+  Edit2,
+  Trash2,
+  AlertCircle,
+  Receipt,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { saveUserUpiIdToSupabase, saveSession } from '../services/authService';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
+import Modal from './Modal';
+
+function formatReceiptDate(dateStr?: string): string {
+  if (!dateStr) return 'Recently';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return dateStr;
+  }
+}
 
 export default function WalletPage() {
-    const { currentUser, setView } = useApp();
-    const [sikkeBalance, setSikkeBalance] = useState(5);
+  const { currentUser, setCurrentUser, setView, bookings, showToast } = useApp();
+  const [sikkeBalance, setSikkeBalance] = useState(5);
 
-    if (!currentUser) {
-        return (
-            <div className="mx-auto max-w-4xl px-4 py-20 text-center animate-fade-in">
-                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-50 text-brand-600 mb-4">
-                    <Wallet className="h-8 w-8" />
-                </div>
-                <h2 className="font-display text-2xl font-extrabold text-slate-900">Sign in to view Wallet</h2>
-                <p className="mt-2 text-slate-500">Manage your earnings, lead tokens, and refund protections.</p>
-                <button onClick={() => setView('home')} className="btn-primary mt-6">Back to Home</button>
-            </div>
-        );
+  // Receipts State
+  const [receipts, setReceipts] = useState<any[]>([]);
+  const [receiptsLoading, setReceiptsLoading] = useState(true);
+
+  // UPI Management State
+  const [isUpiModalOpen, setIsUpiModalOpen] = useState(false);
+  const [inputUpi, setInputUpi] = useState('');
+  const [upiError, setUpiError] = useState('');
+  const [savingUpi, setSavingUpi] = useState(false);
+
+  // Load Real Receipts from Supabase & App Context
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let isMounted = true;
+    async function loadReceipts() {
+      setReceiptsLoading(true);
+      const cleanPhone = currentUser?.phone?.replace(/\D/g, '').slice(-10);
+
+      // 1. Query Supabase bookings table
+      if (isSupabaseConfigured && supabase) {
+        try {
+          let query = supabase
+            .from('bookings')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+          if (currentUser.id && !currentUser.id.startsWith('usr_')) {
+            query = query.or(`customer_id.eq.${currentUser.id},customer_phone.ilike.%${cleanPhone}%`);
+          } else if (cleanPhone) {
+            query = query.ilike('customer_phone', `%${cleanPhone}%`);
+          }
+
+          const { data, error } = await query;
+          if (!error && data && data.length > 0 && isMounted) {
+            setReceipts(data);
+            setReceiptsLoading(false);
+            return;
+          }
+        } catch (err) {
+          console.warn('Error fetching Supabase receipts:', err);
+        }
+      }
+
+      // 2. Fall back to local app context bookings
+      if (isMounted) {
+        const userBookings = (bookings || []).filter((b) => {
+          const bPhone = b.customerPhone?.replace(/\D/g, '').slice(-10);
+          return (
+            (cleanPhone && bPhone === cleanPhone) ||
+            b.customerId === currentUser.id
+          );
+        });
+        setReceipts(userBookings);
+        setReceiptsLoading(false);
+      }
     }
 
-    const isWorker = currentUser.role === 'worker';
+    loadReceipts();
 
+    return () => {
+      isMounted = false;
+    };
+  }, [currentUser, bookings]);
+
+  // UPI Validation helper
+  const validateUpi = (val: string) => {
+    const clean = val.trim().toLowerCase();
+    const upiRegex = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
+    return upiRegex.test(clean);
+  };
+
+  const openUpiModal = () => {
+    setInputUpi(currentUser?.upi_id || '');
+    setUpiError('');
+    setIsUpiModalOpen(true);
+  };
+
+  const handleSaveUpi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpiError('');
+    const clean = inputUpi.trim().toLowerCase();
+
+    if (!clean) {
+      setUpiError('Please enter a valid UPI ID (e.g. name@okaxis)');
+      return;
+    }
+
+    if (!validateUpi(clean)) {
+      setUpiError('Invalid UPI ID format. Example: yourname@okaxis, 9876543210@paytm');
+      return;
+    }
+
+    setSavingUpi(true);
+    await saveUserUpiIdToSupabase(currentUser?.id || '', clean);
+    setSavingUpi(false);
+
+    if (currentUser) {
+      const updatedUser = { ...currentUser, upi_id: clean };
+      saveSession(updatedUser);
+      setCurrentUser(updatedUser);
+    }
+
+    setIsUpiModalOpen(false);
+    showToast('UPI ID saved successfully!', 'success');
+  };
+
+  const handleRemoveUpi = async () => {
+    if (!currentUser) return;
+    if (!confirm('Are you sure you want to remove your saved UPI ID?')) return;
+
+    setSavingUpi(true);
+    await saveUserUpiIdToSupabase(currentUser.id, '');
+    setSavingUpi(false);
+
+    const updatedUser = { ...currentUser, upi_id: '' };
+    saveSession(updatedUser);
+    setCurrentUser(updatedUser);
+    showToast('UPI ID removed', 'info');
+  };
+
+  if (!currentUser) {
     return (
-        <div className="pb-28 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-8">
-                <div className="flex items-center gap-4">
-                    <button onClick={() => setView(isWorker ? 'worker' : 'home')} className="p-2 rounded-full hover:bg-slate-100 text-slate-600 transition-colors">
-                        <ArrowLeft className="h-5 w-5" />
-                    </button>
-                    <div>
-                        <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                            {isWorker ? 'Lead Sikka & Earnings' : 'Madad Wallet & Suraksha'}
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-500">
-                            {isWorker ? 'Manage your lead tokens (सिक्के) and direct customer earnings' : 'Manage your warranty escrow, refunds, and booking coins'}
-                        </p>
-                    </div>
-                </div>
+      <div className="mx-auto max-w-4xl px-4 py-20 text-center animate-fade-in">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-50 text-brand-600 mb-4 shadow-soft">
+          <Wallet className="h-8 w-8" />
+        </div>
+        <h2 className="font-display text-2xl font-extrabold text-slate-900">Sign in to view Wallet</h2>
+        <p className="mt-2 text-slate-500">Manage your earnings, lead tokens, and refund protections.</p>
+        <button onClick={() => setView('home')} className="btn-primary mt-6">
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
+  const isWorker = currentUser.role === 'worker';
+  const savedUpiId = currentUser.upi_id || '';
+
+  return (
+    <div className="pb-28 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setView(isWorker ? 'worker' : 'home')}
+            className="p-2 rounded-full hover:bg-slate-100 text-slate-600 transition-colors"
+            aria-label="Back"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+              {isWorker ? 'Lead Sikka & Earnings' : 'Madad Wallet & Suraksha'}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              {isWorker
+                ? 'Manage your lead tokens (सिक्के) and direct customer earnings'
+                : 'Manage your warranty escrow, refund protections, and saved UPI'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {isWorker ? (
+        // ---------------- WORKER WALLET VIEW (SIKKA TOKEN MODEL) ----------------
+        <div className="space-y-6 w-full max-w-full">
+          {/* SIKKA TOKENS CARD */}
+          <div className="card bg-gradient-to-br from-amber-600 via-amber-700 to-amber-900 p-4 sm:p-8 text-white relative overflow-hidden shadow-xl w-full max-w-full">
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div>
+                <span className="text-amber-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4" /> Active Lead Tokens (सिक्के)
+                </span>
+                <h2 className="font-display text-4xl sm:text-5xl font-black mt-1 text-white">
+                  {sikkeBalance} <span className="text-amber-200 text-2xl">सिक्के</span>
+                </h2>
+                <p className="text-amber-100 text-xs mt-2 max-w-md">
+                  1 सिक्का = 1 ग्राहक का काम (₹10)। ग्राहक से मिलने वाला 100% नकद आपका है।
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={() => {
+                    setSikkeBalance((prev) => prev + 10);
+                    showToast('10 सिक्के सफलतापूर्वक जोड़े गए! ₹100 UPI द्वारा प्राप्त हुए।', 'success');
+                  }}
+                  className="btn bg-white text-slate-950 hover:bg-amber-50 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm"
+                >
+                  <PlusCircle className="h-4 w-4 text-amber-600" />
+                  <span>10 सिक्के खरीदें (₹100)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* DIRECT CASH COLLECTION EXPLANATION */}
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+            <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="text-xs text-emerald-900 leading-relaxed">
+              <strong>100% Direct Settlement Policy: </strong>
+              MadadMitra does NOT deduct 20-30% from your hard work. Customers pay the service fee directly to you in physical cash or via your personal QR code upon End OTP confirmation.
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="card p-5 border border-slate-100">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 mb-3">
+                <Wallet className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Direct Cash Earned</p>
+              <p className="font-display text-xl font-bold text-slate-900 mt-1">₹8,450</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Retained directly from customers</p>
+            </div>
+            <div className="card p-5 border border-slate-100">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600 mb-3">
+                <Clock className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Sikke Used This Month</p>
+              <p className="font-display text-xl font-bold text-slate-900 mt-1">14 Leads</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Platform fee paid: ₹140</p>
+            </div>
+          </div>
+
+          {/* Bank / UPI Details */}
+          <div className="card p-6 border border-slate-100">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900">Registered UPI ID for Customer Transfers</h3>
+              <button onClick={openUpiModal} className="text-xs font-bold text-brand-600 hover:underline">
+                {savedUpiId ? 'Edit' : 'Update'}
+              </button>
+            </div>
+            <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 border border-slate-200">
+              <div className="grid h-12 w-12 place-items-center rounded-xl bg-white shadow-sm border border-slate-100">
+                <Landmark className="h-6 w-6 text-slate-700" />
+              </div>
+              <div>
+                <p className="font-bold text-slate-900">PhonePe / GPay Primary UPI</p>
+                <p className="text-xs text-slate-600 font-mono mt-0.5">
+                  {savedUpiId || `${currentUser.phone}@ybl`}
+                </p>
+              </div>
+              <span className="badge bg-emerald-100 text-emerald-700 font-bold ml-auto text-[10px]">Active</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        // ---------------- CUSTOMER WALLET VIEW ----------------
+        <div className="space-y-6">
+          {/* Madad Suraksha & Protection Card */}
+          <div className="card bg-gradient-to-r from-slate-900 to-slate-800 p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 mb-1 uppercase tracking-wider">
+              <ShieldCheck className="h-4 w-4" /> Madad Suraksha Protection Status
+            </div>
+            <h2 className="font-display text-4xl sm:text-5xl font-extrabold flex items-center gap-3">
+              <span>Active</span>
+              <span className="text-emerald-400 text-3xl font-black">✓</span>
+            </h2>
+            <p className="text-slate-300 text-xs sm:text-sm mt-2 max-w-lg leading-relaxed">
+              Every booking made via MadadMitra includes our <strong>Flat ₹10 Platform & Suraksha Fee</strong>, unlocking a <strong>7-Day Re-work Guarantee</strong> and up to <strong>₹1,500 property damage escrow buffer</strong>.
+            </p>
+          </div>
+
+          {/* 3. Fast UPI & Cards with REAL Saveable UPI ID */}
+          <div className="card p-6 border border-slate-100 shadow-soft">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-bold text-slate-900">Fast UPI & Cards</h3>
+                <p className="text-xs text-slate-500">Your preferred payment method for instant 1-click ₹10 checkout</p>
+              </div>
+              <button
+                onClick={openUpiModal}
+                className="btn-ghost text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1.5 py-1.5 px-3 rounded-xl border border-brand-200 bg-brand-50/50 hover:bg-brand-50"
+              >
+                {savedUpiId ? (
+                  <>
+                    <Edit2 className="h-3.5 w-3.5" />
+                    <span>Edit UPI</span>
+                  </>
+                ) : (
+                  <>
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span>+ Add New</span>
+                  </>
+                )}
+              </button>
             </div>
 
-            {isWorker ? (
-                // ---------------- WORKER WALLET VIEW (SIKKA TOKEN MODEL) ----------------
-                <div className="space-y-6 w-full max-w-full">
-                    {/* SIKKA TOKENS CARD */}
-                    <div className="card bg-gradient-to-br from-amber-600 via-amber-700 to-amber-900 p-4 sm:p-8 text-white relative overflow-hidden shadow-xl w-full max-w-full">
-                        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                            <div>
-                                <span className="text-amber-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                    <Sparkles className="h-4 w-4" /> Active Lead Tokens (सिक्के)
-                                </span>
-                                <h2 className="font-display text-4xl sm:text-5xl font-black mt-1 text-white">
-                                    {sikkeBalance} <span className="text-amber-200 text-2xl">सिक्के</span>
-                                </h2>
-                                <p className="text-amber-100 text-xs mt-2 max-w-md">
-                                    1 सिक्का = 1 ग्राहक का काम (₹10)। ग्राहक से मिलने वाला 100% नकद आपका है।
-                                </p>
-                            </div>
-                            <div className="flex flex-col sm:flex-row gap-2">
-                                <button
-                                    onClick={() => {
-                                        setSikkeBalance(prev => prev + 10);
-                                        alert('10 सिक्के सफलतापूर्वक जोड़े गए! ₹100 UPI द्वारा प्राप्त हुए।');
-                                    }}
-                                    className="btn bg-white text-slate-950 hover:bg-amber-50 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm"
-                                >
-                                    <PlusCircle className="h-4 w-4 text-amber-600" />
-                                    <span>10 सिक्के खरीदें (₹100)</span>
-                                </button>
-                            </div>
-                        </div>
+            {savedUpiId ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-slate-50 to-emerald-50/40 p-4 border border-emerald-200/80">
+                <div className="flex items-center gap-3.5">
+                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-white shadow-xs border border-emerald-200 text-sm font-black text-brand-700">
+                    UPI
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-slate-900 text-sm">Instant PhonePe / Google Pay / Paytm</p>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+                        <Check className="h-3 w-3 text-emerald-600" /> Preferred
+                      </span>
                     </div>
-
-                    {/* DIRECT CASH COLLECTION EXPLANATION */}
-                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-                        <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
-                        <div className="text-xs text-emerald-900 leading-relaxed">
-                            <strong>100% Direct Settlement Policy: </strong>
-                            MadadMitra does NOT deduct 20-30% from your hard work. Customers pay the service fee directly to you in physical cash or via your personal QR code upon End OTP confirmation.
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="card p-5 border border-slate-100">
-                            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 mb-3">
-                                <Wallet className="h-5 w-5" />
-                            </div>
-                            <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Direct Cash Earned</p>
-                            <p className="font-display text-xl font-bold text-slate-900 mt-1">₹8,450</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Retained directly from customers</p>
-                        </div>
-                        <div className="card p-5 border border-slate-100">
-                            <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600 mb-3">
-                                <Clock className="h-5 w-5" />
-                            </div>
-                            <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Sikke Used This Month</p>
-                            <p className="font-display text-xl font-bold text-slate-900 mt-1">14 Leads</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Platform fee paid: ₹140</p>
-                        </div>
-                    </div>
-
-                    {/* Bank / UPI Details */}
-                    <div className="card p-6 border border-slate-100">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-bold text-slate-900">Registered UPI ID for Customer Transfers</h3>
-                            <button className="text-xs font-bold text-brand-600">Update</button>
-                        </div>
-                        <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 border border-slate-200">
-                            <div className="grid h-12 w-12 place-items-center rounded-xl bg-white shadow-sm border border-slate-100">
-                                <Landmark className="h-6 w-6 text-slate-700" />
-                            </div>
-                            <div>
-                                <p className="font-bold text-slate-900">PhonePe / GPay Primary UPI</p>
-                                <p className="text-xs text-slate-500 font-mono mt-0.5">{currentUser.phone}@ybl</p>
-                            </div>
-                            <span className="badge bg-emerald-100 text-emerald-700 font-bold ml-auto text-[10px]">Active</span>
-                        </div>
-                    </div>
+                    <p className="text-xs font-mono font-bold text-slate-700 mt-1 select-all">{savedUpiId}</p>
+                  </div>
                 </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <button
+                    onClick={openUpiModal}
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white transition-colors"
+                    title="Edit UPI ID"
+                  >
+                    <Edit2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={handleRemoveUpi}
+                    className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                    title="Remove UPI ID"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             ) : (
-                // ---------------- CUSTOMER WALLET VIEW ----------------
-                <div className="space-y-6">
-                    {/* Madad Suraksha & Protection Card */}
-                    <div className="card bg-gradient-to-r from-slate-900 to-slate-800 p-6 sm:p-8 text-white">
-                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 mb-1 uppercase tracking-wider">
-                            <ShieldCheck className="h-4 w-4" /> Madad Suraksha Protection Status
-                        </div>
-                        <h2 className="font-display text-4xl sm:text-5xl font-extrabold">Active ✓</h2>
-                        <p className="text-slate-300 text-xs mt-2 max-w-sm leading-relaxed">
-                            Every booking made via MadadMitra includes a <strong>7-Day Re-work Guarantee</strong> and up to <strong>₹1,500 property damage buffer</strong>.
-                        </p>
-                    </div>
-
-                    {/* Saved Payment Methods */}
-                    <div className="card p-6 border border-slate-100">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-bold text-slate-900">Fast UPI & Cards</h3>
-                            <button className="text-xs font-bold text-brand-600 flex items-center gap-1">
-                                <PlusCircle className="h-3.5 w-3.5" /> Add New
-                            </button>
-                        </div>
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 border border-slate-200">
-                                <div className="grid h-10 w-10 place-items-center rounded-xl bg-white shadow-sm border border-slate-100 text-lg font-bold text-brand-700">
-                                    UPI
-                                </div>
-                                <div>
-                                    <p className="font-bold text-slate-900 text-sm">Instant PhonePe / Google Pay</p>
-                                    <p className="text-xs text-slate-500 mt-0.5">{currentUser.phone}@upi</p>
-                                </div>
-                                <span className="badge bg-emerald-100 text-emerald-700 ml-auto text-[10px] font-bold">Preferred</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Transaction History */}
-                    <div className="card p-6 border border-slate-100">
-                        <h3 className="font-bold text-slate-900 mb-4">Recent In-App Protection Receipts</h3>
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600">
-                                        <ArrowDownRight className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-slate-900 text-sm">Madad Suraksha Fee</p>
-                                        <p className="text-xs text-slate-500">Electrician Service • Yesterday</p>
-                                    </div>
-                                </div>
-                                <span className="font-bold text-slate-900">₹15</span>
-                            </div>
-                        </div>
-                    </div>
+              <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-6 text-center">
+                <div className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-500 mb-2">
+                  <Landmark className="h-5 w-5" />
                 </div>
+                <h4 className="text-sm font-bold text-slate-800">No UPI ID saved yet</h4>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                  Add your UPI ID for 1-click ₹10 convenience checkout and direct guarantee claim payouts.
+                </p>
+                <button
+                  onClick={openUpiModal}
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-soft hover:bg-brand-700 active:scale-95 transition-all"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>Add Preferred UPI ID</span>
+                </button>
+              </div>
             )}
+          </div>
+
+          {/* 2. Real Booking & Protection Receipts (Replaced hardcoded ₹15 dummy receipt) */}
+          <div className="card p-6 border border-slate-100 shadow-soft">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-bold text-slate-900">Recent In-App Protection Receipts</h3>
+                <p className="text-xs text-slate-500">Official ₹10 Madad Suraksha & platform convenience receipts</p>
+              </div>
+              <span className="text-xs font-bold text-slate-400">
+                {receipts.length} {receipts.length === 1 ? 'Receipt' : 'Receipts'}
+              </span>
+            </div>
+
+            {receiptsLoading ? (
+              <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
+                <RefreshCw className="h-5 w-5 animate-spin text-brand-600" />
+                <span className="text-xs font-medium">Loading your official receipts...</span>
+              </div>
+            ) : receipts.length > 0 ? (
+              <div className="divide-y divide-slate-100">
+                {receipts.map((b) => {
+                  const serviceLabel =
+                    SERVICE_LABELS[b.service as ServiceId] ||
+                    b.service_category ||
+                    b.service ||
+                    'Household Helper';
+                  const bookingDate = formatReceiptDate(b.created_at || b.date);
+
+                  return (
+                    <div key={b.id} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
+                          <ShieldCheck className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-bold text-slate-900 text-sm truncate">Madad Suraksha Fee</p>
+                            <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                              Covered
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 truncate mt-0.5">
+                            {serviceLabel} Service • {bookingDate}
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-mono">
+                            Ref: #{b.id?.slice(0, 14)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="font-black text-slate-900 text-base">₹10</span>
+                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Paid Online</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              // Clean Empty State
+              <div className="py-10 text-center rounded-2xl bg-slate-50/50 border border-dashed border-slate-200 p-6">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                  <Receipt className="h-6 w-6" />
+                </div>
+                <h4 className="font-bold text-slate-800 text-sm">No receipts yet</h4>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                  Your booking & Suraksha protection receipts will appear here automatically when you book a helper.
+                </p>
+                <button
+                  onClick={() => setView('home')}
+                  className="btn-primary mt-4 text-xs font-bold py-2 px-4 rounded-xl shadow-soft"
+                >
+                  Book a Verified Helper
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-    );
+      )}
+
+      {/* UPI MODAL */}
+      <Modal isOpen={isUpiModalOpen} onClose={() => setIsUpiModalOpen(false)} title="Manage Preferred UPI ID">
+        <form onSubmit={handleSaveUpi} className="space-y-4 text-left">
+          <div className="text-center pb-2">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 mb-2">
+              <Landmark className="h-6 w-6" />
+            </div>
+            <h3 className="font-display font-extrabold text-slate-900 text-lg">Save Your UPI ID</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Used for 1-click ₹10 checkout and direct 7-day guarantee settlements.
+            </p>
+          </div>
+
+          {upiError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{upiError}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">
+              Enter Virtual Payment Address (UPI ID) *
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder="e.g. name@okaxis, 9876543210@paytm"
+                value={inputUpi}
+                onChange={(e) => setInputUpi(e.target.value.replace(/\s+/g, ''))}
+                className="input text-xs sm:text-sm font-mono font-medium"
+              />
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Accepted handles: @okaxis, @okhdfcbank, @paytm, @ybl, @ibl, @oksbi, etc.
+            </p>
+          </div>
+
+          {/* Quick handle suggestions */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[11px] font-bold text-slate-500 mr-1">Quick Suffix:</span>
+            {['@okaxis', '@okhdfcbank', '@paytm', '@ybl', '@oksbi'].map((suffix) => (
+              <button
+                key={suffix}
+                type="button"
+                onClick={() => {
+                  const base = inputUpi.split('@')[0] || (currentUser?.phone ? currentUser.phone.replace(/\D/g, '').slice(-10) : 'user');
+                  setInputUpi(`${base}${suffix}`);
+                }}
+                className="text-[10px] font-mono font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors"
+              >
+                {suffix}
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setIsUpiModalOpen(false)}
+              className="btn-ghost flex-1 py-2.5 text-xs font-bold text-slate-600 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingUpi}
+              className="btn-primary flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2"
+            >
+              {savingUpi ? (
+                <span>Saving...</span>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Save UPI ID</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
 }

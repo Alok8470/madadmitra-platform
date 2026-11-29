@@ -459,6 +459,7 @@ export async function fetchUserProfileFromSupabase(userId: string): Promise<User
         city: data.city || 'Deoria',
         area: data.area || 'Deoria (All Areas)',
         avatarUrl: data.avatar_url,
+        upi_id: data.upi_id || '',
         createdAt: data.created_at || new Date().toISOString(),
       };
     }
@@ -491,6 +492,7 @@ export async function fetchUserProfileByEmail(email: string): Promise<UserProfil
         city: data.city || 'Deoria',
         area: data.area || 'Deoria (All Areas)',
         avatarUrl: data.avatar_url,
+        upi_id: data.upi_id || '',
         createdAt: data.created_at || new Date().toISOString(),
       };
     }
@@ -518,6 +520,7 @@ export async function saveUserProfileToSupabase(profile: UserProfile): Promise<b
       role: profile.role,
       city: profile.city || 'Deoria',
       area: profile.area || 'Deoria (All Areas)',
+      upi_id: profile.upi_id || null,
       updated_at: new Date().toISOString(),
     };
 
@@ -529,6 +532,35 @@ export async function saveUserProfileToSupabase(profile: UserProfile): Promise<b
     return true;
   } catch (err) {
     console.warn('Exception upserting profile in Supabase:', err);
+    return false;
+  }
+}
+
+/**
+ * Update user's UPI ID in public.profiles table
+ */
+export async function saveUserUpiIdToSupabase(userId: string, upiId: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase || !userId) return false;
+
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+    if (!isUuid) return false;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        upi_id: upiId.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    if (error) {
+      console.warn('Error saving UPI ID to Supabase:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Exception saving UPI ID to Supabase:', err);
     return false;
   }
 }

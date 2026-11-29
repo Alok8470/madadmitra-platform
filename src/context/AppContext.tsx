@@ -370,6 +370,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   role: profileRow.role || 'customer',
                   city: profileRow.city || 'Deoria',
                   area: profileRow.area || 'Deoria (All Areas)',
+                  upi_id: profileRow.upi_id || '',
                   createdAt: profileRow.created_at || new Date().toISOString(),
                 };
 

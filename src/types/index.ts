@@ -264,6 +264,7 @@ export interface UserProfile {
   service?: ServiceId;
   kyc?: WorkerKYC;
   sikkaBalance?: number;
+  upi_id?: string;
 }
 
 export interface Testimonial {

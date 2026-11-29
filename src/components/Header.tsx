@@ -288,18 +288,30 @@ export default function Header() {
               <div ref={userRef} className="relative shrink-0">
                 <button
                   onClick={() => setUserMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
                 >
-                  <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span className="max-w-[50px] xs:max-w-[70px] sm:max-w-[80px] truncate">{currentUser.fullName}</span>
-                  <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0" />
+                  <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-brand-600" />
+                  <span className="max-w-[70px] xs:max-w-[90px] sm:max-w-[140px] truncate">
+                    <span className="sm:hidden">{currentUser.fullName?.split(' ')[0] || 'User'}</span>
+                    <span className="hidden sm:inline">{currentUser.fullName || 'User'}</span>
+                  </span>
+                  <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-brand-500" />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-100 bg-white p-1.5 shadow-card animate-scale-in origin-top-right z-50">
-                    <div className="px-3 py-2 border-b border-slate-100">
-                      <p className="text-xs font-bold text-slate-900 truncate">{currentUser.fullName}</p>
-                      <p className="text-[11px] text-slate-400 capitalize">{currentUser.role} Account</p>
+                  <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-100 bg-white p-1.5 shadow-card animate-scale-in origin-top-right z-50">
+                    <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 rounded-t-xl">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <p className="text-xs font-black text-slate-900 truncate">
+                          {currentUser.fullName || 'MadadMitra User'}
+                        </p>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-brand-100 text-brand-800 uppercase tracking-wider shrink-0">
+                          {currentUser.role === 'worker' ? 'Helper' : currentUser.role}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                        {currentUser.email || currentUser.phone || 'Verified Account'}
+                      </p>
                     </div>
 
                     {/* Customer Mode Links */}
