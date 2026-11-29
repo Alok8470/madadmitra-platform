@@ -540,6 +540,7 @@ export async function saveUserProfileToSupabase(profile: UserProfile): Promise<b
       role: profile.role,
       city: profile.city || 'Deoria',
       area: profile.area || 'Deoria (All Areas)',
+      avatar_url: profile.avatarUrl || null,
       upi_id: profile.upi_id || null,
       updated_at: new Date().toISOString(),
     };
@@ -552,6 +553,76 @@ export async function saveUserProfileToSupabase(profile: UserProfile): Promise<b
     return true;
   } catch (err) {
     console.warn('Exception upserting profile in Supabase:', err);
+    return false;
+  }
+}
+
+/**
+ * Update full user profile details (Name, Phone, City, Area, Avatar) and sync to helpers table
+ */
+export async function updateUserProfileDetails(
+  userId: string,
+  updates: {
+    fullName?: string;
+    phone?: string;
+    city?: string;
+    area?: string;
+    avatarUrl?: string;
+  },
+  role?: UserRole
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase || !userId) return false;
+
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+    if (!isUuid) return false;
+
+    const payload: any = {
+      updated_at: new Date().toISOString(),
+    };
+    if (updates.fullName !== undefined) payload.full_name = updates.fullName.trim();
+    if (updates.phone !== undefined) payload.phone = updates.phone.trim();
+    if (updates.city !== undefined) payload.city = updates.city.trim();
+    if (updates.area !== undefined) payload.area = updates.area.trim();
+    if (updates.avatarUrl !== undefined) payload.avatar_url = updates.avatarUrl;
+
+    const { error } = await supabase.from('profiles').update(payload).eq('id', userId);
+    if (error) {
+      console.warn('Error updating profile details in Supabase:', error.message);
+      return false;
+    }
+
+    // Also update auth user metadata if full_name or phone updated
+    try {
+      await supabase.auth.updateUser({
+        data: {
+          full_name: updates.fullName?.trim(),
+          phone: updates.phone?.trim(),
+        },
+      });
+    } catch {}
+
+    // If user is a helper, sync with public.helpers table
+    if (role === 'worker') {
+      try {
+        const helperUpdates: any = {
+          updated_at: new Date().toISOString(),
+        };
+        if (updates.fullName !== undefined) helperUpdates.full_name = updates.fullName.trim();
+        if (updates.phone !== undefined) helperUpdates.phone = updates.phone.trim();
+        if (updates.area !== undefined) {
+          helperUpdates.primary_area = updates.area.trim();
+          helperUpdates.serviceable_areas = [updates.area.trim(), 'Deoria (All Areas)'];
+        }
+        await supabase.from('helpers').update(helperUpdates).eq('user_id', userId);
+      } catch (hErr) {
+        console.warn('Helper sync note:', hErr);
+      }
+    }
+
+    return true;
+  } catch (err) {
+    console.warn('Exception updating profile details:', err);
     return false;
   }
 }

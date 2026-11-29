@@ -3,6 +3,7 @@ export interface ImageCompressionOptions {
   maxHeight?: number;
   quality?: number;
   mimeType?: string;
+  cropSquare?: boolean;
 }
 
 /**
@@ -34,21 +35,25 @@ export async function compressImage(
       img.onload = () => {
         try {
           let { width, height } = img;
-
-          // Calculate aspect-ratio constrained dimensions
-          if (width > maxWidth || height > maxHeight) {
-            if (width / height > maxWidth / maxHeight) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            } else {
-              width = Math.round((width * maxHeight) / height);
-              height = maxHeight;
-            }
-          }
-
           const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
+
+          if (options.cropSquare) {
+            canvas.width = maxWidth;
+            canvas.height = maxHeight;
+          } else {
+            // Calculate aspect-ratio constrained dimensions
+            if (width > maxWidth || height > maxHeight) {
+              if (width / height > maxWidth / maxHeight) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              } else {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+          }
 
           const ctx = canvas.getContext('2d');
           if (!ctx) {
@@ -63,10 +68,17 @@ export async function compressImage(
           // Fill white background for JPEGs (in case transparent PNG is uploaded)
           if (mimeType === 'image/jpeg') {
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, width, height);
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
 
-          ctx.drawImage(img, 0, 0, width, height);
+          if (options.cropSquare) {
+            const minDim = Math.min(img.width, img.height);
+            const sx = Math.round((img.width - minDim) / 2);
+            const sy = Math.round((img.height - minDim) / 2);
+            ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, maxWidth, maxHeight);
+          } else {
+            ctx.drawImage(img, 0, 0, width, height);
+          }
 
           canvas.toBlob(
             (blob) => {

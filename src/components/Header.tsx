@@ -104,27 +104,23 @@ export default function Header() {
   }, [citySearch]);
 
   const userDisplayName = useMemo(() => {
-    if (!currentUser?.fullName) return 'User';
-    const cleanName = currentUser.fullName.trim();
-    if (cleanName.toLowerCase() === 'customer' || cleanName.toLowerCase() === 'madadmitra user') {
-      if (currentUser.email) {
-        const prefix = currentUser.email.split('@')[0];
-        const formatted = prefix
-          .replace(/[._\-+]/g, ' ')
-          .split(' ')
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(' ');
-        if (formatted && formatted.toLowerCase() !== 'customer') {
-          return formatted;
-        }
-      }
-      return 'User';
+    // 1. Always prioritize real full_name from public.profiles
+    if (currentUser?.fullName?.trim()) {
+      return currentUser.fullName.trim();
     }
-    return cleanName;
+    // 2. Only use email prefix as an absolute last resort if full_name is completely empty/null
+    if (currentUser?.email?.trim()) {
+      return currentUser.email.split('@')[0];
+    }
+    return 'User';
   }, [currentUser]);
 
   const userFirstName = useMemo(() => {
     return userDisplayName.split(' ')[0] || userDisplayName;
+  }, [userDisplayName]);
+
+  const userInitial = useMemo(() => {
+    return userDisplayName.charAt(0).toUpperCase() || 'U';
   }, [userDisplayName]);
 
   const navBtn = (
@@ -312,9 +308,19 @@ export default function Header() {
               <div ref={userRef} className="relative shrink-0">
                 <button
                   onClick={() => setUserMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
                 >
-                  <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-brand-600" />
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={userDisplayName}
+                      className="h-5 w-5 sm:h-6 sm:w-6 rounded-full object-cover border border-brand-300 shrink-0"
+                    />
+                  ) : (
+                    <span className="h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-brand-200 text-brand-800 font-bold flex items-center justify-center text-[10px] sm:text-xs shrink-0">
+                      {userInitial}
+                    </span>
+                  )}
                   <span className="max-w-[75px] xs:max-w-[95px] sm:max-w-[150px] truncate">
                     <span className="sm:hidden">{userFirstName}</span>
                     <span className="hidden sm:inline">{userDisplayName}</span>
@@ -323,20 +329,47 @@ export default function Header() {
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-100 bg-white p-1.5 shadow-card animate-scale-in origin-top-right z-50">
-                    <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 rounded-t-xl">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <p className="text-xs font-black text-slate-900 truncate">
-                          {userDisplayName}
-                        </p>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-brand-100 text-brand-800 uppercase tracking-wider shrink-0">
-                          {currentUser.role === 'worker' ? 'HELPER' : 'CUSTOMER'}
-                        </span>
+                  <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-100 bg-white p-1.5 shadow-card animate-scale-in origin-top-right z-50">
+                    <div className="px-3.5 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-xl">
+                      <div className="flex items-center gap-2.5">
+                        {currentUser.avatarUrl ? (
+                          <img
+                            src={currentUser.avatarUrl}
+                            alt={userDisplayName}
+                            className="h-9 w-9 rounded-full object-cover border border-brand-200 shrink-0 shadow-xs"
+                          />
+                        ) : (
+                          <div className="h-9 w-9 rounded-full bg-brand-100 text-brand-700 font-bold flex items-center justify-center text-sm shrink-0 border border-brand-200 shadow-xs">
+                            {userInitial}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="text-xs font-black text-slate-900 truncate">
+                              {userDisplayName}
+                            </p>
+                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-brand-100 text-brand-800 uppercase tracking-wider shrink-0">
+                              {currentUser.role === 'worker' ? 'HELPER' : 'CUSTOMER'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                            {currentUser.email || currentUser.phone || 'Verified Account'}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
-                        {currentUser.email || currentUser.phone || 'Verified Account'}
-                      </p>
                     </div>
+
+                    {/* My Profile Option (Available to all users) */}
+                    <button
+                      onClick={() => {
+                        setView('profile');
+                        setUserMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 mt-1"
+                    >
+                      <User className="h-3.5 w-3.5 text-brand-600" />
+                      <span>My Profile</span>
+                    </button>
 
                     {/* Customer Mode Links */}
                     {view !== 'worker' && (

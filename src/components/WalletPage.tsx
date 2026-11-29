@@ -201,7 +201,7 @@ export default function WalletPage() {
             <p className="text-xs sm:text-sm text-slate-500">
               {isWorker
                 ? 'Manage your lead tokens (सिक्के) and direct customer earnings'
-                : 'Manage your warranty escrow, refund protections, and saved UPI'}
+                : 'Manage your warranty, refund protections, and saved UPI'}
             </p>
           </div>
         </div>
@@ -302,7 +302,7 @@ export default function WalletPage() {
               <span className="text-emerald-400 text-3xl font-black">✓</span>
             </h2>
             <p className="text-slate-300 text-xs sm:text-sm mt-2 max-w-lg leading-relaxed">
-              Every booking made via MadadMitra includes our <strong>Flat ₹10 Platform & Suraksha Fee</strong>, unlocking a <strong>7-Day Re-work Guarantee</strong> and up to <strong>₹1,500 property damage escrow buffer</strong>.
+              Every booking made via MadadMitra includes our <strong>Flat ₹10 Platform & Suraksha Fee</strong>, unlocking a <strong>48-Hour Re-work Guarantee</strong> and priority dispute resolution.
             </p>
           </div>
 

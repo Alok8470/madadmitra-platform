@@ -13,7 +13,7 @@ import {
 } from '../services/helperService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
-export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password';
+export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile';
 
 const STORAGE_LIVE_WORKERS = 'madadmitra_live_workers';
 const STORAGE_CATALOG_MODE = 'madadmitra_catalog_mode';
@@ -103,6 +103,7 @@ function getViewFromPathname(): View {
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
   if (path === 'reset-password') return 'reset-password';
+  if (path === 'profile') return 'profile';
   return 'home';
 }
 
@@ -432,6 +433,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   role: profileRow.role || session.user.user_metadata?.role || 'customer',
                   city: profileRow.city || 'Deoria',
                   area: profileRow.area || 'Deoria (All Areas)',
+                  avatarUrl: profileRow.avatar_url || '',
                   upi_id: profileRow.upi_id || '',
                   createdAt: profileRow.created_at || new Date().toISOString(),
                 };
