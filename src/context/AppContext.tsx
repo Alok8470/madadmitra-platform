@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { CITIES, INITIAL_BOOKINGS } from '../data/mockData';
-import { getStoredSession, clearSession } from '../services/authService';
+import { getStoredSession, saveSession, clearSession } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   fetchHelpersFromSupabase,
@@ -320,6 +320,72 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return () => {
       isMounted = false;
+    };
+  }, []);
+
+  // ── Persistent Session Across Refreshes via onAuthStateChange ──
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    let isMounted = true;
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!isMounted) return;
+
+        if (session?.user) {
+          try {
+            const { data: profileRow } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', session.user.id)
+              .maybeSingle();
+
+            if (profileRow && isMounted) {
+              const restoredProfile: UserProfile = {
+                id: session.user.id,
+                email: session.user.email || profileRow.email,
+                fullName: profileRow.full_name || 'MadadMitra User',
+                phone: profileRow.phone || '',
+                role: profileRow.role || 'customer',
+                city: profileRow.city || 'Deoria',
+                area: profileRow.area || 'Deoria (All Areas)',
+                createdAt: profileRow.created_at || new Date().toISOString(),
+              };
+
+              // If helper, fetch and link their helper profile from public.helpers
+              if (restoredProfile.role === 'worker') {
+                const { data: helperRow } = await supabase
+                  .from('helpers')
+                  .select('*')
+                  .or(`user_id.eq.${session.user.id},phone.eq.${profileRow.phone}`)
+                  .maybeSingle();
+
+                if (helperRow && isMounted) {
+                  const mapped = mapHelperRowToWorker(helperRow);
+                  setWorkers((prev) => {
+                    const exists = prev.some((w) => w.id === mapped.id);
+                    return exists ? prev.map((w) => (w.id === mapped.id ? mapped : w)) : [mapped, ...prev];
+                  });
+                }
+              }
+
+              saveSession(restoredProfile);
+              setCurrentUser(restoredProfile);
+            }
+          } catch (err) {
+            console.warn('Error restoring profile from onAuthStateChange:', err);
+          }
+        } else if (event === 'SIGNED_OUT') {
+          clearSession();
+          if (isMounted) setCurrentUser(null);
+        }
+      }
+    );
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
     };
   }, []);
 

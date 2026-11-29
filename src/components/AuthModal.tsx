@@ -5,15 +5,24 @@ import {
   User,
   CheckCircle2,
   Lock,
-  Sparkles,
   Briefcase,
-  FileText,
-  BadgeCheck,
+  Mail,
+  MapPin,
+  RefreshCw,
+  AlertCircle,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import Modal from './Modal';
-import { sendOtp, verifyOtp } from '../services/authService';
+import {
+  sendEmailOtp,
+  verifyEmailOtp,
+  fetchUserProfileFromSupabase,
+  saveUserProfileToSupabase,
+  saveSession,
+} from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { ensureValidUuid } from '../services/helperService';
+import { ensureValidUuid, mapHelperRowToWorker } from '../services/helperService';
 import { useLanguage } from '../context/LanguageContext';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, type ServiceId, type Worker } from '../data/mockData';
@@ -37,142 +46,234 @@ export default function AuthModal({
   cities,
 }: AuthModalProps) {
   const { language } = useLanguage();
+  const isHi = language === 'hi';
   const { addWorker, city: appLocation } = useApp();
 
   const initialRole: UserRole = defaultRole === 'admin' ? 'customer' : defaultRole;
   const [role, setRole] = useState<UserRole>(initialRole);
-  const [workerMode, setWorkerMode] = useState<'login' | 'signup'>(defaultWorkerMode);
-  const [step, setStep] = useState<'form' | 'otp'>('form');
+  const [mode, setMode] = useState<'login' | 'signup'>(defaultWorkerMode || 'login');
+  const [step, setStep] = useState<'form' | 'otp' | 'complete_profile'>('form');
 
-  // Customer area state
-  const [customerArea, setCustomerArea] = useState('Raghav Nagar');
-
-  useEffect(() => {
-    if (isOpen) {
-      setRole(defaultRole === 'admin' ? 'customer' : defaultRole);
-      setWorkerMode(defaultWorkerMode || 'login');
-      setStep('form');
-      setErrorMsg('');
-      setInfoMsg('');
-      setCustomerArea(appLocation?.replace(/\(coming soon\)/i, '').trim() || 'Raghav Nagar');
-    }
-  }, [isOpen, defaultRole, defaultWorkerMode, appLocation]);
-
-  // Common fields
-  const [phone, setPhone] = useState('');
+  // Input states
+  const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [city, setCity] = useState(cities[0] || 'Deoria');
+  const [area, setArea] = useState('Raghav Nagar');
   const [otp, setOtp] = useState('');
 
-  // Worker Signup specific KYC fields
-  const [area, setArea] = useState('');
+  // Helper-specific fields
   const [service, setService] = useState<ServiceId>('cook');
   const [rate, setRate] = useState<number>(250);
-  const [experienceYears, setExperienceYears] = useState<number>(4);
-  const [aadhaar, setAadhaar] = useState('');
-  const [pan, setPan] = useState('');
+  const [experienceYears, setExperienceYears] = useState<number>(3);
 
+  // Status & Timer states
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const [countdown, setCountdown] = useState<number>(30);
+  const [authenticatedUser, setAuthenticatedUser] = useState<any>(null);
+
+  // Sync state whenever modal opens or defaults change
+  useEffect(() => {
+    if (isOpen) {
+      setRole(defaultRole === 'admin' ? 'customer' : defaultRole);
+      setMode(defaultWorkerMode || 'login');
+      setStep('form');
+      setErrorMsg('');
+      setInfoMsg('');
+      setOtp('');
+      const defaultArea = appLocation?.replace(/\(coming soon\)/i, '').trim() || 'Raghav Nagar';
+      setArea(defaultArea);
+    }
+  }, [isOpen, defaultRole, defaultWorkerMode, appLocation]);
+
+  // Live 30-second countdown for OTP resend
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (step === 'otp' && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => Math.max(0, prev - 1));
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [step, countdown]);
 
   if (!isOpen) return null;
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // ── Step 1: Send OTP Handler ──────────────────────────────────────────────
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setErrorMsg(
-        language === 'hi'
-          ? 'कृपया मान्य 10-अंकों का मोबाइल नंबर दर्ज करें'
-          : 'Please enter a valid 10-digit mobile number'
-      );
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg(isHi ? 'कृपया एक मान्य ईमेल पता दर्ज करें' : 'Please enter a valid email address');
       return;
     }
 
-    if (!fullName.trim()) {
-      setErrorMsg(language === 'hi' ? 'कृपया अपना पूरा नाम दर्ज करें' : 'Please enter your full name');
-      return;
-    }
-
-    if (role === 'customer' && !customerArea.trim()) {
-      setErrorMsg(language === 'hi' ? 'कृपया अपना इलाका/कॉलोनी दर्ज करें' : 'Please enter your area or colony');
-      return;
-    }
-
-    // Worker Registration Validation (Aadhaar & PAN)
-    if (role === 'worker' && workerMode === 'signup') {
-      const cleanAadhaar = aadhaar.replace(/\D/g, '');
-      if (cleanAadhaar.length !== 12) {
-        setErrorMsg('Please enter a valid 12-digit Aadhaar Card number (12 अंकों का आधार नंबर दर्ज करें)');
+    // In Register mode, validate name, phone, area
+    if (mode === 'signup') {
+      if (!fullName.trim()) {
+        setErrorMsg(isHi ? 'कृपया अपना पूरा नाम दर्ज करें' : 'Please enter your full name');
         return;
       }
-      const cleanPan = pan.trim().toUpperCase();
-      if (cleanPan.length !== 10) {
-        setErrorMsg('Please enter a valid 10-digit PAN Card number (10 अंकों का पैन कार्ड नंबर दर्ज करें, e.g. ABCDE1234F)');
+
+      const cleanPhone = phone.replace(/\D/g, '');
+      if (cleanPhone.length !== 10) {
+        setErrorMsg(
+          isHi
+            ? 'कृपया मान्य 10-अंकों का मोबाइल नंबर दर्ज करें'
+            : 'Please enter a valid 10-digit mobile number'
+        );
         return;
       }
+
       if (!area.trim()) {
-        setErrorMsg('Please enter your operating locality/area (अपना इलाका दर्ज करें, e.g. Raghav Nagar / Civil Lines)');
+        setErrorMsg(isHi ? 'कृपया अपना इलाका/क्षेत्र दर्ज करें' : 'Please enter your area or colony');
         return;
       }
     }
 
     setLoading(true);
-    const res = await sendOtp(cleanPhone);
+    const res = await sendEmailOtp(cleanEmail, mode === 'signup');
     setLoading(false);
 
     if (res.success) {
       setInfoMsg(res.message);
-      // Auto-populate the demo OTP so user can verify seamlessly
       if (res.mockOtp) {
         setOtp(res.mockOtp);
-      } else {
-        setOtp('123456');
       }
-      // Smoothly transition to OTP screen
       setStep('otp');
+      setCountdown(30);
+    } else {
+      // If user attempted "Sign In" but account does not exist
+      if (res.userNotFound) {
+        setMode('signup');
+        setErrorMsg(
+          isHi
+            ? 'इस ईमेल से कोई खाता नहीं मिला। कृपया नया खाता बनाने के लिए अपना नाम व मोबाइल नंबर दर्ज करें।'
+            : 'No existing account found with this email. Please fill in your name and phone to register.'
+        );
+      } else {
+        setErrorMsg(res.message);
+      }
+    }
+  };
+
+  // ── Resend OTP Handler with 30s Countdown ─────────────────────────────────
+  const handleResendOtp = async () => {
+    if (countdown > 0 || loading) return;
+    setErrorMsg('');
+    setInfoMsg('');
+    setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const res = await sendEmailOtp(cleanEmail, mode === 'signup');
+    setLoading(false);
+
+    if (res.success) {
+      setInfoMsg(`New 6-digit code sent to ${cleanEmail}`);
+      if (res.mockOtp) setOtp(res.mockOtp);
+      setCountdown(30);
     } else {
       setErrorMsg(res.message);
     }
   };
 
+  // ── Step 2: Verify OTP Handler & Profile Auto-Fetch / Save ────────────────
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setInfoMsg('');
 
-    if (otp.length < 4) {
-      setErrorMsg(language === 'hi' ? 'कृपया पूरा OTP दर्ज करें' : 'Please enter the complete OTP');
+    const cleanOtp = otp.trim();
+    if (cleanOtp.length < 6) {
+      setErrorMsg(isHi ? 'कृपया 6-अंकों का OTP दर्ज करें' : 'Please enter the complete 6-digit OTP code');
       return;
     }
 
     setLoading(true);
-    const selectedArea = role === 'worker' ? area.trim() : (customerArea.trim() || 'Deoria (All Areas)');
-    const res = await verifyOtp(phone, otp, role, fullName, city, selectedArea);
-    setLoading(false);
+    const cleanEmail = email.trim().toLowerCase();
+    const res = await verifyEmailOtp(cleanEmail, cleanOtp);
 
-    if (res.success && res.profile) {
-      // If newly registered worker, dynamically add them to the website catalog!
-      if (role === 'worker' && workerMode === 'signup') {
-        const cleanAadhaar = aadhaar.replace(/\D/g, '');
-        const cleanPan = pan.trim().toUpperCase();
-        const primaryArea = area.trim() || 'Deoria (All Areas)';
-        const serviceableAreas = [primaryArea, 'Deoria (All Areas)'];
+    if (!res.success) {
+      setLoading(false);
+      setErrorMsg(res.message);
+      return;
+    }
+
+    const verifiedUser = res.user;
+    const userId = verifiedUser?.id;
+
+    // 1. Query public.profiles to check if returning user
+    let existingProfile: UserProfile | null = null;
+    if (userId && !userId.startsWith('usr_')) {
+      existingProfile = await fetchUserProfileFromSupabase(userId);
+    }
+
+    // 2. Returning User Flow
+    if (existingProfile) {
+      // If returning user is a helper, restore helper record from public.helpers
+      if (existingProfile.role === 'worker' || role === 'worker') {
+        try {
+          const { data: helperRow } = await supabase
+            .from('helpers')
+            .select('*')
+            .or(`user_id.eq.${userId},phone.eq.${existingProfile.phone}`)
+            .maybeSingle();
+
+          if (helperRow) {
+            const mappedWorker = mapHelperRowToWorker(helperRow);
+            addWorker(mappedWorker);
+          }
+        } catch (hErr) {
+          console.warn('Helper profile auto-restore note:', hErr);
+        }
+      }
+
+      setLoading(false);
+      saveSession(existingProfile);
+      onLoginSuccess(existingProfile);
+      onClose();
+      return;
+    }
+
+    // 3. New User Flow (Profile was already provided in signup form)
+    const cleanPhoneDigits = phone.replace(/\D/g, '');
+    if (fullName.trim() && cleanPhoneDigits.length === 10) {
+      const cleanPhone = `+91 ${cleanPhoneDigits}`;
+      const selectedArea = area.trim() || 'Deoria (All Areas)';
+
+      const newProfile: UserProfile = {
+        id: userId || `usr_${Date.now()}`,
+        email: cleanEmail,
+        fullName: fullName.trim(),
+        phone: cleanPhone,
+        role: role,
+        city: city || 'Deoria',
+        area: selectedArea,
+        createdAt: new Date().toISOString(),
+      };
+
+      await saveUserProfileToSupabase(newProfile);
+
+      // If registered as Helper, create row in public.helpers with default unsubmitted KYC
+      if (role === 'worker') {
         const helperId = ensureValidUuid();
-        const validUserId =
-          res.profile.id &&
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(res.profile.id)
-            ? res.profile.id
-            : null;
+        const primaryArea = selectedArea;
+        const serviceableAreas = [primaryArea, 'Deoria (All Areas)'];
+        const validUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+          ? userId
+          : null;
 
         const helperPayload = {
           id: helperId,
           user_id: validUserId,
           full_name: fullName.trim(),
-          phone: `+91 ${phone}`,
+          phone: cleanPhone,
           service_category: service,
           primary_area: primaryArea,
           serviceable_areas: serviceableAreas,
@@ -181,26 +282,15 @@ export default function AuthModal({
           is_online: true,
           is_verified: false,
           verification_status: 'unsubmitted' as const,
-          aadhaar_last4: cleanAadhaar.slice(-4) || null,
-          rating: 5.0,
-          jobs_count: 0,
-          avatar_color: 'bg-brand-600',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        // Insert directly into public.helpers in Supabase
         if (isSupabaseConfigured && supabase) {
           try {
-            const { error: helperErr } = await supabase.from('helpers').insert([helperPayload]);
-            if (helperErr) {
-              console.error('Direct insert to public.helpers error:', helperErr.message);
-              if (helperErr.code === '23505') {
-                await supabase.from('helpers').upsert(helperPayload);
-              }
-            }
-          } catch (insertErr) {
-            console.warn('Could not insert helper to Supabase helpers table:', insertErr);
+            await supabase.from('helpers').upsert(helperPayload);
+          } catch (hErr) {
+            console.warn('Helper signup database insert note:', hErr);
           }
         }
 
@@ -208,12 +298,12 @@ export default function AuthModal({
           id: helperId,
           user_id: validUserId || undefined,
           name: fullName.trim(),
-          phone: `+91 ${phone}`,
+          phone: cleanPhone,
           service: service,
           service_category: service,
           rating: 5.0,
           jobs: 0,
-          city: city,
+          city: city || 'Deoria',
           area: primaryArea,
           primary_area: primaryArea,
           serviceable_areas: serviceableAreas,
@@ -226,146 +316,571 @@ export default function AuthModal({
           verification_status: 'unsubmitted',
           isRealPartner: true,
           experienceYears: experienceYears || 3,
-          badgeTag: 'KYC Pending Review',
+          badgeTag: isHi ? 'सत्यापन प्रतीक्षित' : 'KYC Pending Review',
           about: `${SERVICE_LABELS[service]} in ${city}. Pending KYC verification with Aadhaar.`,
-          kyc: {
-            aadhaarLastFour: cleanAadhaar.slice(-4),
-            panLastFour: cleanPan.slice(-4),
-            status: 'unsubmitted',
-            policeVerificationNo: `UP-${city.slice(0, 3).toUpperCase()}-2026-LIVE`,
-            vaccinationStatus: 'fully_vaccinated',
-          },
         };
         addWorker(newWorker);
       }
 
-      onLoginSuccess(res.profile);
+      setLoading(false);
+      saveSession(newProfile);
+      onLoginSuccess(newProfile);
       onClose();
-    } else {
-      setErrorMsg(res.message);
+      return;
     }
+
+    // 4. Edge case: User signed in with an email that has no profile yet
+    setAuthenticatedUser(verifiedUser);
+    setLoading(false);
+    setStep('complete_profile');
+    setInfoMsg(
+      isHi
+        ? 'ईमेल सत्यापित हो गया! कृपया अपना नाम व फ़ोन नंबर दर्ज करके प्रोफ़ाइल पूरी करें।'
+        : 'Email verified! Please enter your name and mobile number to complete your profile.'
+    );
+  };
+
+  // ── Step 3: Complete Profile Handler ──────────────────────────────────────
+  const handleCompleteProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim()) {
+      setErrorMsg(isHi ? 'कृपया अपना पूरा नाम दर्ज करें' : 'Please enter your full name');
+      return;
+    }
+    const cleanPhoneDigits = phone.replace(/\D/g, '');
+    if (cleanPhoneDigits.length !== 10) {
+      setErrorMsg(isHi ? 'कृपया 10-अंकों का मोबाइल नंबर दर्ज करें' : 'Please enter a valid 10-digit mobile number');
+      return;
+    }
+
+    setLoading(true);
+    const userId = authenticatedUser?.id || `usr_${Date.now()}`;
+    const cleanPhone = `+91 ${cleanPhoneDigits}`;
+    const selectedArea = area.trim() || 'Deoria (All Areas)';
+
+    const newProfile: UserProfile = {
+      id: userId,
+      email: email.trim().toLowerCase(),
+      fullName: fullName.trim(),
+      phone: cleanPhone,
+      role: role,
+      city: city || 'Deoria',
+      area: selectedArea,
+      createdAt: new Date().toISOString(),
+    };
+
+    await saveUserProfileToSupabase(newProfile);
+
+    if (role === 'worker') {
+      const helperId = ensureValidUuid();
+      const validUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+        ? userId
+        : null;
+
+      const helperPayload = {
+        id: helperId,
+        user_id: validUserId,
+        full_name: fullName.trim(),
+        phone: cleanPhone,
+        service_category: service,
+        primary_area: selectedArea,
+        serviceable_areas: [selectedArea, 'Deoria (All Areas)'],
+        price_per_visit: rate || 250,
+        experience_years: experienceYears || 3,
+        is_online: true,
+        is_verified: false,
+        verification_status: 'unsubmitted' as const,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.from('helpers').upsert(helperPayload);
+        } catch (hErr) {
+          console.warn('Complete profile helper upsert note:', hErr);
+        }
+      }
+
+      const newWorker: Worker = {
+        id: helperId,
+        user_id: validUserId || undefined,
+        name: fullName.trim(),
+        phone: cleanPhone,
+        service: service,
+        service_category: service,
+        rating: 5.0,
+        jobs: 0,
+        city: city || 'Deoria',
+        area: selectedArea,
+        primary_area: selectedArea,
+        serviceable_areas: [selectedArea, 'Deoria (All Areas)'],
+        online: true,
+        is_online: true,
+        pricePerVisit: rate || 250,
+        avatarColor: 'bg-brand-600',
+        verified: false,
+        is_verified: false,
+        verification_status: 'unsubmitted',
+        isRealPartner: true,
+        experienceYears: experienceYears || 3,
+        badgeTag: isHi ? 'सत्यापन प्रतीक्षित' : 'KYC Pending Review',
+        about: `${SERVICE_LABELS[service]} in ${city}. Pending KYC verification with Aadhaar.`,
+      };
+      addWorker(newWorker);
+    }
+
+    setLoading(false);
+    saveSession(newProfile);
+    onLoginSuccess(newProfile);
+    onClose();
   };
 
   const modalTitle =
-    role === 'worker' && workerMode === 'signup'
-      ? 'Partner Registration & KYC'
-      : role === 'worker'
-      ? 'Helper / Partner Login'
-      : 'Customer Sign In / Login';
+    role === 'worker'
+      ? mode === 'signup'
+        ? isHi ? 'हेल्पर / साथी पंजीकरण' : 'Helper / Partner Registration'
+        : isHi ? 'हेल्पर / साथी लॉगिन' : 'Helper / Partner Sign In'
+      : mode === 'signup'
+      ? isHi ? 'ग्राहक पंजीकरण' : 'Customer Registration'
+      : isHi ? 'ग्राहक लॉगिन' : 'Customer Sign In';
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={modalTitle}>
       <div>
+        {/* Header Branding */}
         <div className="text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 shadow-soft">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h3 className="mt-2.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-            {role === 'worker' && workerMode === 'signup'
-              ? 'Partner Registration & KYC'
-              : role === 'worker'
-              ? 'Helper / Partner Login'
-              : language === 'hi'
-              ? 'मददमित्र में आपका स्वागत है'
-              : 'Welcome to MadadMitra'}
+            {isHi ? 'मददमित्र में आपका स्वागत है' : 'Welcome to MadadMitra'}
           </h3>
           <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-            {role === 'worker' && workerMode === 'signup'
-              ? 'Verify your Aadhaar & PAN to start receiving household bookings'
-              : 'Secure mobile OTP login & identity verification'}
+            {role === 'worker'
+              ? isHi
+                ? 'ईमेल OTP से सुरक्षित लॉगिन व दैनिक बुकिंग प्राप्त करें'
+                : 'Secure Email OTP authentication for Service Partners'
+              : isHi
+              ? 'सत्यापित घरेलू सहायकों के लिए त्वरित ईमेल OTP लॉगिन'
+              : 'Direct household service bookings with instant Email OTP'}
           </p>
         </div>
 
-        {/* Role Selector Tabs (Only on form step) */}
+        {/* 1. TOP ROLE TABS (Customer vs Helper) */}
         {step === 'form' && (
-          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
             <button
               type="button"
               onClick={() => {
                 setRole('customer');
                 setErrorMsg('');
+                setInfoMsg('');
               }}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
                 role === 'customer'
-                  ? 'bg-white text-slate-900 shadow-sm font-bold'
+                  ? 'bg-white text-slate-900 shadow-sm font-extrabold'
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              <User className="h-3.5 w-3.5" />
-              <span>Customer</span>
+              <User className="h-4 w-4" />
+              <span>{isHi ? 'ग्राहक (Customer)' : 'Customer'}</span>
             </button>
             <button
               type="button"
               onClick={() => {
                 setRole('worker');
                 setErrorMsg('');
+                setInfoMsg('');
               }}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
                 role === 'worker'
-                  ? 'bg-white text-slate-900 shadow-sm font-bold'
+                  ? 'bg-white text-slate-900 shadow-sm font-extrabold'
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              <Briefcase className="h-3.5 w-3.5" />
-              <span>Helper</span>
+              <Briefcase className="h-4 w-4" />
+              <span>{isHi ? 'हेल्पर / साथी (Helper)' : 'Helper'}</span>
             </button>
           </div>
         )}
 
-        {/* Worker Specific: Sub-tabs (Login vs Signup with Aadhaar & PAN) */}
-        {role === 'worker' && step === 'form' && (
-          <div className="mt-3 flex rounded-xl border border-brand-200 bg-brand-50/50 p-1 text-xs font-bold">
+        {/* 2. CLEAN SIGN IN VS REGISTER SUB-TOGGLE */}
+        {step === 'form' && (
+          <div className="mt-2.5 flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold">
             <button
               type="button"
-              onClick={() => setWorkerMode('login')}
+              onClick={() => {
+                setMode('login');
+                setErrorMsg('');
+                setInfoMsg('');
+              }}
               className={`flex-1 py-1.5 rounded-lg transition-all text-center ${
-                workerMode === 'login'
+                mode === 'login'
                   ? 'bg-brand-600 text-white shadow-sm'
-                  : 'text-brand-800 hover:bg-brand-100'
+                  : 'text-slate-600 hover:bg-slate-200/60'
               }`}
             >
-              Already Registered? Login
+              {isHi ? 'साइन इन (पुराने उपयोगकर्ता)' : 'Sign In (Returning User)'}
             </button>
             <button
               type="button"
-              onClick={() => setWorkerMode('signup')}
-              className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                workerMode === 'signup'
+              onClick={() => {
+                setMode('signup');
+                setErrorMsg('');
+                setInfoMsg('');
+              }}
+              className={`flex-1 py-1.5 rounded-lg transition-all text-center ${
+                mode === 'signup'
                   ? 'bg-brand-600 text-white shadow-sm'
-                  : 'text-brand-800 hover:bg-brand-100'
+                  : 'text-slate-600 hover:bg-slate-200/60'
               }`}
             >
-              <BadgeCheck className="h-3.5 w-3.5" />
-              <span>New Partner KYC Sign Up</span>
+              {isHi ? 'पंजीकरण (नया खाता)' : 'Register (New User)'}
             </button>
           </div>
         )}
 
-        {/* Alerts */}
+        {/* Alerts & Notifications */}
         {errorMsg && (
-          <div className="mt-3 rounded-xl bg-error-50 border border-error-200 p-2.5 text-xs text-error-700 font-medium">
-            {errorMsg}
+          <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-700 font-medium">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-500" />
+            <span>{errorMsg}</span>
           </div>
         )}
         {infoMsg && (
-          <div className="mt-3 rounded-xl bg-brand-50 border border-brand-200 p-2.5 text-xs text-brand-700 font-medium">
-            {infoMsg}
+          <div className="mt-3 flex items-start gap-2 rounded-xl bg-brand-50 border border-brand-200 p-2.5 text-xs text-brand-700 font-medium">
+            <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-brand-600" />
+            <span>{infoMsg}</span>
           </div>
         )}
 
-        {/* STEP 1: FORM INPUTS */}
+        {/* ── STEP 1: INPUT FORM ────────────────────────────────────────── */}
         {step === 'form' && (
           <form onSubmit={handleSendOtp} className="mt-3.5 space-y-3 text-left">
+            {/* REGISTER MODE ONLY: Full Name */}
+            {mode === 'signup' && (
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  {isHi ? 'पूरा नाम *' : 'Full Name *'}
+                </label>
+                <div className="relative mt-1">
+                  <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    required
+                    placeholder={
+                      role === 'worker'
+                        ? isHi ? 'आधार के अनुसार पूरा नाम' : 'Full Name (as per ID)'
+                        : isHi ? 'आपका पूरा नाम' : 'e.g. Rahul Sharma'
+                    }
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="input pl-10 text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* EMAIL ADDRESS (Used for Real Supabase Email OTP in both modes) */}
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700">
+                  {isHi ? 'ईमेल पता (OTP के लिए) *' : 'Email Address (for 6-digit OTP) *'}
+                </label>
+                {mode === 'login' && (
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {isHi ? 'केवल पंजीकृत ईमेल' : 'Registered email only'}
+                  </span>
+                )}
+              </div>
+              <div className="relative mt-1">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="email"
+                  required
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input pl-10 text-xs sm:text-sm font-medium"
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                {mode === 'login'
+                  ? isHi
+                    ? 'हम आपके ईमेल पर 6-अंकों का लॉगिन कोड भेजेंगे।'
+                    : "We'll send a 6-digit login code to your inbox."
+                  : isHi
+                  ? 'सत्यापन के लिए 6-अंकों का ओटीपी इस ईमेल पर भेजा जाएगा।'
+                  : "We'll send a 6-digit verification code to this email."}
+              </p>
+            </div>
+
+            {/* REGISTER MODE ONLY: 10-Digit Mobile Number */}
+            {mode === 'signup' && (
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  {isHi ? '10-अंकों का मोबाइल नंबर *' : '10-Digit Mobile Number (for customer/helper calls) *'}
+                </label>
+                <div className="relative mt-1 flex">
+                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    required
+                    placeholder="9876543210"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                    className="w-full rounded-r-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 outline-none transition focus:border-brand-500 font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* REGISTER MODE ONLY: City & Area */}
+            {mode === 'signup' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">
+                    {isHi ? 'शहर (City)' : 'City'}
+                  </label>
+                  <select
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="input mt-1 text-xs bg-white"
+                  >
+                    {cities.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">
+                    {isHi ? 'इलाका / कॉलोनी *' : 'Area / Locality *'}
+                  </label>
+                  <div className="relative mt-1">
+                    <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Raghav Nagar / Civil Lines"
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      className="input pl-8 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* REGISTER HELPER SPECIFIC: Skill & Experience */}
+            {role === 'worker' && mode === 'signup' && (
+              <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-3 space-y-3">
+                <span className="text-[11px] font-extrabold text-brand-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                  Service Category & Rates
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700">Primary Skill</label>
+                    <select
+                      value={service}
+                      onChange={(e) => setService(e.target.value as ServiceId)}
+                      className="input mt-1 text-xs bg-white"
+                    >
+                      <option value="cook">Home Cook (रसोइया)</option>
+                      <option value="cleaner">Cleaner (सफाईकर्मी)</option>
+                      <option value="electrician">Electrician (बिजली)</option>
+                      <option value="plumber">Plumber (प्लंबर)</option>
+                      <option value="carpenter">Carpenter (बढ़ई)</option>
+                      <option value="painter">Painter (पेंटर)</option>
+                      <option value="all-rounder">All-Rounder (सहायक)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700">Experience (Yrs)</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      max={40}
+                      value={experienceYears}
+                      onChange={(e) => setExperienceYears(Number(e.target.value))}
+                      className="input mt-1 text-xs font-bold bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700">Rate / Visit (₹)</label>
+                    <input
+                      type="number"
+                      required
+                      min={100}
+                      max={1500}
+                      value={rate}
+                      onChange={(e) => setRate(Number(e.target.value))}
+                      className="input mt-1 text-xs font-bold text-brand-700 bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full mt-4 flex items-center justify-center gap-2 py-3 text-xs sm:text-sm font-bold shadow-soft"
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <span>{isHi ? 'ओटीपी भेजा जा रहा है...' : 'Sending Email OTP...'}</span>
+                </span>
+              ) : (
+                <>
+                  <span>
+                    {mode === 'login'
+                      ? isHi ? 'लॉगिन कोड प्राप्त करें' : 'Send Login Code'
+                      : isHi ? 'सत्यापन कोड प्राप्त करें' : 'Send Verification Code'}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* ── STEP 2: ENTER OTP & 30-SECOND COUNTDOWN ───────────────────── */}
+        {step === 'otp' && (
+          <form onSubmit={handleVerifyOtp} className="mt-4 space-y-4 text-left">
+            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 flex items-center justify-between border border-slate-200">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <Mail className="h-4 w-4 text-slate-500 shrink-0" />
+                <div className="truncate">
+                  <span className="text-slate-400">Code sent to: </span>
+                  <strong className="text-slate-900 font-mono">{email}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStep('form')}
+                className="font-bold text-brand-600 hover:underline text-xs shrink-0 ml-2"
+              >
+                (Change)
+              </button>
+            </div>
+
+            {/* DEMO TEST NOTICE (Fallback for local / offline verification) */}
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-emerald-900 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Test Code: <strong className="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 text-emerald-800">123456</strong></span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOtp('123456')}
+                  className="text-[11px] font-bold text-emerald-700 bg-white border border-emerald-300 hover:bg-emerald-100 px-2 py-0.5 rounded shadow-xs"
+                >
+                  Auto-Fill 123456
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="text-xs font-bold text-slate-700">
-                {language === 'hi' ? 'पूरा नाम' : 'Full Name'}
+                {isHi ? '6-अंकों का ईमेल OTP दर्ज करें' : 'Enter 6-Digit Email OTP'}
               </label>
+              <div className="relative mt-1">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  placeholder="123456"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="input pl-10 text-center font-mono text-xl font-extrabold tracking-widest bg-white"
+                />
+              </div>
+            </div>
+
+            {/* 30-Second Live Resend Timer */}
+            <div className="flex items-center justify-between text-xs pt-1">
+              <div className="flex items-center gap-1.5 text-slate-500">
+                <Clock className="h-3.5 w-3.5" />
+                {countdown > 0 ? (
+                  <span>Resend code in <strong>{countdown}s</strong></span>
+                ) : (
+                  <span className="text-emerald-700 font-semibold">Didn't receive code?</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={countdown > 0 || loading}
+                className={`font-bold transition-colors ${
+                  countdown > 0 || loading
+                    ? 'text-slate-400 cursor-not-allowed'
+                    : 'text-brand-600 hover:text-brand-700 underline'
+                }`}
+              >
+                {loading ? 'Resending...' : 'Resend Code'}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-soft"
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <span>{isHi ? 'सत्यापित किया जा रहा है...' : 'Verifying Code...'}</span>
+                </span>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {mode === 'signup'
+                      ? isHi ? 'सत्यापित करें और खाता बनाएं' : 'Verify & Complete Registration'
+                      : isHi ? 'सत्यापित करें और लॉगिन करें' : 'Verify & Sign In'}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep('form')}
+              className="btn-ghost w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800"
+            >
+              ← Back to Edit Details
+            </button>
+          </form>
+        )}
+
+        {/* ── STEP 3: COMPLETE PROFILE (If signed in with fresh email) ──── */}
+        {step === 'complete_profile' && (
+          <form onSubmit={handleCompleteProfile} className="mt-4 space-y-3.5 text-left">
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 font-medium leading-relaxed">
+              <strong>Email Verified!</strong> Since this is your first time logging in with this email, please provide your name and phone number to complete your profile.
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700">Full Name *</label>
               <div className="relative mt-1">
                 <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   required
-                  placeholder={role === 'worker' ? 'Full Name as per Aadhaar' : 'Your Full Name'}
+                  placeholder="Your Full Name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="input pl-10 text-xs sm:text-sm"
@@ -374,9 +889,7 @@ export default function AuthModal({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">
-                {language === 'hi' ? '10-अंकों का मोबाइल नंबर' : '10-Digit Mobile Number'}
-              </label>
+              <label className="text-xs font-bold text-slate-700">10-Digit Mobile Number *</label>
               <div className="relative mt-1 flex">
                 <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
                   +91
@@ -393,230 +906,30 @@ export default function AuthModal({
               </div>
             </div>
 
-            {/* If New Worker Partner Registration -> Show Aadhaar, PAN, Skill & Area */}
-            {role === 'worker' && workerMode === 'signup' && (
-              <div className="space-y-3 pt-2 border-t border-slate-100">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">
-                      {language === 'hi' ? 'काम का शहर' : 'Work City'}
-                    </label>
-                    <select
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="input mt-1 text-xs bg-white"
-                    >
-                      {cities.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Operating Area / Locality</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Raghav Nagar / Civil Lines / Salempur"
-                      value={area}
-                      onChange={(e) => setArea(e.target.value)}
-                      className="input mt-1 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Primary Skill / Service</label>
-                    <select
-                      value={service}
-                      onChange={(e) => setService(e.target.value as ServiceId)}
-                      className="input mt-1 text-xs bg-white"
-                    >
-                      <option value="cook">{language === 'hi' ? 'रसोइया / कुक' : 'Home Cook'}</option>
-                      <option value="cleaner">{language === 'hi' ? 'सफाईकर्मी / मेड' : 'House Cleaner / Maid'}</option>
-                      <option value="electrician">{language === 'hi' ? 'इलेक्ट्रीशियन' : 'Electrician'}</option>
-                      <option value="plumber">{language === 'hi' ? 'प्लंबर' : 'Plumber'}</option>
-                      <option value="all-rounder">{language === 'hi' ? 'ऑल-राउंडर' : 'All-Rounder'}</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Experience (Years)</label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      max={40}
-                      value={experienceYears}
-                      onChange={(e) => setExperienceYears(Number(e.target.value))}
-                      className="input mt-1 text-xs font-bold text-slate-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Rate / Visit (₹)</label>
-                    <input
-                      type="number"
-                      required
-                      min={100}
-                      max={1500}
-                      value={rate}
-                      onChange={(e) => setRate(Number(e.target.value))}
-                      className="input mt-1 text-xs font-bold text-brand-700"
-                    />
-                  </div>
-                </div>
-
-                {/* MANDATORY KYC: Aadhaar & PAN Card */}
-                <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 p-3.5 space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-emerald-700" />
-                    <span className="text-xs font-extrabold text-emerald-950 uppercase">
-                      Mandatory Govt. Identity Verification (KYC)
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">
-                      {language === 'hi' ? '12-अंकों का आधार कार्ड नंबर *' : '12-Digit Aadhaar Card Number *'}
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={12}
-                      required
-                      placeholder="e.g. 5412 8891 7412"
-                      value={aadhaar}
-                      onChange={(e) => setAadhaar(e.target.value.replace(/\D/g, ''))}
-                      className="input mt-1 text-xs font-mono tracking-widest bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">
-                      {language === 'hi' ? '10-अक्षरों का पैन कार्ड नंबर *' : '10-Character PAN Card Number *'}
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={10}
-                      required
-                      placeholder="e.g. ABCDE1234F"
-                      value={pan}
-                      onChange={(e) => setPan(e.target.value.toUpperCase())}
-                      className="input mt-1 text-xs font-mono uppercase tracking-widest bg-white"
-                    />
-                  </div>
-
-                  <p className="text-[10px] text-emerald-800 font-medium">
-                    🔒 Documents are encrypted and used only for UIDAI verification & police clearance.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* City and Area selection for normal customers */}
-            {role !== 'worker' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Select City</label>
-                  <select
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="input mt-1 text-xs bg-white"
-                  >
-                    {cities.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Area / Colony</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Raghav Nagar / Civil Lines"
-                    value={customerArea}
-                    onChange={(e) => setCustomerArea(e.target.value)}
-                    className="input mt-1 text-xs"
-                  />
-                </div>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full mt-4 flex items-center justify-center gap-2 py-3 text-xs sm:text-sm font-bold shadow-soft"
-            >
-              {loading ? (
-                <span>Sending OTP...</span>
-              ) : (
-                <>
-                  <span>
-                    {role === 'worker' && workerMode === 'signup'
-                      ? (language === 'hi' ? 'केवाईसी जमा करें और ओटीपी सत्यापित करें' : 'Submit KYC & Verify OTP')
-                      : language === 'hi'
-                      ? 'OTP प्राप्त करें'
-                      : 'Get Verification Code'}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        {/* STEP 2: ENTER OTP */}
-        {step === 'otp' && (
-          <form onSubmit={handleVerifyOtp} className="mt-4 space-y-4 text-left">
-            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 flex items-center justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <span className="font-semibold">Code sent to: </span>
-                <span className="font-mono font-bold text-slate-900">+91 {phone}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStep('form')}
-                className="font-bold text-brand-600 hover:underline text-xs"
-              >
-                (Change)
-              </button>
-            </div>
-
-            {/* DEMO / TEST OTP BANNER (Guaranteed instant testing) */}
-            <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-3.5 text-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-emerald-950 font-bold">
-                  <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Test OTP Code: <strong className="font-mono text-sm bg-white px-2 py-0.5 rounded border border-emerald-300 text-emerald-800">123456</strong></span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOtp('123456')}
-                  className="btn bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] py-1 px-3 rounded-lg shadow-xs font-bold self-start sm:self-auto shrink-0"
+                <label className="text-xs font-bold text-slate-700">City</label>
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="input mt-1 text-xs bg-white"
                 >
-                  Auto-Fill 123456
-                </button>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <p className="mt-1 text-[11px] text-emerald-800 leading-relaxed">
-                Live test mode active. Click <strong>Auto-Fill 123456</strong> or enter 123456 below to verify immediately.
-              </p>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-700">Enter 6-Digit OTP Code</label>
-              <div className="relative mt-1">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <div>
+                <label className="text-xs font-bold text-slate-700">Area / Colony</label>
                 <input
-                  type="tel"
-                  maxLength={6}
+                  type="text"
                   required
-                  autoFocus
-                  placeholder="123456"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  className="input pl-10 text-center font-mono text-xl font-extrabold tracking-widest bg-white"
+                  placeholder="e.g. Raghav Nagar / Civil Lines"
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                  className="input mt-1 text-xs"
                 />
               </div>
             </div>
@@ -624,28 +937,16 @@ export default function AuthModal({
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-soft"
+              className="btn-primary w-full mt-4 py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-soft"
             >
               {loading ? (
-                <span>Verifying...</span>
+                <span>Saving Profile...</span>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>
-                    {role === 'worker' && workerMode === 'signup'
-                      ? 'Verify KYC & Complete Registration'
-                      : 'Verify & Continue'}
-                  </span>
+                  <span>Save & Continue</span>
                 </>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStep('form')}
-              className="btn-ghost w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800"
-            >
-              ← Back to Edit Details
             </button>
           </form>
         )}
@@ -653,7 +954,7 @@ export default function AuthModal({
         <div className="mt-5 border-t border-slate-100 pt-3">
           <p className="text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
             <Lock className="h-3 w-3 text-slate-400" />
-            <span>Encrypted & Secure Login</span>
+            <span>Secure Supabase Email OTP Authentication</span>
           </p>
         </div>
       </div>

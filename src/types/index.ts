@@ -253,6 +253,7 @@ export interface RefundClaim {
 
 export interface UserProfile {
   id: string;
+  email?: string;
   phone: string;
   fullName: string;
   role: UserRole;
