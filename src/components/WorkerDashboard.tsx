@@ -617,15 +617,17 @@ export default function WorkerDashboard() {
               <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
                 <div>
                   <p className="text-xs font-bold text-slate-800">{b.customerName || 'Customer'}</p>
-                  <p className="text-[11px] text-slate-500 font-mono">{b.customerPhone || '9876543210'}</p>
+                  <p className="text-[11px] text-slate-500 font-mono">{b.customerPhone || 'Not provided'}</p>
                 </div>
-                <a
-                  href={`tel:${b.customerPhone || '9876543210'}`}
-                  className="btn-secondary py-2 px-4 text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Phone className="h-3.5 w-3.5 text-brand-600" />
-                  <span>{isHi ? 'ग्राहक को कॉल करें' : 'Call Customer'}</span>
-                </a>
+                {b.customerPhone ? (
+                  <a
+                    href={`tel:${b.customerPhone}`}
+                    className="btn-secondary py-2 px-4 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-brand-600" />
+                    <span>{isHi ? 'ग्राहक को कॉल करें' : 'Call Customer'}</span>
+                  </a>
+                ) : null}
               </div>
 
               {/* Step 1: Start OTP Input */}

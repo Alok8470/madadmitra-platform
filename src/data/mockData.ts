@@ -80,9 +80,9 @@ export const SERVICES: Service[] = [
   },
 ];
 
-// Deoria Main Hub & its local areas/tehsils
-export const DEORIA_AREAS = [
-  'Deoria (All Areas)',
+// Deoria Main Hub & its local localities / areas
+export const DEORIA_LOCALITIES = [
+  'Bhatwaliya',
   'Raghav Nagar',
   'Civil Lines (Deoria)',
   'Subhash Chowk / Kasia Road',
@@ -100,6 +100,11 @@ export const DEORIA_AREAS = [
   'Baitalpur',
   'Tarkulwa',
   'Bhaluani',
+];
+
+export const DEORIA_AREAS = [
+  'Deoria (All Areas)',
+  ...DEORIA_LOCALITIES,
 ];
 
 // Upcoming expansion regions

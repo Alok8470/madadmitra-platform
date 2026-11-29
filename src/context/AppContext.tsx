@@ -432,7 +432,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   phone: profileRow.phone || session.user.user_metadata?.phone || '',
                   role: profileRow.role || session.user.user_metadata?.role || 'customer',
                   city: profileRow.city || 'Deoria',
-                  area: profileRow.area || 'Deoria (All Areas)',
+                  area: profileRow.area || '',
                   avatarUrl: profileRow.avatar_url || '',
                   upi_id: profileRow.upi_id || '',
                   createdAt: profileRow.created_at || new Date().toISOString(),

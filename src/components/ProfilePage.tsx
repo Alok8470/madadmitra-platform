@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { DEORIA_AREAS } from '../data/mockData';
+import { DEORIA_LOCALITIES } from '../data/mockData';
 import { compressImage } from '../lib/imageCompressor';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
@@ -31,17 +31,80 @@ export default function ProfilePage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Form states
+  // Helper to extract clean 10-digit phone number without dummy fallbacks
+  const parseClean10Phone = (raw?: string | null): string => {
+    if (!raw) return '';
+    const digits = raw.replace(/\D/g, '');
+    const ten = digits.length > 10 ? digits.slice(-10) : digits;
+    return ten === '9876543210' ? '' : ten;
+  };
+
+  // Helper to clean initial area (do NOT default to "Deoria (All Areas)")
+  const parseCleanArea = (rawArea?: string | null): string => {
+    if (!rawArea || rawArea === 'Deoria (All Areas)') return '';
+    return rawArea.trim();
+  };
+
+  // Form states initialized from currentUser
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
-  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [phone, setPhone] = useState(parseClean10Phone(currentUser?.phone));
   const [city, setCity] = useState(currentUser?.city || 'Deoria');
-  const [area, setArea] = useState(currentUser?.area || 'Raghav Nagar');
+  const [area, setArea] = useState(parseCleanArea(currentUser?.area));
 
   // Loading states
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState(false);
+
+  // Actively fetch real saved profile from Supabase on mount
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let isMounted = true;
+
+    async function loadFreshProfile() {
+      try {
+        if (isSupabaseConfigured && supabase) {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', currentUser.id)
+            .maybeSingle();
+
+          if (data && !error && isMounted) {
+            if (data.full_name) setFullName(data.full_name);
+            const clean10 = parseClean10Phone(data.phone);
+            setPhone(clean10);
+            if (data.city) setCity(data.city);
+            const cleanLoc = parseCleanArea(data.area);
+            setArea(cleanLoc);
+
+            // Sync app context so navbar and other views have real data
+            setCurrentUser((prev) => {
+              if (!prev) return prev;
+              const updated = {
+                ...prev,
+                fullName: data.full_name || prev.fullName,
+                phone: data.phone || prev.phone,
+                city: data.city || prev.city,
+                area: data.area || prev.area,
+                avatarUrl: data.avatar_url || prev.avatarUrl,
+              };
+              saveSession(updated);
+              return updated;
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch fresh profile in ProfilePage:', err);
+      }
+    }
+
+    loadFreshProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, [currentUser?.id]);
 
   // Compute initials
   const userInitial = useMemo(() => {
@@ -120,7 +183,6 @@ export default function ProfilePage() {
 
         if (uploadError) {
           console.warn('Avatar upload failed, falling back to data URL:', uploadError.message);
-          // If storage bucket is not created or RLS blocks, fallback to data URL
           avatarUrl = await new Promise<string>((res) => {
             const reader = new FileReader();
             reader.onload = () => res(reader.result as string);
@@ -176,14 +238,14 @@ export default function ProfilePage() {
     setFormSuccess(false);
 
     const cleanName = fullName.trim();
-    const cleanPhone = phone.trim().replace(/\D/g, '');
+    const cleanPhoneDigits = phone.trim().replace(/\D/g, '');
 
     if (!cleanName || cleanName.length < 2) {
       setFormError(isHi ? 'कृपया अपना पूरा नाम दर्ज करें।' : 'Please enter your valid full name.');
       return;
     }
 
-    if (cleanPhone && (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone))) {
+    if (cleanPhoneDigits && (cleanPhoneDigits.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhoneDigits))) {
       setFormError(
         isHi
           ? 'कृपया एक मान्य 10-अंकों का भारतीय मोबाइल नंबर दर्ज करें।'
@@ -192,17 +254,20 @@ export default function ProfilePage() {
       return;
     }
 
+    const savedPhone = cleanPhoneDigits ? `+91 ${cleanPhoneDigits}` : '';
+    const cleanArea = area.trim();
+
     try {
       setIsSaving(true);
 
       // 1. Update in Supabase profiles & sync to helpers if role is worker
-      const success = await updateUserProfileDetails(
+      await updateUserProfileDetails(
         currentUser.id,
         {
           fullName: cleanName,
-          phone: cleanPhone,
+          phone: savedPhone,
           city: city.trim(),
-          area: area.trim(),
+          area: cleanArea,
         },
         currentUser.role
       );
@@ -211,9 +276,9 @@ export default function ProfilePage() {
       const updatedUser = {
         ...currentUser,
         fullName: cleanName,
-        phone: cleanPhone,
+        phone: savedPhone,
         city: city.trim(),
-        area: area.trim(),
+        area: cleanArea,
       };
       setCurrentUser(updatedUser);
       saveSession(updatedUser);
@@ -270,14 +335,14 @@ export default function ProfilePage() {
 
         {/* Profile Card */}
         <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-soft">
-          {/* Top Decorative Banner */}
-          <div className="h-28 bg-gradient-to-r from-brand-600 via-brand-700 to-indigo-800 relative">
+          {/* Top Decorative Blue Gradient Banner */}
+          <div className="h-24 sm:h-28 bg-gradient-to-r from-brand-600 via-brand-700 to-indigo-800 relative">
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
           </div>
 
-          <div className="relative px-6 pb-6 pt-0">
+          <div className="px-6 pb-6 pt-0">
             {/* Avatar & Photo Upload Widget */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 mb-6">
+            <div className="relative -mt-12 sm:-mt-14 mb-4">
               <div className="relative inline-block">
                 <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-white bg-white shadow-md overflow-hidden flex items-center justify-center">
                   {currentUser.avatarUrl ? (
@@ -320,19 +385,22 @@ export default function ProfilePage() {
                   className="hidden"
                 />
               </div>
+            </div>
 
-              {/* Status info */}
-              <div className="sm:text-right">
+            {/* User Info Header: Cleanly in the white card below the banner edge */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6 mb-6 border-b border-slate-100">
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
                   {fullName || currentUser.fullName || 'User Profile'}
                 </h1>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
-                  {currentUser.email || currentUser.phone || 'Member'}
+                <p className="text-xs text-slate-500 font-mono mt-0.5 truncate">
+                  {currentUser.email || (phone ? `+91 ${phone}` : 'Verified Account')}
                 </p>
-                <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Phone & Identity Protected</span>
-                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 shadow-xs shrink-0">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>Phone & Identity Protected</span>
               </div>
             </div>
 
@@ -389,7 +457,7 @@ export default function ProfilePage() {
                         const val = e.target.value.replace(/\D/g, '').slice(0, 10);
                         setPhone(val);
                       }}
-                      placeholder="9876543210"
+                      placeholder={isHi ? '10-अंकों का मोबाइल नंबर दर्ज करें' : 'Enter 10-digit mobile number'}
                       maxLength={10}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-16 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden transition-all shadow-inner-xs"
                     />
@@ -440,24 +508,26 @@ export default function ProfilePage() {
                   </p>
                 </div>
 
-                {/* Area / Locality */}
+                {/* Area / Locality: Editable with Autocomplete Suggestions */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {isHi ? 'इलाका / मोहल्ला' : 'Area / Locality'}
                   </label>
                   <div className="relative">
                     <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                    <select
+                    <input
+                      type="text"
+                      list="deoria-locality-options"
                       value={area}
                       onChange={(e) => setArea(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden transition-all shadow-inner-xs appearance-none"
-                    >
-                      {DEORIA_AREAS.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
+                      placeholder={isHi ? 'उदा. भाटवालिया, राघव नगर, सिविल लाइन्स' : 'e.g. Bhatwaliya, Raghav Nagar, Civil Lines'}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden transition-all shadow-inner-xs"
+                    />
+                    <datalist id="deoria-locality-options">
+                      {DEORIA_LOCALITIES.map((loc) => (
+                        <option key={loc} value={loc} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                   <p className="mt-1 text-[11px] text-slate-400">
                     {currentUser.role === 'worker'
@@ -466,7 +536,7 @@ export default function ProfilePage() {
                         : 'Your primary service locality for matching nearby customer requests'
                       : isHi
                       ? 'निकटतम सेवा सहायता के लिए'
-                      : 'Used to dispatch verified helpers near you'}
+                      : 'Used to dispatch verified helpers in your exact locality'}
                   </p>
                 </div>
               </div>

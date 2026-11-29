@@ -409,7 +409,7 @@ export async function initiateAutoDispatch(
           area: params.customerArea,
           address: params.address || `Residential address in ${params.customerArea}`,
           customer_name: params.customerName || 'Valued Customer',
-          customer_phone: params.customerPhone || '9876543210',
+          customer_phone: params.customerPhone || '',
           worker_id: candidate.id,
           worker_name: candidate.name,
           status: 'searching_helper',

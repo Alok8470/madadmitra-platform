@@ -84,7 +84,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         initiatePayment({
             amountRupees: totalFee,
             customerName: currentUser?.fullName || 'Valued Customer',
-            customerPhone: currentUser?.phone || '9876543210',
+            customerPhone: currentUser?.phone || '',
             description: `MadadMitra - ${worker.name} (${SERVICE_LABELS[worker.service]})`,
             notes: { workerId: worker.id, date: selectedDate, time: selectedTime, method: method },
             onSuccess: () => {

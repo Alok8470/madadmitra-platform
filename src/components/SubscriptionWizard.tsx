@@ -102,7 +102,7 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
     initiatePayment({
       amountRupees: chargeAmount,
       customerName: currentUser?.fullName || 'Household Member',
-      customerPhone: currentUser?.phone || '9876543210',
+      customerPhone: currentUser?.phone || '',
       description: `MadadMitra ${plan.toUpperCase()} Contract - ${worker.name}`,
       notes: { workerId: worker.id, contractId: newContractCode, plan, method: gatewayMethod },
       onSuccess: () => {
