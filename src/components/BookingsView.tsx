@@ -33,6 +33,17 @@ const statusStyle: Record<Booking['status'], string> = {
   disputed: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
+const formatStatusLabel = (status: Booking['status']) => {
+  if (status === 'searching_helper') return 'PENDING ASSIGNMENT';
+  if (status === 'manual_needed') return 'MANUAL ASSIGNMENT IN PROGRESS';
+  if (status === 'assigned') return 'HELPER ASSIGNED';
+  if (status === 'accepted') return 'JOB ACCEPTED';
+  if (status === 'in_progress') return 'IN PROGRESS';
+  if (status === 'completed') return 'COMPLETED';
+  if (status === 'cancelled') return 'CANCELLED';
+  return status.replace(/_/g, ' ').toUpperCase();
+};
+
 export default function BookingsView() {
   const { bookings, cancelBooking, addBooking, setView } = useApp();
   const [tab, setTab] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
@@ -156,39 +167,95 @@ export default function BookingsView() {
                     </span>
                   </div>
                   <span className={`badge self-start sm:self-auto border px-3 py-1 font-bold ${statusStyle[b.status]}`}>
-                    {b.status.toUpperCase()}
+                    {formatStatusLabel(b.status)}
                   </span>
                 </div>
 
                 {/* Worker Profile row */}
                 <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-600 text-white font-extrabold text-xl shadow-soft">
-                      {b.workerName.charAt(0)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-display font-bold text-slate-900 text-lg">
-                          {b.workerName}
-                        </h3>
-                        <BadgeCheck className="h-4 w-4 text-brand-600" />
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Aadhaar Verified
-                        </span>
+                  {b.status === 'searching_helper' ? (
+                    <div className="flex items-start gap-4">
+                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 shadow-soft">
+                        <Clock className="h-7 w-7 text-amber-600 animate-spin" />
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                        <span className="flex items-center gap-1">
-                          <CalendarCheck className="h-3.5 w-3.5 text-brand-600" /> {b.date}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-brand-600" /> {b.time}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-brand-600" /> {b.area}
-                        </span>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-display font-black text-slate-900 text-lg">
+                            Assigning Verified Helper...
+                          </h3>
+                          <span className="rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10px] font-bold">
+                            Matching in Progress
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1 max-w-md">
+                          We are assigning a verified partner in {b.area}. Helper details and call option will appear here as soon as they accept.
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span className="flex items-center gap-1">
+                            <CalendarCheck className="h-3.5 w-3.5 text-brand-600" /> {b.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-brand-600" /> {b.area}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : b.status === 'manual_needed' ? (
+                    <div className="flex items-start gap-4">
+                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 shadow-soft">
+                        <ShieldCheck className="h-7 w-7 text-rose-600" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-display font-black text-slate-900 text-lg">
+                            Manual Assignment in Progress
+                          </h3>
+                          <span className="rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 text-[10px] font-bold">
+                            Priority Desk
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1 max-w-md">
+                          High demand in {b.area} — our Deoria nodal team is directly coordinating with nearby partners to assign a verified helper.
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span className="flex items-center gap-1">
+                            <CalendarCheck className="h-3.5 w-3.5 text-brand-600" /> {b.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-brand-600" /> {b.area}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-4">
+                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-600 text-white font-extrabold text-xl shadow-soft">
+                        {b.workerName.charAt(0)}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="font-display font-bold text-slate-900 text-lg">
+                            {b.workerName}
+                          </h3>
+                          <BadgeCheck className="h-4 w-4 text-brand-600" />
+                          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Aadhaar Verified
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span className="flex items-center gap-1">
+                            <CalendarCheck className="h-3.5 w-3.5 text-brand-600" /> {b.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-brand-600" /> {b.time}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-brand-600" /> {b.area}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Actions for upcoming */}
                   <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
@@ -198,57 +265,6 @@ export default function BookingsView() {
                     <p className="text-[11px] text-slate-400">₹10 platform fee paid</p>
                   </div>
                 </div>
-
-                {/* SEARCHING HELPER STATUS CARD */}
-                {b.status === 'searching_helper' && (
-                  <div className="mt-4 rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="badge bg-amber-200 text-amber-900 font-black text-xs flex items-center gap-1.5 px-3 py-1">
-                        <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" />
-                        <span>Searching Dispatch Radar</span>
-                      </span>
-                      <span className="text-xs font-bold text-amber-800">
-                        Checking nearby partners (Attempt {b.attempt_count || 1} of 3)...
-                      </span>
-                    </div>
-                    <h4 className="font-display text-base font-black text-slate-900">
-                      Finding the nearest verified helper in your area...
-                    </h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      MadadMitra dispatch algorithm is reserving the nearest online & Aadhaar-verified partner in {b.area}.
-                    </p>
-                  </div>
-                )}
-
-                {/* MANUAL NEEDED HIGH DEMAND CARD */}
-                {b.status === 'manual_needed' && (
-                  <div className="mt-4 rounded-2xl bg-rose-50 border border-rose-300 p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="badge bg-rose-100 text-rose-900 font-black text-xs flex items-center gap-1.5 px-3 py-1">
-                        <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
-                        <span>Manual Assignment in Progress</span>
-                      </span>
-                      <span className="text-xs font-bold text-rose-800">Priority Desk</span>
-                    </div>
-                    <div className="p-3 bg-white/90 rounded-xl border border-rose-200">
-                      <p className="text-sm font-bold text-rose-950">
-                        High demand in your area — our team is manually assigning a verified partner for you shortly.
-                      </p>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Our Deoria nodal team is directly assigning the nearest available verified partner.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <a
-                        href="tel:9450000000"
-                        className="btn bg-rose-600 hover:bg-rose-500 text-white py-2 px-3.5 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                        <span>Call Deoria Helpdesk (+91 94500 00000)</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
 
                 {/* MadadMitra Security OTP Box (For Upcoming / Assigned / Accepted Bookings) */}
                 {(b.status === 'upcoming' || b.status === 'assigned' || b.status === 'accepted') && (
@@ -286,12 +302,28 @@ export default function BookingsView() {
                 {/* Bottom Action Buttons */}
                 <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setActiveCallModal(b)}
-                      className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-slate-700"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-emerald-600" /> Call Helper
-                    </button>
+                    {b.status === 'searching_helper' ? (
+                      <span className="text-xs text-amber-700 font-bold bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 animate-spin text-amber-600" />
+                        <span>Awaiting partner acceptance...</span>
+                      </span>
+                    ) : b.status === 'manual_needed' ? (
+                      <a
+                        href="tel:9450000000"
+                        className="btn bg-rose-600 hover:bg-rose-500 text-white py-1.5 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span>Call Deoria Helpdesk</span>
+                      </a>
+                    ) : (
+                      <button
+                        onClick={() => setActiveCallModal(b)}
+                        className="btn bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span>Call Helper ({b.workerName})</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => setActiveInvoiceModal(b)}
                       className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-slate-700"

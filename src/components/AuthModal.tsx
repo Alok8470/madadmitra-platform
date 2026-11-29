@@ -187,10 +187,18 @@ export default function AuthModal({
 
       // If profile row doesn't exist yet in Supabase profiles table, generate and persist it
       if (!existingProfile) {
+        const metadataName = res.user?.user_metadata?.full_name;
+        const resolvedName =
+          metadataName && metadataName.toLowerCase() !== 'customer'
+            ? metadataName
+            : role === 'worker'
+            ? 'Service Partner'
+            : 'MadadMitra User';
+
         existingProfile = {
           id: userId || `usr_${Date.now()}`,
           email: cleanEmail,
-          fullName: res.user?.user_metadata?.full_name || (role === 'worker' ? 'Service Partner' : 'Customer'),
+          fullName: resolvedName,
           phone: res.user?.user_metadata?.phone || '',
           role: role,
           city: city || 'Deoria',
@@ -201,6 +209,17 @@ export default function AuthModal({
           await withTimeout(saveUserProfileToSupabase(existingProfile), 4000);
         } catch (saveErr) {
           console.warn('Profile save note:', saveErr);
+        }
+      } else {
+        // If profile was previously saved with generic 'Customer', repair with user metadata full_name
+        const metaName = res.user?.user_metadata?.full_name;
+        if (
+          existingProfile.fullName.toLowerCase() === 'customer' &&
+          metaName &&
+          metaName.toLowerCase() !== 'customer'
+        ) {
+          existingProfile.fullName = metaName;
+          saveUserProfileToSupabase(existingProfile);
         }
       }
 
@@ -285,8 +304,9 @@ export default function AuthModal({
 
     setLoading(true);
     try {
+      const cleanPhone = `+91 ${cleanPhoneDigits}`;
       const res = await withTimeout(
-        signUpWithEmailPassword(cleanEmail, cleanPassword),
+        signUpWithEmailPassword(cleanEmail, cleanPassword, fullName.trim(), cleanPhone, role),
         10000,
         isHi
           ? 'पंजीकरण में 10 सेकंड से अधिक समय लगा। कृपया पुनः प्रयास करें।'
@@ -299,7 +319,6 @@ export default function AuthModal({
       }
 
       const userId = res.user?.id || `usr_${Date.now()}`;
-      const cleanPhone = `+91 ${cleanPhoneDigits}`;
       const selectedArea = area.trim() || 'Deoria (All Areas)';
 
       const newProfile: UserProfile = {

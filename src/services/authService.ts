@@ -115,13 +115,21 @@ export async function signInWithEmailPassword(
 
 /**
  * Register a new user using Email and Password via Supabase Auth.
+ * Saves full_name, phone, and role in auth.users metadata (options.data)
+ * so it permanently reflects user's actual name rather than generic fallbacks.
  */
 export async function signUpWithEmailPassword(
   email: string,
-  password: string
+  password: string,
+  fullName?: string,
+  phone?: string,
+  role?: string
 ): Promise<AuthResponse> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanPassword = password.trim();
+  const cleanFullName = fullName?.trim() || 'MadadMitra User';
+  const cleanPhone = phone?.trim() || '';
+  const cleanRole = role || 'customer';
 
   if (!cleanEmail || !cleanPassword) {
     return {
@@ -142,6 +150,13 @@ export async function signUpWithEmailPassword(
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password: cleanPassword,
+        options: {
+          data: {
+            full_name: cleanFullName,
+            phone: cleanPhone,
+            role: cleanRole,
+          },
+        },
       });
 
       if (error) {
@@ -183,6 +198,11 @@ export async function signUpWithEmailPassword(
     user: {
       id: `usr_${Date.now()}`,
       email: cleanEmail,
+      user_metadata: {
+        full_name: cleanFullName,
+        phone: cleanPhone,
+        role: cleanRole,
+      },
     },
     message: 'Account created successfully (Demo Mode)',
     isDemo: true,

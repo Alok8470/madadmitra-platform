@@ -246,7 +246,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     loadHelpersFromSupabase();
 
-    // Supabase Realtime channel for helpers
+    // Supabase Realtime channel for helpers and bookings
     if (isSupabaseConfigured && supabase) {
       const channel = supabase
         .channel('helpers_live_sync')
@@ -311,11 +311,59 @@ export function AppProvider({ children }: { children: ReactNode }) {
             }
           }
         )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'bookings' },
+          (payload) => {
+            if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
+              const row = payload.new as any;
+              setBookings((prev) => {
+                const exists = prev.some((b) => b.id === row.id);
+                if (exists) {
+                  return prev.map((b) => {
+                    if (b.id !== row.id) return b;
+                    return {
+                      ...b,
+                      status: row.status || b.status,
+                      workerName: row.worker_name || b.workerName,
+                      workerId: row.worker_id || row.assigned_helper_id || b.workerId,
+                      assigned_helper_id: row.assigned_helper_id || b.assigned_helper_id,
+                      current_offer_helper_id: row.current_offer_helper_id,
+                      attempt_count: row.attempt_count || b.attempt_count,
+                    };
+                  });
+                }
+                return prev;
+              });
+            }
+          }
+        )
         .subscribe();
+
+      const handleAssignedWindow = (e: any) => {
+        const detail = (e as CustomEvent)?.detail;
+        if (detail?.bookingId && detail?.helper) {
+          setBookings((prev) =>
+            prev.map((b) =>
+              b.id === detail.bookingId
+                ? {
+                    ...b,
+                    status: 'assigned',
+                    workerName: detail.helper.name,
+                    workerId: detail.helper.id,
+                    assigned_helper_id: detail.helper.id,
+                  }
+                : b
+            )
+          );
+        }
+      };
+      window.addEventListener('madadmitra:booking_assigned', handleAssignedWindow);
 
       return () => {
         isMounted = false;
         supabase.removeChannel(channel);
+        window.removeEventListener('madadmitra:booking_assigned', handleAssignedWindow);
       };
     }
 
@@ -362,12 +410,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 .maybeSingle();
 
               if (profileRow && isMounted) {
+                const rawName = profileRow.full_name;
+                const metaName = session.user.user_metadata?.full_name;
+                const resolvedFullName =
+                  rawName && rawName.toLowerCase() !== 'customer'
+                    ? rawName
+                    : metaName && metaName.toLowerCase() !== 'customer'
+                    ? metaName
+                    : rawName || 'MadadMitra User';
+
+                // If DB had 'Customer' but metadata had the real name, repair DB
+                if (resolvedFullName !== rawName && resolvedFullName !== 'MadadMitra User') {
+                  supabase.from('profiles').update({ full_name: resolvedFullName }).eq('id', session.user.id);
+                }
+
                 const restoredProfile: UserProfile = {
                   id: session.user.id,
                   email: session.user.email || profileRow.email,
-                  fullName: profileRow.full_name || 'MadadMitra User',
-                  phone: profileRow.phone || '',
-                  role: profileRow.role || 'customer',
+                  fullName: resolvedFullName,
+                  phone: profileRow.phone || session.user.user_metadata?.phone || '',
+                  role: profileRow.role || session.user.user_metadata?.role || 'customer',
                   city: profileRow.city || 'Deoria',
                   area: profileRow.area || 'Deoria (All Areas)',
                   upi_id: profileRow.upi_id || '',

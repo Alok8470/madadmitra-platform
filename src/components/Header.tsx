@@ -103,6 +103,30 @@ export default function Header() {
     return COMING_SOON_CITIES.filter((c) => c.toLowerCase().includes(citySearch.toLowerCase()));
   }, [citySearch]);
 
+  const userDisplayName = useMemo(() => {
+    if (!currentUser?.fullName) return 'User';
+    const cleanName = currentUser.fullName.trim();
+    if (cleanName.toLowerCase() === 'customer' || cleanName.toLowerCase() === 'madadmitra user') {
+      if (currentUser.email) {
+        const prefix = currentUser.email.split('@')[0];
+        const formatted = prefix
+          .replace(/[._\-+]/g, ' ')
+          .split(' ')
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(' ');
+        if (formatted && formatted.toLowerCase() !== 'customer') {
+          return formatted;
+        }
+      }
+      return 'User';
+    }
+    return cleanName;
+  }, [currentUser]);
+
+  const userFirstName = useMemo(() => {
+    return userDisplayName.split(' ')[0] || userDisplayName;
+  }, [userDisplayName]);
+
   const navBtn = (
     label: string,
     active: boolean,
@@ -291,9 +315,9 @@ export default function Header() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
                 >
                   <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-brand-600" />
-                  <span className="max-w-[70px] xs:max-w-[90px] sm:max-w-[140px] truncate">
-                    <span className="sm:hidden">{currentUser.fullName?.split(' ')[0] || 'User'}</span>
-                    <span className="hidden sm:inline">{currentUser.fullName || 'User'}</span>
+                  <span className="max-w-[75px] xs:max-w-[95px] sm:max-w-[150px] truncate">
+                    <span className="sm:hidden">{userFirstName}</span>
+                    <span className="hidden sm:inline">{userDisplayName}</span>
                   </span>
                   <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-brand-500" />
                 </button>
@@ -303,10 +327,10 @@ export default function Header() {
                     <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 rounded-t-xl">
                       <div className="flex items-center justify-between gap-1.5">
                         <p className="text-xs font-black text-slate-900 truncate">
-                          {currentUser.fullName || 'MadadMitra User'}
+                          {userDisplayName}
                         </p>
                         <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-brand-100 text-brand-800 uppercase tracking-wider shrink-0">
-                          {currentUser.role === 'worker' ? 'Helper' : currentUser.role}
+                          {currentUser.role === 'worker' ? 'HELPER' : 'CUSTOMER'}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 font-mono truncate mt-0.5">

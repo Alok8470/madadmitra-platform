@@ -7,10 +7,11 @@ import {
   Clock,
   X,
   Lock,
-  Timer,
-  AlertCircle,
   CheckCircle2,
-  Zap,
+  CalendarCheck,
+  AlertCircle,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useApp } from '../context/AppContext';
@@ -40,13 +41,12 @@ export const DispatchRadarModal: React.FC<Props> = ({
   totalBill,
 }) => {
   const { language } = useLanguage();
-  const { workers, currentUser, addBooking } = useApp();
+  const { workers, currentUser, addBooking, setView } = useApp();
   const isHi = language === 'hi';
 
-  const [phase, setPhase] = useState<'scanning' | 'offer_made' | 'assigned' | 'manual_needed'>('scanning');
+  const [phase, setPhase] = useState<'pending_assignment' | 'assigned' | 'manual_needed'>('pending_assignment');
   const [dispatchResult, setDispatchResult] = useState<DispatchInitiationResult | null>(null);
   const [matchedHelper, setMatchedHelper] = useState<Worker | null>(null);
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(120);
 
   const startOtp = '4821';
   const cleanArea = areaName.replace(/\(coming soon\)/i, '').trim();
@@ -54,19 +54,19 @@ export const DispatchRadarModal: React.FC<Props> = ({
   const matchedHelperRef = useRef<Worker | null>(null);
   matchedHelperRef.current = matchedHelper;
 
+  // 1. Silent Background Auto-Dispatch Cascade
   useEffect(() => {
     if (!open) {
-      setPhase('scanning');
+      setPhase('pending_assignment');
       setDispatchResult(null);
       setMatchedHelper(null);
-      setSecondsRemaining(120);
       activeBookingIdRef.current = null;
       return;
     }
 
     let active = true;
 
-    // Step 1: Initiate auto-dispatch matching
+    // Initiate auto-dispatch matching silently in the background
     const srvCat = (serviceCategory || serviceName).toLowerCase();
     initiateAutoDispatch({
       serviceCategory: srvCat,
@@ -83,18 +83,18 @@ export const DispatchRadarModal: React.FC<Props> = ({
       if (res.status === 'searching_helper' && res.assigned_helper) {
         setMatchedHelper(res.assigned_helper);
 
-        // Record initial booking in state
+        // Record initial booking in state with clean Pending Assignment placeholder
         const newBooking: Booking = {
           id: res.bookingId,
           bookingCode: `MM-${Date.now().toString().slice(-6)}`,
-          workerName: res.assigned_helper.name,
-          workerId: res.assigned_helper.id,
+          workerName: 'Assigning Helper...',
+          workerId: '',
           service: (serviceCategory || 'cook') as ServiceId,
           date: 'Today',
           time: 'Immediate Express Dispatch',
           status: 'searching_helper',
           paymentStatus: 'paid_cash_cod',
-          fee: 15,
+          fee: 10,
           totalAmount: totalBill,
           area: cleanArea,
           address: `Residential location in ${cleanArea}`,
@@ -107,15 +107,8 @@ export const DispatchRadarModal: React.FC<Props> = ({
           endJobOtp: '9134',
         };
         addBooking(newBooking);
-
-        // Transition from initial radar pulse to offer active
-        setTimeout(() => {
-          if (active) setPhase('offer_made');
-        }, 1800);
-      } else {
-        setTimeout(() => {
-          if (active) setPhase('manual_needed');
-        }, 1500);
+      } else if (res.status === 'manual_needed') {
+        setPhase('manual_needed');
       }
     });
 
@@ -124,7 +117,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
     };
   }, [open, cleanArea, serviceCategory, serviceName, totalBill, workers, currentUser]);
 
-  // Real-time listener for booking status changes
+  // 2. Real-time background listener for helper acceptance or status updates
   useEffect(() => {
     if (!open || !dispatchResult?.bookingId) return;
 
@@ -155,15 +148,18 @@ export const DispatchRadarModal: React.FC<Props> = ({
             } else if (row.status === 'manual_needed') {
               setPhase('manual_needed');
             } else if (row.status === 'searching_helper') {
-              setPhase('offer_made');
-              setSecondsRemaining(120);
+              // Silently update background candidate
               const nextHelper = workers.find((w) => w.id === row.current_offer_helper_id);
               if (nextHelper) setMatchedHelper(nextHelper);
-              setDispatchResult((prev) => prev ? {
-                ...prev,
-                attempt_count: row.attempt_count || prev.attempt_count + 1,
-                current_offer_helper_id: row.current_offer_helper_id,
-              } : null);
+              setDispatchResult((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      attempt_count: row.attempt_count || prev.attempt_count + 1,
+                      current_offer_helper_id: row.current_offer_helper_id,
+                    }
+                  : null
+              );
             }
           }
         )
@@ -182,7 +178,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
         .subscribe();
     }
 
-    // Window event listeners for local / instant updates
+    // Window event listeners for local instant updates
     const handleAssignedEvent = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail && detail.bookingId === bId) {
@@ -202,13 +198,15 @@ export const DispatchRadarModal: React.FC<Props> = ({
         } else if (detail.status === 'manual_needed') {
           setPhase('manual_needed');
         } else if (detail.status === 'searching_helper') {
-          setPhase('offer_made');
-          setSecondsRemaining(120);
           if (detail.candidate) setMatchedHelper(detail.candidate);
-          setDispatchResult((prev) => prev ? {
-            ...prev,
-            attempt_count: detail.attempt_count || prev.attempt_count + 1,
-          } : null);
+          setDispatchResult((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  attempt_count: detail.attempt_count || prev.attempt_count + 1,
+                }
+              : null
+          );
         }
       }
     };
@@ -223,53 +221,42 @@ export const DispatchRadarModal: React.FC<Props> = ({
     };
   }, [open, dispatchResult?.bookingId, workers]);
 
-  // 2-Minute Countdown Timer for offer_expires_at with auto-timeout cascade
+  // 3. Silent 2-Minute Cascade in Background (if helper declines or doesn't respond)
   useEffect(() => {
-    if (phase !== 'offer_made') return;
+    if (phase !== 'pending_assignment') return;
 
-    const interval = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          // 2-Minute Window Expired: Cascade to next helper
-          const bId = activeBookingIdRef.current;
-          const currentH = matchedHelperRef.current;
-          if (bId && currentH) {
-            handleHelperDeclineOrTimeout(bId, currentH.id, {
-              serviceCategory: (serviceCategory || serviceName).toLowerCase(),
-              customerArea: cleanArea,
-              localWorkers: workers,
-            }).then((nextRes) => {
-              setDispatchResult(nextRes);
-              if (nextRes.status === 'searching_helper' && nextRes.assigned_helper) {
-                setMatchedHelper(nextRes.assigned_helper);
-                setSecondsRemaining(120);
-                setPhase('offer_made');
-              } else {
-                setPhase('manual_needed');
-              }
-            });
+    const timeout = setTimeout(() => {
+      const bId = activeBookingIdRef.current;
+      const currentH = matchedHelperRef.current;
+      if (bId && currentH) {
+        handleHelperDeclineOrTimeout(bId, currentH.id, {
+          serviceCategory: (serviceCategory || serviceName).toLowerCase(),
+          customerArea: cleanArea,
+          localWorkers: workers,
+        }).then((nextRes) => {
+          setDispatchResult(nextRes);
+          if (nextRes.status === 'searching_helper' && nextRes.assigned_helper) {
+            setMatchedHelper(nextRes.assigned_helper);
+          } else {
+            setPhase('manual_needed');
           }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+        });
+      }
+    }, 120000); // 2 minutes
 
-    return () => clearInterval(interval);
+    return () => clearTimeout(timeout);
   }, [phase, serviceCategory, serviceName, cleanArea, workers]);
 
-  const formatCountdown = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remainder = secs % 60;
-    return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
+  const handleGoToBookings = () => {
+    onClose();
+    setView('bookings');
   };
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-white border-2 border-slate-200 shadow-elevated p-5 sm:p-8 text-slate-900 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-elevated p-6 sm:p-8 text-slate-900 max-h-[92vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-5 right-5 h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors z-20 cursor-pointer"
@@ -278,132 +265,94 @@ export const DispatchRadarModal: React.FC<Props> = ({
           <X className="h-5 w-5" />
         </button>
 
-        {/* PHASE 1: SCANNING FOR NEAREST HELPER */}
-        {phase === 'scanning' && (
-          <div className="py-8 text-center space-y-6">
-            <div className="relative mx-auto h-40 w-40 flex items-center justify-center">
-              <div className="absolute inset-0 rounded-full border-2 border-brand-400 animate-ping opacity-60" />
-              <div className="absolute inset-4 rounded-full border border-brand-500 animate-pulse opacity-80" />
-              <div className="absolute inset-10 rounded-full bg-brand-500/10" />
-
-              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-600 text-white shadow-elevated z-10 animate-bounce">
-                <MapPin className="h-8 w-8" />
+        {/* ── 1. CLEAN REASSURING CONFIRMATION CARD (ASSIGNMENT PENDING) ── */}
+        {phase === 'pending_assignment' && (
+          <div className="text-center space-y-6 animate-fade-in">
+            {/* Success / Pending Reassurance Graphic */}
+            <div className="relative mx-auto h-20 w-20 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" />
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 relative z-10">
+                <CheckCircle2 className="h-8 w-8" />
               </div>
             </div>
 
-            <div>
-              <span className="badge bg-brand-50 text-brand-700 font-bold tracking-wider text-xs px-3 py-1 mb-2">
-                {isHi ? 'निकटतम हेल्पर एल्गोरिदम सक्रिय' : 'NEAREST HELPER AUTO-DISPATCH'}
-              </span>
-              <h2 className="font-display text-2xl font-black text-slate-950">
-                {isHi ? `${cleanArea} में निकटतम सत्यापित सहायक खोज रहे हैं...` : 'Finding the nearest verified helper in your area...'}
-              </h2>
-              <div className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-brand-600 bg-brand-50/70 border border-brand-200 py-1.5 px-3 rounded-full w-fit mx-auto">
-                <span className="h-2 w-2 rounded-full bg-brand-600 animate-ping" />
-                <span>
-                  {isHi
-                    ? `निकटवर्ती पार्टनर्स की जांच जारी है (प्रयास ${dispatchResult?.attempt_count || 1}/3)...`
-                    : `Checking nearby partners (Attempt ${dispatchResult?.attempt_count || 1} of 3)...`}
-                </span>
+            {/* Title & Subtitle */}
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black uppercase tracking-wider">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                <span>{isHi ? 'बुकिंग प्राप्त हुई' : 'Booking Placed'}</span>
               </div>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-2 leading-relaxed">
+              <h2 className="font-display text-2xl sm:text-3xl font-black text-slate-950 tracking-tight leading-snug">
+                {isHi ? 'बुकिंग दर्ज! सहायक आवंटन प्रक्रियाधीन है' : 'Booking Placed! Helper Assignment Pending'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
                 {isHi
-                  ? 'प्राथमिक क्षेत्र और GPS दूरी के आधार पर ऑनलाइन व सत्यापित सहायकों को आर्डर भेजा जा रहा है।'
-                  : 'Prioritizing helpers by primary area, verified status, and GPS coordinates within 2.5 km.'}
+                  ? 'हम आपकी बुकिंग के लिए एक सत्यापित सहायक आवंटित कर रहे हैं। जैसे ही वे स्वीकार करेंगे, आपको उनका विवरण यहाँ और \'मेरी बुकिंग\' में दिखाई देगा।'
+                  : 'We are assigning a verified helper for your booking. You will see their details here and in \'My Bookings\' as soon as they accept.'}
               </p>
             </div>
-          </div>
-        )}
 
-        {/* PHASE 2: OFFER MADE (Awaiting helper confirmation with 2-min timer) */}
-        {phase === 'offer_made' && matchedHelper && (
-          <div className="space-y-5 animate-fade-in text-left">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="badge bg-amber-100 text-amber-900 font-bold text-xs flex items-center gap-1.5 px-3 py-0.5">
-                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                  <span>{isHi ? 'ऑफर भेजा गया (प्रतीक्षा जारी)' : 'Offer Sent • Reserving Helper'}</span>
-                </span>
-                <h3 className="font-display text-xl font-black text-slate-950 mt-1">
-                  {isHi ? 'आपके इलाके में निकटतम सत्यापित सहायक खोज रहे हैं...' : 'Finding the nearest verified helper in your area...'}
-                </h3>
-                <p className="text-xs text-slate-500 font-bold flex items-center gap-1 mt-0.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping" />
-                  <span>
-                    {isHi
-                      ? `निकटवर्ती पार्टनर्स की जांच जारी है (प्रयास ${dispatchResult?.attempt_count || 1}/3)`
-                      : `Checking nearby partners (Attempt ${dispatchResult?.attempt_count || 1} of 3)`}
+            {/* Booking Summary Box */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-left space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200/60 pb-2.5">
+                <div>
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Service Category</span>
+                  <p className="font-extrabold text-slate-900 text-sm sm:text-base">{serviceName}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Location</span>
+                  <p className="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-brand-600" />
+                    <span>{cleanArea}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-slate-500">Estimated Total Bill:</span>
+                  <p className="font-black text-slate-900 text-base">₹{totalBill}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>₹10 Suraksha Protection Active</span>
                   </span>
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">2-Min Accept Window</span>
-                <span className="text-xl font-mono font-black text-amber-600 flex items-center gap-1">
-                  <Timer className="h-4 w-4" />
-                  {formatCountdown(secondsRemaining)}
-                </span>
+                </div>
               </div>
             </div>
 
-            {/* Candidate Helper Card */}
-            <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-4 space-y-3">
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${
-                    matchedHelper.avatarColor || 'bg-brand-600'
-                  } text-white font-extrabold text-xl shadow-soft`}
-                >
-                  {matchedHelper.name.charAt(0)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-extrabold text-slate-950 text-base flex items-center gap-1.5">
-                    <span>{matchedHelper.name}</span>
-                    <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                  </h4>
-                  <div className="flex items-center gap-2 text-xs text-slate-600 mt-0.5">
-                    <span className="flex items-center gap-1 text-amber-500 font-bold">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                      {matchedHelper.rating || 5.0}
-                    </span>
-                    <span>•</span>
-                    <span>{matchedHelper.jobs || 18} Mohalla Visits</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-                    <span className="badge bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5">
-                      ✓ Primary Area: {matchedHelper.primary_area || cleanArea}
-                    </span>
-                    {dispatchResult?.distanceKm !== undefined && (
-                      <span className="text-slate-500">
-                        📍 ~{dispatchResult.distanceKm} km away
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                <Clock className="h-4 w-4 text-amber-600 shrink-0 animate-spin" />
-                <span>
-                  {isHi
-                    ? `सहायक को 2 मिनट के लिए सुरक्षित रखा गया है। स्वीकृति की प्रतीक्षा की जा रही है...`
-                    : `Offer dispatched exclusively to ${matchedHelper.name}. Helper is reviewing to accept...`}
-                </span>
-              </div>
+            {/* Visual Process Steps */}
+            <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 flex items-center gap-3 text-left">
+              <div className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping shrink-0 ml-1" />
+              <p className="text-xs text-amber-900 font-medium leading-relaxed">
+                {isHi
+                  ? 'पृष्ठभूमि में निकटतम सहायकों से संपर्क किया जा रहा है। आप इस विंडो को बंद कर सकते हैं — स्वीकृति मिलते ही आपको सूचना मिल जाएगी।'
+                  : 'Matching with nearby verified helpers in the background. You can safely track this booking under \'My Bookings\'.'}
+              </p>
             </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-              <div>
-                <span className="text-slate-500 text-[11px]">Estimated Bill:</span>
-                <p className="font-extrabold text-slate-900 text-base">₹{totalBill} (Pay Cash/UPI)</p>
-              </div>
-              <span className="badge bg-brand-100 text-brand-800 font-bold">
-                Attempt #{dispatchResult?.attempt_count || 1} of 3
-              </span>
+            {/* Primary & Secondary Action Buttons */}
+            <div className="pt-2 flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={handleGoToBookings}
+                className="btn-primary flex-1 py-3.5 px-4 text-xs sm:text-sm font-bold rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              >
+                <CalendarCheck className="h-4 w-4" />
+                <span>{isHi ? 'मेरी बुकिंग देखें' : 'View My Bookings'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                onClick={onClose}
+                className="btn-ghost py-3 px-4 text-xs font-bold text-slate-600 hover:text-slate-900 rounded-xl cursor-pointer"
+              >
+                {isHi ? 'जारी रखें (बंद करें)' : 'Done / Keep Browsing'}
+              </button>
             </div>
           </div>
         )}
 
-        {/* PHASE 3: HELPER ASSIGNED & EN-ROUTE */}
+        {/* ── 2. HELPER ASSIGNED & ACCEPTED VIEW ── */}
         {phase === 'assigned' && matchedHelper && (
           <div className="space-y-5 animate-fade-in text-left">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -496,31 +445,23 @@ export const DispatchRadarModal: React.FC<Props> = ({
 
             <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
               <button
-                onClick={() => {
-                  const text = encodeURIComponent(
-                    `*MadadMitra Dispatch Update!*\n` +
-                    `• Service: ${serviceName}\n` +
-                    `• Helper: ${matchedHelper.name} (Arriving in ~18 mins)\n` +
-                    `• Start OTP: ${startOtp}\n` +
-                    `• Bill: ₹${totalBill} (Pay after service)`
-                  );
-                  window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-                }}
-                className="btn bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 sm:py-3 px-4 rounded-xl text-xs flex-1 flex items-center justify-center gap-2 shadow-soft min-h-[44px] active:scale-95 cursor-pointer"
+                onClick={handleGoToBookings}
+                className="btn-primary flex-1 py-3 px-4 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-2"
               >
-                <span>📲 Share ETA on WhatsApp</span>
+                <CalendarCheck className="h-4 w-4" />
+                <span>View in My Bookings</span>
               </button>
               <button
                 onClick={onClose}
-                className="btn-primary py-3.5 sm:py-3 px-5 text-xs font-bold min-h-[44px] active:scale-95 cursor-pointer"
+                className="btn-ghost py-3 px-4 text-xs font-bold text-slate-600 rounded-xl"
               >
-                Done
+                Close
               </button>
             </div>
           </div>
         )}
 
-        {/* PHASE 4: MANUAL NEEDED (High Demand / Fallback after 3 attempts or no partners) */}
+        {/* ── 3. MANUAL NEEDED / HIGH DEMAND DESK ── */}
         {phase === 'manual_needed' && (
           <div className="py-6 text-center space-y-4 animate-fade-in">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700 shadow-soft">
@@ -530,9 +471,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
               {isHi ? 'स्थिति: मैन्युअल असाइनमेंट जारी' : 'Status: Manual Assignment in Progress'}
             </span>
             <h3 className="font-display text-xl font-bold text-slate-950">
-              {isHi
-                ? 'आपके क्षेत्र में भारी मांग है'
-                : 'High Demand in Your Area'}
+              {isHi ? 'आपके क्षेत्र में भारी मांग है' : 'High Demand in Your Area'}
             </h3>
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-semibold leading-relaxed max-w-md mx-auto">
               <p>
@@ -544,22 +483,23 @@ export const DispatchRadarModal: React.FC<Props> = ({
             <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
               {isHi
                 ? 'हमारा देवरिया क्षेत्रीय नोडल केंद्र तुरंत उपलब्ध सबसे नजदीकी मिस्त्री से संपर्क कर रहा है। आपको जल्द ही कॉल या एसएमएस प्राप्त होगा।'
-                : 'Our Deoria nodal team is directly coordinating with nearby partners. You will receive an SMS/call confirmation shortly.'}
+                : 'Our Deoria nodal team is directly coordinating with nearby partners. You can track this booking under \'My Bookings\'.'}
             </p>
             <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
+              <button
+                onClick={handleGoToBookings}
+                className="btn-primary py-3 px-5 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-2"
+              >
+                <CalendarCheck className="h-4 w-4" />
+                <span>View in My Bookings</span>
+              </button>
               <a
                 href="tel:9450000000"
-                className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 py-3 px-5 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-1.5"
+                className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 py-3 px-4 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-1.5"
               >
                 <Phone className="h-4 w-4" />
-                <span>Call Deoria Helpdesk (+91 94500 00000)</span>
+                <span>Call Helpdesk (+91 94500 00000)</span>
               </a>
-              <button
-                onClick={onClose}
-                className="btn-primary py-3 px-6 text-xs font-bold rounded-xl shadow-soft"
-              >
-                Understood, Keep Me Updated
-              </button>
             </div>
           </div>
         )}
