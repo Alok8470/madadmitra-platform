@@ -13,7 +13,7 @@ import {
 } from '../services/helperService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
-export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login';
+export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password';
 
 const STORAGE_LIVE_WORKERS = 'madadmitra_live_workers';
 const STORAGE_CATALOG_MODE = 'madadmitra_catalog_mode';
@@ -102,6 +102,7 @@ function getViewFromPathname(): View {
   if (path === 'admin') return 'admin';
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
+  if (path === 'reset-password') return 'reset-password';
   return 'home';
 }
 
@@ -332,6 +333,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!isMounted) return;
+
+        if (event === 'PASSWORD_RECOVERY') {
+          setViewState('reset-password');
+          if (typeof window !== 'undefined' && window.location.pathname !== '/reset-password') {
+            window.history.pushState(null, '', '/reset-password');
+          }
+          return;
+        }
 
         if (session?.user) {
           try {

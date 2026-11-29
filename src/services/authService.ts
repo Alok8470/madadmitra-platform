@@ -33,6 +33,258 @@ export function clearSession(): void {
   }
 }
 
+export interface AuthResponse {
+  success: boolean;
+  session?: any;
+  user?: any;
+  message: string;
+  isDemo?: boolean;
+  errorCode?: string;
+}
+
+/**
+ * Sign in using Email and Password via Supabase Auth.
+ */
+export async function signInWithEmailPassword(
+  email: string,
+  password: string
+): Promise<AuthResponse> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPassword = password.trim();
+
+  if (!cleanEmail || !cleanPassword) {
+    return {
+      success: false,
+      message: 'Please provide both email and password.',
+    };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: cleanPassword,
+      });
+
+      if (error) {
+        const msg = error.message.toLowerCase();
+        let friendlyMsg = error.message;
+        if (
+          msg.includes('invalid login credentials') ||
+          msg.includes('invalid credentials') ||
+          msg.includes('invalid email or password')
+        ) {
+          friendlyMsg = 'Invalid email or password. Please check your credentials or click "Forgot Password?".';
+        } else if (msg.includes('email not confirmed')) {
+          friendlyMsg = 'Please verify your email address before signing in.';
+        }
+        return {
+          success: false,
+          errorCode: error.code || 'AUTH_ERROR',
+          message: friendlyMsg,
+        };
+      }
+
+      if (data?.user) {
+        return {
+          success: true,
+          session: data.session,
+          user: data.user,
+          message: 'Signed in successfully!',
+        };
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Sign in failed. Please try again.',
+      };
+    }
+  }
+
+  // Demo fallback mode when Supabase is unconfigured
+  return {
+    success: true,
+    user: {
+      id: `usr_${Date.now()}`,
+      email: cleanEmail,
+    },
+    message: 'Signed in successfully (Demo Mode)',
+    isDemo: true,
+  };
+}
+
+/**
+ * Register a new user using Email and Password via Supabase Auth.
+ */
+export async function signUpWithEmailPassword(
+  email: string,
+  password: string
+): Promise<AuthResponse> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPassword = password.trim();
+
+  if (!cleanEmail || !cleanPassword) {
+    return {
+      success: false,
+      message: 'Please provide both email and password.',
+    };
+  }
+
+  if (cleanPassword.length < 6) {
+    return {
+      success: false,
+      message: 'Password must be at least 6 characters long.',
+    };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: cleanPassword,
+      });
+
+      if (error) {
+        const msg = error.message.toLowerCase();
+        let friendlyMsg = error.message;
+        if (
+          msg.includes('already registered') ||
+          msg.includes('already exists') ||
+          msg.includes('user_already_exists')
+        ) {
+          friendlyMsg = 'An account with this email already exists — please Sign In.';
+        }
+        return {
+          success: false,
+          errorCode: error.code || 'SIGNUP_ERROR',
+          message: friendlyMsg,
+        };
+      }
+
+      if (data?.user) {
+        return {
+          success: true,
+          session: data.session,
+          user: data.user,
+          message: 'Account created successfully!',
+        };
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Registration failed. Please try again.',
+      };
+    }
+  }
+
+  // Demo fallback mode
+  return {
+    success: true,
+    user: {
+      id: `usr_${Date.now()}`,
+      email: cleanEmail,
+    },
+    message: 'Account created successfully (Demo Mode)',
+    isDemo: true,
+  };
+}
+
+/**
+ * Send password reset email link via Supabase Auth.
+ */
+export async function sendPasswordResetEmail(email: string): Promise<AuthResponse> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) {
+    return {
+      success: false,
+      message: 'Please enter your email address.',
+    };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const redirectTo =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/reset-password`
+          : undefined;
+
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo,
+      });
+
+      if (error) {
+        return {
+          success: false,
+          message: error.message || 'Failed to send password reset email.',
+        };
+      }
+
+      return {
+        success: true,
+        message:
+          'Password reset link sent to your email! Please check your inbox and click the link to reset your password.',
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Error sending password reset email.',
+      };
+    }
+  }
+
+  // Demo fallback
+  return {
+    success: true,
+    message: `Password reset link simulated for ${cleanEmail} (Demo Mode).`,
+    isDemo: true,
+  };
+}
+
+/**
+ * Update authenticated user's password (used in Reset Password page).
+ */
+export async function updateUserPassword(newPassword: string): Promise<AuthResponse> {
+  const cleanPassword = newPassword.trim();
+  if (cleanPassword.length < 6) {
+    return {
+      success: false,
+      message: 'Password must be at least 6 characters long.',
+    };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        password: cleanPassword,
+      });
+
+      if (error) {
+        return {
+          success: false,
+          message: error.message || 'Failed to update password. Please try again.',
+        };
+      }
+
+      return {
+        success: true,
+        user: data.user,
+        message: 'Password updated successfully! You can now sign in with your new password.',
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Error updating password.',
+      };
+    }
+  }
+
+  return {
+    success: true,
+    message: 'Password updated successfully (Demo Mode).',
+    isDemo: true,
+  };
+}
+
 export interface SendOtpResponse {
   success: boolean;
   message: string;
@@ -212,6 +464,38 @@ export async function fetchUserProfileFromSupabase(userId: string): Promise<User
     }
   } catch (err) {
     console.warn('Error fetching profile from Supabase:', err);
+  }
+  return null;
+}
+
+/**
+ * Query public.profiles by email address
+ */
+export async function fetchUserProfileByEmail(email: string): Promise<UserProfile | null> {
+  if (!isSupabaseConfigured || !supabase || !email) return null;
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('email', email.trim().toLowerCase())
+      .maybeSingle();
+
+    if (!error && data) {
+      return {
+        id: data.id,
+        email: data.email,
+        fullName: data.full_name || 'MadadMitra User',
+        phone: data.phone || '',
+        role: data.role || 'customer',
+        city: data.city || 'Deoria',
+        area: data.area || 'Deoria (All Areas)',
+        avatarUrl: data.avatar_url,
+        createdAt: data.created_at || new Date().toISOString(),
+      };
+    }
+  } catch (err) {
+    console.warn('Error fetching profile by email from Supabase:', err);
   }
   return null;
 }

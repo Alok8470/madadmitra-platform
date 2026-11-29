@@ -18,6 +18,7 @@ const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
 const PartnerJoinPage = lazy(() => import('./components/PartnerJoinPage'));
 const CategoryPage = lazy(() => import('./components/CategoryPage'));
 const WalletPage = lazy(() => import('./components/WalletPage'));
+const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
 
 function RouteSkeleton() {
   return (
@@ -104,6 +105,7 @@ function Shell() {
             {view === 'partner-join' && <PartnerJoinPage />}
             {view === 'category' && <CategoryPage />}
             {view === 'wallet' && <WalletPage />}
+            {view === 'reset-password' && <ResetPasswordPage />}
 
             {/* WORKER PROFILE ROUTE */}
             {view === 'worker-profile' && selectedWorker && (
