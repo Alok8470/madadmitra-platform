@@ -467,9 +467,9 @@ export default function Header() {
                     <div className="border-t border-slate-100 my-1" />
 
                     <button
-                      onClick={() => {
-                        logout();
+                      onClick={async () => {
                         setUserMenuOpen(false);
+                        await logout();
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-error-600 hover:bg-error-50"
                     >

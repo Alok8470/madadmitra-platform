@@ -28,6 +28,7 @@ export function saveSession(profile: UserProfile): void {
 export function clearSession(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('madadmitra_session');
   } catch (err) {
     console.error('Failed to clear session', err);
   }

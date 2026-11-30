@@ -33,7 +33,7 @@ import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
-import { saveSession } from '../services/authService';
+import { saveSession, getStoredSession } from '../services/authService';
 import type { Booking, Worker, BookingStatus, UserProfile } from '../types';
 import AdminVerificationPanel from './AdminVerificationPanel';
 import Modal from './Modal';
@@ -247,19 +247,16 @@ export default function AdminDashboard() {
         }
       }
 
-      // 3. Fallback: Local / testing admin session stored in localStorage
+      // 3. Fallback: Check stored session
       try {
-        const stored = localStorage.getItem('madadmitra_session');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed && parsed.role === 'admin') {
-            if (isMounted) {
-              setCurrentUser(parsed);
-              setIsAuthorized(true);
-              setAuthChecking(false);
-            }
-            return;
+        const stored = getStoredSession();
+        if (stored && stored.role === 'admin') {
+          if (isMounted) {
+            setCurrentUser(stored);
+            setIsAuthorized(true);
+            setAuthChecking(false);
           }
+          return;
         }
       } catch (e) {
         console.debug(e);

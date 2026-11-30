@@ -406,17 +406,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const activeUserEmail = session.user.email?.toLowerCase();
         const stored = getStoredSession();
 
-        // 1. When signed-in user.id or user.email changes, clear previous user's cached profile and helper state immediately
+        // 1. When user signs in or when signed-in user.id or user.email changes, clear previous user's cached profile and helper state immediately
         const isDifferentUser =
           (currentUser && (currentUser.id !== activeUserId || (currentUser.email && currentUser.email.toLowerCase() !== activeUserEmail))) ||
           (stored && (stored.id !== activeUserId || (stored.email && stored.email.toLowerCase() !== activeUserEmail)));
 
-        if (isDifferentUser) {
+        if (event === 'SIGNED_IN' || isDifferentUser) {
           clearSession();
           if (isMounted) {
             setCurrentUser(null);
             setSelectedWorker(null);
-            setWorkers((prev) => prev.filter((w) => !w.userId || w.userId === activeUserId));
+            setWorkers((prev) => prev.filter((w) => !w.userId));
           }
         }
 

@@ -73,21 +73,14 @@ export default function AdminLoginPage() {
     // 1. Live Supabase Authentication
     if (isSupabaseConfigured && supabase) {
       try {
-        // Automatically sign out previous session if a different user was logged in to prevent session collision
-        const { data: sessionData } = await supabase.auth.getSession();
-        const activeEmail =
-          sessionData?.session?.user?.email?.toLowerCase() ||
-          currentUser?.email?.toLowerCase();
-
-        if (activeEmail && activeEmail !== cleanEmail) {
-          try {
-            await supabase.auth.signOut();
-          } catch (signOutErr) {
-            console.warn('AdminLoginPage pre-signout note:', signOutErr);
-          }
-          clearSession();
-          setCurrentUser(null);
+        // 1. Unconditionally sign out any existing session before signing in with admin email
+        try {
+          await supabase.auth.signOut();
+        } catch (signOutErr) {
+          console.warn('AdminLoginPage pre-signout note:', signOutErr);
         }
+        clearSession();
+        setCurrentUser(null);
 
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
