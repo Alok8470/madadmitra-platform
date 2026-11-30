@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { saveSession } from '../services/authService';
+import { saveSession, clearSession } from '../services/authService';
 import type { UserProfile } from '../types';
 
 export default function AdminLoginPage() {
@@ -49,9 +49,9 @@ export default function AdminLoginPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
-              onClick={() => {
-                logout();
-                setView('home');
+              onClick={async () => {
+                await logout();
+                setView('admin-login');
               }}
               className="btn-ghost py-2.5 text-xs text-slate-400 hover:text-white rounded-xl border-slate-700 hover:bg-slate-800"
             >
@@ -73,6 +73,22 @@ export default function AdminLoginPage() {
     // 1. Live Supabase Authentication
     if (isSupabaseConfigured && supabase) {
       try {
+        // Automatically sign out previous session if a different user was logged in to prevent session collision
+        const { data: sessionData } = await supabase.auth.getSession();
+        const activeEmail =
+          sessionData?.session?.user?.email?.toLowerCase() ||
+          currentUser?.email?.toLowerCase();
+
+        if (activeEmail && activeEmail !== cleanEmail) {
+          try {
+            await supabase.auth.signOut();
+          } catch (signOutErr) {
+            console.warn('AdminLoginPage pre-signout note:', signOutErr);
+          }
+          clearSession();
+          setCurrentUser(null);
+        }
+
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password: password,
@@ -95,21 +111,21 @@ export default function AdminLoginPage() {
           authData.user.app_metadata?.role ||
           authData.user.user_metadata?.role;
 
-        // Query profiles table to verify role === 'admin'
-        if (userRole !== 'admin') {
-          try {
-            const { data: profileData } = await supabase
-              .from('profiles')
-              .select('role, full_name')
-              .eq('id', authData.user.id)
-              .single();
+        // Query profiles table strictly matching .eq('id', authData.user.id)
+        let profileData: any = null;
+        try {
+          const { data } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', authData.user.id)
+            .maybeSingle();
 
-            if (profileData?.role) {
-              userRole = profileData.role;
-            }
-          } catch {
-            // Profile query failed or table not found
+          profileData = data;
+          if (profileData?.role) {
+            userRole = profileData.role;
           }
+        } catch {
+          // Profile query failed or table not found
         }
 
         // Check if designated admin email matches
@@ -120,6 +136,8 @@ export default function AdminLoginPage() {
         // 3. Reject non-admin users
         if (userRole !== 'admin') {
           await supabase.auth.signOut();
+          clearSession();
+          setCurrentUser(null);
           setErrorMsg('Access Denied: You do not have administrator permissions.');
           setLoading(false);
           return;
@@ -128,12 +146,30 @@ export default function AdminLoginPage() {
         // 4. Admin verified successfully
         const adminProfile: UserProfile = {
           id: authData.user.id,
-          phone: authData.user.phone || '+91 99999 00000',
-          fullName: authData.user.user_metadata?.full_name || 'System Admin',
+          email: authData.user.email || cleanEmail,
+          phone: profileData?.phone || authData.user.phone || '+91 99999 00000',
+          fullName: profileData?.full_name || authData.user.user_metadata?.full_name || 'System Admin',
           role: 'admin',
-          city: 'Deoria',
-          createdAt: new Date().toISOString(),
+          city: profileData?.city || 'Deoria',
+          area: profileData?.area || '',
+          avatarUrl: profileData?.avatar_url || '',
+          createdAt: profileData?.created_at || authData.user.created_at || new Date().toISOString(),
         };
+
+        // Ensure row exists in public.profiles table
+        if (!profileData || profileData.role !== 'admin') {
+          try {
+            await supabase.from('profiles').upsert({
+              id: adminProfile.id,
+              email: adminProfile.email,
+              full_name: adminProfile.fullName,
+              phone: adminProfile.phone,
+              role: 'admin',
+              city: adminProfile.city,
+              updated_at: new Date().toISOString(),
+            });
+          } catch {}
+        }
 
         saveSession(adminProfile);
         setCurrentUser(adminProfile);

@@ -33,7 +33,8 @@ import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
-import type { Booking, Worker, BookingStatus } from '../types';
+import { saveSession } from '../services/authService';
+import type { Booking, Worker, BookingStatus, UserProfile } from '../types';
 import AdminVerificationPanel from './AdminVerificationPanel';
 import Modal from './Modal';
 
@@ -108,6 +109,7 @@ export default function AdminDashboard() {
     setCatalogMode,
     currentUser,
     setCurrentUser,
+    logout,
     updateBooking,
     updateWorker,
     removeWorker,
@@ -208,18 +210,32 @@ export default function AdminDashboard() {
           if (user) {
             const { data: profile } = await supabase
               .from('profiles')
-              .select('id, full_name, phone, role')
+              .select('*')
               .eq('id', user.id)
               .maybeSingle();
 
-            if (profile && profile.role === 'admin') {
+            const isAdmin =
+              profile?.role === 'admin' ||
+              user.app_metadata?.role === 'admin' ||
+              user.user_metadata?.role === 'admin' ||
+              user.email?.toLowerCase() === 'admin@madadmitra.com' ||
+              user.email?.toLowerCase().startsWith('admin@');
+
+            if (isAdmin) {
+              const fullAdmin: UserProfile = {
+                id: user.id,
+                email: user.email,
+                fullName: profile?.full_name || user.user_metadata?.full_name || 'System Admin',
+                phone: profile?.phone || user.phone || '+91 99999 00000',
+                role: 'admin',
+                city: profile?.city || 'Deoria',
+                area: profile?.area || '',
+                avatarUrl: profile?.avatar_url || '',
+                createdAt: profile?.created_at || user.created_at || new Date().toISOString(),
+              };
+              saveSession(fullAdmin);
               if (isMounted) {
-                setCurrentUser({
-                  id: profile.id,
-                  fullName: profile.full_name || 'Admin',
-                  phone: profile.phone || '',
-                  role: 'admin',
-                });
+                setCurrentUser(fullAdmin);
                 setIsAuthorized(true);
                 setAuthChecking(false);
               }
@@ -650,10 +666,10 @@ export default function AdminDashboard() {
             <ArrowRight className="h-4 w-4 rotate-180" /> Back to App
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               if (confirm('Sign out of Administrator console?')) {
-                setCurrentUser(null);
-                setView('home');
+                await logout();
+                setView('admin-login');
               }
             }}
             className="btn-ghost text-xs py-2 px-3 text-rose-600 hover:bg-rose-50 border border-rose-200"

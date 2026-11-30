@@ -391,78 +391,134 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        if (event === 'SIGNED_OUT') {
+        // On SIGNED_OUT or when there is no active session, immediately reset all states to null
+        if (event === 'SIGNED_OUT' || !session?.user) {
           clearSession();
-          if (isMounted) setCurrentUser(null);
+          if (isMounted) {
+            setCurrentUser(null);
+            setSelectedWorker(null);
+            setWorkers((prev) => prev.filter((w) => !w.userId));
+          }
           return;
+        }
+
+        const activeUserId = session.user.id;
+        const activeUserEmail = session.user.email?.toLowerCase();
+        const stored = getStoredSession();
+
+        // 1. When signed-in user.id or user.email changes, clear previous user's cached profile and helper state immediately
+        const isDifferentUser =
+          (currentUser && (currentUser.id !== activeUserId || (currentUser.email && currentUser.email.toLowerCase() !== activeUserEmail))) ||
+          (stored && (stored.id !== activeUserId || (stored.email && stored.email.toLowerCase() !== activeUserEmail)));
+
+        if (isDifferentUser) {
+          clearSession();
+          if (isMounted) {
+            setCurrentUser(null);
+            setSelectedWorker(null);
+            setWorkers((prev) => prev.filter((w) => !w.userId || w.userId === activeUserId));
+          }
         }
 
         // NEVER synchronously await supabase database queries inside onAuthStateChange
         // callback to prevent auth lock deadlock. Always defer with setTimeout.
-        if (session?.user) {
-          setTimeout(async () => {
-            if (!isMounted) return;
+        setTimeout(async () => {
+          if (!isMounted) return;
 
-            try {
-              const { data: profileRow } = await supabase
-                .from('profiles')
+          try {
+            // Strictly fetch public.profiles for the active session.user.id
+            const { data: profileRow, error: profileErr } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', session.user.id)
+              .maybeSingle();
+
+            if (profileErr) {
+              console.warn('Profile fetch note in onAuthStateChange:', profileErr.message);
+            }
+
+            const metaRole = session.user.app_metadata?.role || session.user.user_metadata?.role;
+            const isAdminEmail =
+              session.user.email?.toLowerCase() === 'admin@madadmitra.com' ||
+              session.user.email?.toLowerCase().startsWith('admin@');
+            const resolvedRole: UserRole =
+              profileRow?.role ||
+              metaRole ||
+              (isAdminEmail ? 'admin' : 'customer');
+
+            const rawName = profileRow?.full_name;
+            const metaName = session.user.user_metadata?.full_name;
+            const resolvedFullName =
+              rawName && rawName.toLowerCase() !== 'customer'
+                ? rawName
+                : metaName && metaName.toLowerCase() !== 'customer'
+                ? metaName
+                : resolvedRole === 'admin'
+                ? 'System Admin'
+                : rawName || 'MadadMitra User';
+
+            // If DB had 'Customer' but metadata had the real name, repair DB
+            if (profileRow && resolvedFullName !== rawName && resolvedFullName !== 'MadadMitra User') {
+              supabase.from('profiles').update({ full_name: resolvedFullName }).eq('id', session.user.id);
+            }
+
+            const restoredProfile: UserProfile = {
+              id: session.user.id,
+              email: session.user.email || profileRow?.email,
+              fullName: resolvedFullName,
+              phone: profileRow?.phone || session.user.user_metadata?.phone || session.user.phone || '',
+              role: resolvedRole,
+              city: profileRow?.city || 'Deoria',
+              area: profileRow?.area || '',
+              avatarUrl: profileRow?.avatar_url || '',
+              upi_id: profileRow?.upi_id || '',
+              createdAt: profileRow?.created_at || session.user.created_at || new Date().toISOString(),
+            };
+
+            // Strictly fetch public.helpers matching .eq('user_id', session.user.id)
+            if (restoredProfile.role === 'worker') {
+              const { data: helperRow, error: helperErr } = await supabase
+                .from('helpers')
                 .select('*')
-                .eq('id', session.user.id)
+                .eq('user_id', session.user.id)
                 .maybeSingle();
 
-              if (profileRow && isMounted) {
-                const rawName = profileRow.full_name;
-                const metaName = session.user.user_metadata?.full_name;
-                const resolvedFullName =
-                  rawName && rawName.toLowerCase() !== 'customer'
-                    ? rawName
-                    : metaName && metaName.toLowerCase() !== 'customer'
-                    ? metaName
-                    : rawName || 'MadadMitra User';
-
-                // If DB had 'Customer' but metadata had the real name, repair DB
-                if (resolvedFullName !== rawName && resolvedFullName !== 'MadadMitra User') {
-                  supabase.from('profiles').update({ full_name: resolvedFullName }).eq('id', session.user.id);
-                }
-
-                const restoredProfile: UserProfile = {
-                  id: session.user.id,
-                  email: session.user.email || profileRow.email,
-                  fullName: resolvedFullName,
-                  phone: profileRow.phone || session.user.user_metadata?.phone || '',
-                  role: profileRow.role || session.user.user_metadata?.role || 'customer',
-                  city: profileRow.city || 'Deoria',
-                  area: profileRow.area || '',
-                  avatarUrl: profileRow.avatar_url || '',
-                  upi_id: profileRow.upi_id || '',
-                  createdAt: profileRow.created_at || new Date().toISOString(),
-                };
-
-                // If helper, fetch and link their helper profile from public.helpers
-                if (restoredProfile.role === 'worker') {
-                  const { data: helperRow } = await supabase
-                    .from('helpers')
-                    .select('*')
-                    .or(`user_id.eq.${session.user.id},phone.eq.${profileRow.phone}`)
-                    .maybeSingle();
-
-                  if (helperRow && isMounted) {
-                    const mapped = mapHelperRowToWorker(helperRow);
-                    setWorkers((prev) => {
-                      const exists = prev.some((w) => w.id === mapped.id);
-                      return exists ? prev.map((w) => (w.id === mapped.id ? mapped : w)) : [mapped, ...prev];
-                    });
-                  }
-                }
-
-                saveSession(restoredProfile);
-                setCurrentUser(restoredProfile);
+              if (helperErr) {
+                console.warn('Helper fetch note in onAuthStateChange:', helperErr.message);
               }
-            } catch (err) {
-              console.warn('Error restoring profile from onAuthStateChange:', err);
+
+              if (helperRow && isMounted) {
+                restoredProfile.service = helperRow.service_category || helperRow.service;
+                restoredProfile.kyc = {
+                  aadhaarLastFour: helperRow.aadhaar_last4 || '',
+                  status: helperRow.verification_status || (helperRow.is_verified ? 'verified' : 'unsubmitted'),
+                };
+                restoredProfile.sikkaBalance = helperRow.lead_tokens_balance || 0;
+
+                const mapped = mapHelperRowToWorker(helperRow);
+                setWorkers((prev) => {
+                  const filtered = prev.filter((w) => w.id !== mapped.id && (!w.userId || w.userId === session.user.id));
+                  return [mapped, ...filtered];
+                });
+              } else if (isMounted) {
+                // Ensure no worker tied to another user is kept
+                setWorkers((prev) => prev.filter((w) => !w.userId || w.userId === session.user.id));
+              }
+            } else {
+              // Non-worker account (Admin or Customer): remove any worker mapping tied to this user
+              if (isMounted) {
+                setWorkers((prev) => prev.filter((w) => !w.userId || w.userId !== session.user.id));
+              }
             }
-          }, 0);
-        }
+
+            if (isMounted) {
+              saveSession(restoredProfile);
+              setCurrentUser(restoredProfile);
+            }
+          } catch (err) {
+            console.warn('Error restoring profile from onAuthStateChange:', err);
+          }
+        }, 0);
       }
     );
 
@@ -683,6 +739,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     clearSession();
     setCurrentUser(null);
+    setSelectedWorker(null);
+    setWorkers((prev) => prev.filter((w) => !w.userId));
     setView('home');
   };
 

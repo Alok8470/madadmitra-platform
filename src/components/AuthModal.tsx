@@ -153,6 +153,19 @@ export default function AuthModal({
 
     setLoading(true);
     try {
+      // Automatically sign out previous session if a different user was logged in
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const activeEmail = sessionData?.session?.user?.email?.toLowerCase() || currentUser?.email?.toLowerCase();
+          if (activeEmail && activeEmail !== cleanEmail) {
+            await supabase.auth.signOut();
+            clearSession();
+            setCurrentUser(null);
+          }
+        } catch {}
+      }
+
       const res = await withTimeout(
         signInWithEmailPassword(cleanEmail, cleanPassword),
         10000,
@@ -230,7 +243,7 @@ export default function AuthModal({
             supabase
               .from('helpers')
               .select('*')
-              .or(`user_id.eq.${userId},phone.eq.${existingProfile.phone}`)
+              .eq('user_id', userId)
               .maybeSingle(),
             4000
           );
