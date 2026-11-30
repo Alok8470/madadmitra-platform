@@ -328,6 +328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                       status: row.status || b.status,
                       workerName: row.worker_name || b.workerName,
                       workerId: row.worker_id || row.assigned_helper_id || b.workerId,
+                      workerPhone: row.worker_phone || b.workerPhone,
                       assigned_helper_id: row.assigned_helper_id || b.assigned_helper_id,
                       current_offer_helper_id: row.current_offer_helper_id,
                       attempt_count: row.attempt_count || b.attempt_count,
@@ -352,6 +353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                     status: 'assigned',
                     workerName: detail.helper.name,
                     workerId: detail.helper.id,
+                    workerPhone: detail.helper.phone || b.workerPhone || '9876543210',
                     assigned_helper_id: detail.helper.id,
                   }
                 : b
@@ -377,6 +379,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 workerId: detail.status === 'assigned' || detail.status === 'accepted'
                   ? (detail.helper?.id || detail.candidate?.id || b.workerId)
                   : b.workerId,
+                workerPhone: detail.status === 'assigned' || detail.status === 'accepted'
+                  ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone || '9876543210')
+                  : b.workerPhone,
                 assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
                   ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
                   : b.assigned_helper_id,
@@ -408,6 +413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   status: 'assigned',
                   workerName: detail.helper.name,
                   workerId: detail.helper.id,
+                  workerPhone: detail.helper.phone || b.workerPhone || '9876543210',
                   assigned_helper_id: detail.helper.id,
                 }
               : b
@@ -433,6 +439,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
               workerId: detail.status === 'assigned' || detail.status === 'accepted'
                 ? (detail.helper?.id || detail.candidate?.id || b.workerId)
                 : b.workerId,
+              workerPhone: detail.status === 'assigned' || detail.status === 'accepted'
+                ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone || '9876543210')
+                : b.workerPhone,
               assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
                 ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
                 : b.assigned_helper_id,

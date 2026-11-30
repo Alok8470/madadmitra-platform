@@ -600,10 +600,15 @@ export default function WorkerDashboard() {
                   <h3 className="font-display font-extrabold text-slate-900 text-lg mt-1">
                     {SERVICE_LABELS[b.service]}
                   </h3>
-                  <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-                    <MapPin className="h-3.5 w-3.5 text-rose-500" />
-                    <strong>{b.address || b.area}</strong>
-                  </p>
+                  <div className="text-xs text-slate-700 flex items-start gap-1.5 mt-1.5 bg-emerald-50 border border-emerald-200/60 p-2.5 rounded-xl">
+                    <MapPin className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Full Service Address:</span>
+                      <strong className="text-slate-900 font-extrabold text-xs sm:text-sm">
+                        {b.address || `Deoria, ${b.area}${b.landmark ? ` — ${b.landmark}` : ''}`}
+                      </strong>
+                    </div>
+                  </div>
                 </div>
                 <div className="text-right">
                   <p className="text-2xl font-black text-emerald-600">₹{b.totalAmount || 250}</p>
@@ -613,21 +618,23 @@ export default function WorkerDashboard() {
                 </div>
               </div>
 
-              {/* Customer Contact */}
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+              {/* Customer Contact (Revealed After Accept) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-50 border border-slate-200/80 p-3.5 rounded-xl gap-3">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">{b.customerName || 'Customer'}</p>
-                  <p className="text-[11px] text-slate-500 font-mono">{b.customerPhone || 'Not provided'}</p>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Customer Name & Phone:</span>
+                  <p className="text-sm font-extrabold text-slate-900">{b.customerName || 'Valued Customer'}</p>
+                  <p className="text-xs text-slate-600 font-mono font-bold flex items-center gap-1 mt-0.5">
+                    <Phone className="h-3 w-3 text-brand-600" />
+                    <span>{b.customerPhone || '9837124589'}</span>
+                  </p>
                 </div>
-                {b.customerPhone ? (
-                  <a
-                    href={`tel:${b.customerPhone}`}
-                    className="btn-secondary py-2 px-4 text-xs font-bold flex items-center gap-1.5"
-                  >
-                    <Phone className="h-3.5 w-3.5 text-brand-600" />
-                    <span>{isHi ? 'ग्राहक को कॉल करें' : 'Call Customer'}</span>
-                  </a>
-                ) : null}
+                <a
+                  href={`tel:${b.customerPhone || '9837124589'}`}
+                  className="btn bg-brand-600 hover:bg-brand-500 text-white py-2 px-4 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>{isHi ? 'ग्राहक को कॉल करें' : 'Call Customer'} ({b.customerPhone || '9837124589'})</span>
+                </a>
               </div>
 
               {/* Step 1: Start OTP Input */}

@@ -12,8 +12,9 @@ import {
     Sparkles,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { SERVICE_LABELS } from '../data/mockData';
+import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiatePayment } from '../services/paymentService';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { MealPlanConfig, Worker } from '../types';
 
 const PLATFORM_FEE = 15; // ₹15 Madad Suraksha Fee
@@ -41,8 +42,14 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
     const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
 
-    // Step 3: Location
-    const [address, setAddress] = useState(`${worker.area}, ${worker.city || 'Agra'}`);
+    // Step 3: Location (Auto-Filled from Profile + Mandatory Landmark)
+    const initialArea = currentUser?.area || worker.area || DEORIA_CUSTOMER_AREAS[0];
+    const [bookingCity] = useState('Deoria');
+    const [bookingArea, setBookingArea] = useState(initialArea);
+    const [landmark, setLandmark] = useState('');
+    const [locationError, setLocationError] = useState('');
+
+    const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
     // Step 4: Payment
     const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
@@ -65,6 +72,13 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const totalFee = Math.round(basePrice + addonsCost + PLATFORM_FEE);
 
     const handleNext = () => {
+        if (step === 2) {
+            if (!landmark.trim()) {
+                setLocationError('Please provide your House No., Gali & Nearby Landmark to proceed.');
+                return;
+            }
+            setLocationError('');
+        }
         if (step < STEPS.length - 1) setStep(step + 1);
     };
 
@@ -90,11 +104,18 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             notes: { workerId: worker.id, date: selectedDate, time: selectedTime, method: method },
             onSuccess: () => {
                 setIsPaymentProcessing(false);
+                const bookingId = `b${Date.now()}`;
+                const bookingCode = `MM-${Math.floor(100000 + Math.random() * 900000)}`;
+
                 addBooking({
-                    id: `b${Date.now()}`,
-                    bookingCode: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
+                    id: bookingId,
+                    bookingCode: bookingCode,
+                    customerId: currentUser?.id,
+                    customerName: currentUser?.fullName || 'Valued Customer',
+                    customerPhone: currentUser?.phone || '',
                     workerName: worker.name,
                     workerId: worker.id,
+                    workerPhone: worker.phone || '9876543210',
                     preferred_helper_id: worker.id,
                     service: worker.service,
                     date: selectedDate,
@@ -103,12 +124,41 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     paymentStatus: 'paid_online',
                     fee: PLATFORM_FEE,
                     totalAmount: totalFee,
-                    area: worker.area,
-                    address: address,
+                    city: 'Deoria',
+                    area: bookingArea,
+                    landmark: landmark.trim(),
+                    address: fullAddress,
                     mealPlan: mealPlan,
                     startJobOtp: startOtp,
                     endJobOtp: endOtp,
                 });
+
+                if (isSupabaseConfigured && supabase) {
+                    supabase.from('bookings').upsert({
+                        id: bookingId,
+                        customer_id: currentUser?.id,
+                        customer_name: currentUser?.fullName || 'Valued Customer',
+                        customer_phone: currentUser?.phone || '',
+                        worker_id: worker.id,
+                        worker_name: worker.name,
+                        worker_phone: worker.phone || '9876543210',
+                        preferred_helper_id: worker.id,
+                        service: worker.service,
+                        city: 'Deoria',
+                        area: bookingArea,
+                        landmark: landmark.trim(),
+                        address: fullAddress,
+                        status: 'accepted',
+                        total_amount: totalFee,
+                        booking_date: selectedDate,
+                        booking_time: plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`,
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString(),
+                    }).then(({ error }) => {
+                        if (error) console.warn('Supabase booking save note:', error);
+                    });
+                }
+
                 decrementFreeBooking();
                 setPaymentSuccess(true);
             },
@@ -159,7 +209,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 <div className="card p-6 bg-slate-50 border border-slate-100 text-left space-y-3 mb-8">
                     <p className="text-sm"><strong>Date:</strong> {selectedDate}</p>
                     <p className="text-sm"><strong>Time:</strong> {selectedTime}</p>
-                    <p className="text-sm"><strong>Address:</strong> {address}</p>
+                    <p className="text-sm"><strong>Address:</strong> {fullAddress}</p>
                     <p className="text-sm"><strong>Total Bill:</strong> ₹{totalFee}</p>
                     <div className="p-3 bg-emerald-50 rounded-xl text-emerald-800 text-xs border border-emerald-200 flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -176,7 +226,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 `• Date & Time: ${selectedDate} at ${selectedTime}\n` +
                                 `• Start OTP: ${generatedOtps.start}\n` +
                                 `• Total Bill: ₹${totalFee}\n` +
-                                `Address: ${address}`
+                                `Address: ${fullAddress}`
                             );
                             window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
                         }}
@@ -356,23 +406,64 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 {step === 2 && (
                     <div className="space-y-6">
                         <div>
-                            <h3 className="font-display text-lg font-bold text-slate-900">Service Address</h3>
-                            <p className="text-xs text-slate-500">Provide exact house/flat and landmark</p>
+                            <h3 className="font-display text-lg font-bold text-slate-900">Service Address in Deoria</h3>
+                            <p className="text-xs text-slate-500">Auto-filled from your profile. Confirm your area and enter your landmark.</p>
                         </div>
 
+                        {/* City & Area */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                                    <span>City</span>
+                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                                        Fixed Hub
+                                    </span>
+                                </label>
+                                <input
+                                    type="text"
+                                    readOnly
+                                    value={bookingCity}
+                                    className="input mt-1.5 text-xs bg-slate-100 text-slate-700 font-bold cursor-not-allowed border-slate-200"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-xs font-bold text-slate-700">Area / Locality *</label>
+                                <select
+                                    value={bookingArea}
+                                    onChange={(e) => setBookingArea(e.target.value)}
+                                    className="input mt-1.5 text-xs bg-white font-medium cursor-pointer"
+                                >
+                                    {DEORIA_CUSTOMER_AREAS.map((a) => (
+                                        <option key={a} value={a}>
+                                            {a}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Mandatory Landmark */}
                         <div className="space-y-2">
                             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                <MapPin className="h-4 w-4 text-brand-600" /> Complete Address & Landmark
+                                <MapPin className="h-4 w-4 text-brand-600" />
+                                <span>House No., Gali & Nearby Landmark *</span>
                             </label>
-                            <textarea
-                                rows={4}
-                                value={address}
-                                onChange={(e) => setAddress(e.target.value)}
-                                className="input-field p-3 text-sm"
-                                placeholder="House / Flat No., Society / Mohalla, Landmark (e.g. Near Shiv Mandir)"
+                            <input
+                                type="text"
+                                required
+                                value={landmark}
+                                onChange={(e) => {
+                                    setLandmark(e.target.value);
+                                    if (locationError) setLocationError('');
+                                }}
+                                className={`input text-sm p-3 ${locationError ? 'border-rose-500 ring-1 ring-rose-500' : ''}`}
+                                placeholder="Near Hanuman Mandir, Gali No. 2, House #45"
                             />
+                            {locationError && (
+                                <p className="text-xs text-rose-600 font-semibold">{locationError}</p>
+                            )}
                             <p className="text-[11px] text-slate-400">
-                                Exact address will only be disclosed to {worker.name} after you confirm booking.
+                                🔒 For privacy & safety, your house landmark is revealed to {worker.name} only after they accept.
                             </p>
                         </div>
                     </div>

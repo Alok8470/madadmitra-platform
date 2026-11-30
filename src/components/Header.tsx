@@ -53,6 +53,13 @@ export default function Header() {
     ).length;
   }, [bookings]);
 
+  // Default to logged-in customer's saved area (or 'Deoria (All Areas)')
+  useEffect(() => {
+    if (currentUser?.area) {
+      setCity(currentUser.area);
+    }
+  }, [currentUser?.area, setCity]);
+
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (cityRef.current && !cityRef.current.contains(e.target as Node)) {
@@ -232,24 +239,10 @@ export default function Header() {
                         type="text"
                         value={citySearch}
                         onChange={(e) => setCitySearch(e.target.value)}
-                        placeholder={language === 'hi' ? 'इलाका खोजें...' : 'Search colony / area...'}
+                        placeholder={language === 'hi' ? 'देवरिया का इलाका खोजें...' : 'Search Deoria area / colony...'}
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 bg-white placeholder:text-slate-400 outline-none focus:border-brand-500"
                       />
                     </div>
-                    {/* 1-Tap Geolocation button */}
-                    <button
-                      type="button"
-                      onClick={handleDetectLocation}
-                      disabled={isLocating}
-                      className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold border border-brand-200/70 transition-colors active:scale-98 cursor-pointer disabled:opacity-60"
-                    >
-                      <Navigation className={`h-3 w-3 ${isLocating ? 'animate-spin text-brand-600' : ''}`} />
-                      <span>
-                        {isLocating
-                          ? (language === 'hi' ? 'स्थान खोज रहे हैं...' : 'Detecting location...')
-                          : (language === 'hi' ? '🎯 मेरा वर्तमान स्थान चुनें (GPS)' : '🎯 Detect My Area (GPS)')}
-                      </span>
-                    </button>
                   </div>
 
                   {/* Scrollable Area List */}

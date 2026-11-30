@@ -165,6 +165,7 @@ export interface Booking {
   customerPhone?: string;
   workerId?: string;
   workerName: string;
+  workerPhone?: string;
   service: ServiceId;
   date: string;
   time: string;
@@ -173,7 +174,9 @@ export interface Booking {
   paymentStatus?: PaymentStatus;
   fee: number; // Platform fee (₹15 Madad Suraksha Fee)
   totalAmount?: number; // Total order amount
+  city?: string;
   area: string;
+  landmark?: string;
   address?: string;
   notes?: string;
   isUrgentSOS?: boolean;

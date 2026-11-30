@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { DEORIA_LOCALITIES } from '../data/mockData';
+import { DEORIA_LOCALITIES, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { compressImage } from '../lib/imageCompressor';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
@@ -266,8 +266,8 @@ export default function ProfilePage() {
         {
           fullName: cleanName,
           phone: savedPhone,
-          city: city.trim(),
-          area: cleanArea,
+          city: 'Deoria',
+          area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
         },
         currentUser.role
       );
@@ -277,8 +277,8 @@ export default function ProfilePage() {
         ...currentUser,
         fullName: cleanName,
         phone: savedPhone,
-        city: city.trim(),
-        area: cleanArea,
+        city: 'Deoria',
+        area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
       };
       setCurrentUser(updatedUser);
       saveSession(updatedUser);
@@ -489,18 +489,23 @@ export default function ProfilePage() {
                   </p>
                 </div>
 
-                {/* City */}
+                {/* City (Locked to Deoria) */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    {isHi ? 'शहर' : 'City'}
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700">
+                      {isHi ? 'शहर' : 'City'}
+                    </label>
+                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                      Active Hub
+                    </span>
+                  </div>
                   <div className="relative">
                     <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <input
                       type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden transition-all shadow-inner-xs"
+                      readOnly
+                      value="Deoria"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-100 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-700 cursor-not-allowed shadow-inner-xs"
                     />
                   </div>
                   <p className="mt-1 text-[11px] text-slate-400">
@@ -508,26 +513,24 @@ export default function ProfilePage() {
                   </p>
                 </div>
 
-                {/* Area / Locality: Editable with Autocomplete Suggestions */}
+                {/* Area / Locality: Clean Dropdown */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {isHi ? 'इलाका / मोहल्ला' : 'Area / Locality'}
                   </label>
                   <div className="relative">
-                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                    <input
-                      type="text"
-                      list="deoria-locality-options"
-                      value={area}
+                    <MapPin className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <select
+                      value={area || DEORIA_CUSTOMER_AREAS[0]}
                       onChange={(e) => setArea(e.target.value)}
-                      placeholder={isHi ? 'उदा. भाटवालिया, राघव नगर, सिविल लाइन्स' : 'e.g. Bhatwaliya, Raghav Nagar, Civil Lines'}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden transition-all shadow-inner-xs"
-                    />
-                    <datalist id="deoria-locality-options">
-                      {DEORIA_LOCALITIES.map((loc) => (
-                        <option key={loc} value={loc} />
+                      className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:outline-hidden transition-all shadow-inner-xs cursor-pointer"
+                    >
+                      {DEORIA_CUSTOMER_AREAS.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
                       ))}
-                    </datalist>
+                    </select>
                   </div>
                   <p className="mt-1 text-[11px] text-slate-400">
                     {currentUser.role === 'worker'

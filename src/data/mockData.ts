@@ -80,16 +80,28 @@ export const SERVICES: Service[] = [
   },
 ];
 
-// Deoria Main Hub & its local localities / areas
-export const DEORIA_LOCALITIES = [
-  'Bhatwaliya',
+// Standardized Deoria customer & helper areas
+export const DEORIA_CUSTOMER_AREAS = [
   'Raghav Nagar',
-  'Civil Lines (Deoria)',
-  'Subhash Chowk / Kasia Road',
-  'Malviya Road / CC Road',
+  'Bhatwaliya',
+  'Civil Lines',
+  'Subhash Chowk',
+  'Kasia Road',
+  'Malviya Road',
+  'CC Road',
   'Garulpar',
   'Uma Nagar',
+  'Station Road',
   'Saket Nagar',
+  'Deoria Khas',
+  'Ramnath Deoria',
+  'New Colony',
+  'Other Deoria Area',
+];
+
+// Deoria Main Hub & its local localities / areas
+export const DEORIA_LOCALITIES = [
+  ...DEORIA_CUSTOMER_AREAS,
   'Salempur',
   'Bhatpar Rani',
   'Rudrapur',
@@ -104,7 +116,17 @@ export const DEORIA_LOCALITIES = [
 
 export const DEORIA_AREAS = [
   'Deoria (All Areas)',
-  ...DEORIA_LOCALITIES,
+  ...DEORIA_CUSTOMER_AREAS,
+  'Salempur',
+  'Bhatpar Rani',
+  'Rudrapur',
+  'Barhaj',
+  'Gauri Bazar',
+  'Rampur Karkhana',
+  'Lar',
+  'Baitalpur',
+  'Tarkulwa',
+  'Bhaluani',
 ];
 
 // Upcoming expansion regions

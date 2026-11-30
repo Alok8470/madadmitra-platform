@@ -29,7 +29,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid, mapHelperRowToWorker } from '../services/helperService';
 import { useLanguage } from '../context/LanguageContext';
 import { useApp } from '../context/AppContext';
-import { SERVICE_LABELS, type ServiceId, type Worker } from '../data/mockData';
+import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS, type ServiceId, type Worker } from '../data/mockData';
 import type { UserProfile, UserRole } from '../types';
 
 interface AuthModalProps {
@@ -79,8 +79,8 @@ export default function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState(cities[0] || 'Deoria');
-  const [area, setArea] = useState('Raghav Nagar');
+  const [city, setCity] = useState('Deoria');
+  const [area, setArea] = useState(DEORIA_CUSTOMER_AREAS[0] || 'Raghav Nagar');
 
   // Helper-specific fields
   const [service, setService] = useState<ServiceId>('cook');
@@ -764,35 +764,39 @@ export default function AuthModal({
             {/* City & Area */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700">
-                  {isHi ? 'शहर (City)' : 'City'}
+                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                  <span>{isHi ? 'शहर (City)' : 'City'}</span>
+                  <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                    Active Hub
+                  </span>
                 </label>
-                <select
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="input mt-1 text-xs bg-white"
-                >
-                  {cities.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative mt-1">
+                  <input
+                    type="text"
+                    readOnly
+                    value="Deoria"
+                    className="input text-xs bg-slate-100 text-slate-700 font-bold cursor-not-allowed border-slate-200"
+                  />
+                </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700">
-                  {isHi ? 'इलाका / कॉलोनी *' : 'Area / Locality *'}
+                  {isHi ? 'इलाका / मोहल्ला *' : 'Area / Locality *'}
                 </label>
                 <div className="relative mt-1">
                   <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
+                  <select
                     required
-                    placeholder="e.g. Raghav Nagar / Civil Lines"
                     value={area}
                     onChange={(e) => setArea(e.target.value)}
-                    className="input pl-8 text-xs"
-                  />
+                    className="input pl-8 text-xs bg-white font-medium"
+                  >
+                    {DEORIA_CUSTOMER_AREAS.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>

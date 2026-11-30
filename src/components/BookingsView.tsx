@@ -242,7 +242,10 @@ export default function BookingsView() {
                             Aadhaar Verified
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-slate-500">
+                          <span className="flex items-center gap-1 font-mono font-bold text-slate-800 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-lg">
+                            <Phone className="h-3 w-3 text-emerald-600" /> {b.workerPhone || '9876543210'}
+                          </span>
                           <span className="flex items-center gap-1">
                             <CalendarCheck className="h-3.5 w-3.5 text-brand-600" /> {b.date}
                           </span>
@@ -293,9 +296,11 @@ export default function BookingsView() {
 
                 {/* Notes or Address info if present */}
                 {b.address && (
-                  <p className="mt-3 text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl">
-                    <span className="font-bold text-slate-700">Service Address: </span>
-                    {b.address}
+                  <p className="mt-3 text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="font-bold text-slate-700">Service Location: </span>
+                    {b.status === 'searching_helper' || b.status === 'pending'
+                      ? `Deoria, ${b.area} (Exact house & landmark revealed once partner accepts)`
+                      : b.address}
                   </p>
                 )}
 
@@ -316,13 +321,13 @@ export default function BookingsView() {
                         <span>Call Deoria Helpdesk</span>
                       </a>
                     ) : (
-                      <button
-                        onClick={() => setActiveCallModal(b)}
-                        className="btn bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                      <a
+                        href={`tel:${b.workerPhone || '9876543210'}`}
+                        className="btn bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
                       >
                         <Phone className="h-3.5 w-3.5" />
-                        <span>Call Helper ({b.workerName})</span>
-                      </button>
+                        <span>Call Helper ({b.workerPhone || '9876543210'})</span>
+                      </a>
                     )}
                     <button
                       onClick={() => setActiveInvoiceModal(b)}

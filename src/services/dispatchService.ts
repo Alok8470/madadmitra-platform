@@ -667,8 +667,10 @@ export const cascadeOfferToNextHelper = (
  */
 export async function handleHelperAccept(
   bookingId: string,
-  helper: Worker | { id: string; name: string }
+  helper: Worker | { id: string; name: string; phone?: string }
 ): Promise<{ success: boolean; message: string }> {
+  const helperPhone = (helper as any).phone || '';
+
   if (isSupabaseConfigured && supabase) {
     try {
       await supabase
@@ -678,6 +680,7 @@ export async function handleHelperAccept(
           assigned_helper_id: helper.id,
           worker_id: helper.id,
           worker_name: helper.name,
+          worker_phone: helperPhone,
           current_offer_helper_id: null,
           offer_expires_at: null,
           updated_at: new Date().toISOString(),
@@ -694,6 +697,7 @@ export async function handleHelperAccept(
               bookingId,
               helperId: helper.id,
               helperName: helper.name,
+              helperPhone: helperPhone,
               status: 'assigned',
             },
           });
@@ -705,14 +709,15 @@ export async function handleHelperAccept(
   }
 
   if (typeof window !== 'undefined') {
+    const helperWithPhone = { ...helper, phone: helperPhone };
     window.dispatchEvent(
       new CustomEvent('madadmitra:booking_assigned', {
-        detail: { bookingId, helper },
+        detail: { bookingId, helper: helperWithPhone },
       })
     );
     window.dispatchEvent(
       new CustomEvent('madadmitra:booking_status_updated', {
-        detail: { bookingId, status: 'assigned', helper },
+        detail: { bookingId, status: 'assigned', helper: helperWithPhone },
       })
     );
   }
