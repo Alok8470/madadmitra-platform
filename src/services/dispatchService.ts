@@ -3,6 +3,7 @@ import type { Worker, Booking, BookingStatus, ServiceId } from '../types';
 
 // Approximate coordinates for Deoria main localities and tehsils
 export const DEORIA_AREA_COORDINATES: Record<string, { lat: number; lng: number }> = {
+  'bhatwaliya': { lat: 26.505, lng: 83.774 },
   'raghav nagar': { lat: 26.5024, lng: 83.7785 },
   'civil lines': { lat: 26.5055, lng: 83.782 },
   'subhash chowk': { lat: 26.501, lng: 83.776 },

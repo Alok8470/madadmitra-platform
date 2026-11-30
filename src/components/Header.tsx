@@ -21,6 +21,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { DEORIA_AREAS, COMING_SOON_CITIES } from '../data/mockData';
 import { updateUserProfileLocation } from '../services/authService';
 import { parseAreaAndCity } from '../services/availabilityService';
+import { detectAndResolveArea } from '../services/locationService';
 import type { UserRole } from '../types';
 
 export default function Header() {
@@ -34,6 +35,7 @@ export default function Header() {
     logout,
     openAuthModal,
     bookings,
+    showToast,
   } = useApp();
   const { language, toggleLanguage, t } = useLanguage();
 
@@ -68,18 +70,40 @@ export default function Header() {
     openAuthModal(role, mode);
   };
 
-  const handleDetectLocation = () => {
+  const handleDetectLocation = async () => {
     setIsLocating(true);
-    setTimeout(async () => {
-      const detected = 'Raghav Nagar';
-      setCity(detected);
-      setIsLocating(false);
+    try {
+      const result = await detectAndResolveArea(language);
+      setCity(result.area);
       setCityOpen(false);
+      setCitySearch('');
+      showToast(result.message, result.toastType);
+
       if (currentUser) {
-        const updated = await updateUserProfileLocation(currentUser, 'Deoria', detected);
+        const updated = await updateUserProfileLocation(currentUser, result.city, result.area);
         setCurrentUser(updated);
       }
-    }, 450);
+    } catch (err: any) {
+      console.warn('Geolocation detection error:', err);
+      const isHi = language === 'hi';
+      let errorMsg =
+        err?.message ||
+        (isHi
+          ? 'स्थान का पता लगाने में असमर्थ — कृपया मैन्युअल रूप से चुनें।'
+          : 'Unable to detect location — please select your area manually.');
+      if (err?.code === 1 || err?.message?.includes('denied')) {
+        errorMsg = isHi
+          ? 'स्थान अनुमति अस्वीकृत — कृपया मैन्युअल रूप से अपना क्षेत्र चुनें या खोजें।'
+          : 'Location permission denied — please select your area manually or type in search.';
+      } else if (err?.code === 3 || err?.message?.includes('timed out')) {
+        errorMsg = isHi
+          ? 'स्थान अनुरोध का समय समाप्त — कृपया मैन्युअल रूप से अपना क्षेत्र चुनें।'
+          : 'Location request timed out — please select your area manually or type in search.';
+      }
+      showToast(errorMsg, 'error', 6000);
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleSelectLocation = async (areaName: string) => {
@@ -94,9 +118,13 @@ export default function Header() {
   };
 
   const filteredDeoria = useMemo(() => {
-    if (!citySearch.trim()) return DEORIA_AREAS;
-    return DEORIA_AREAS.filter((a) => a.toLowerCase().includes(citySearch.toLowerCase()));
-  }, [citySearch]);
+    let list = DEORIA_AREAS;
+    if (city && !DEORIA_AREAS.includes(city) && !COMING_SOON_CITIES.includes(city)) {
+      list = [city, ...DEORIA_AREAS];
+    }
+    if (!citySearch.trim()) return list;
+    return list.filter((a) => a.toLowerCase().includes(citySearch.toLowerCase()));
+  }, [citySearch, city]);
 
   const filteredUpcoming = useMemo(() => {
     if (!citySearch.trim()) return COMING_SOON_CITIES;
@@ -210,12 +238,17 @@ export default function Header() {
                     </div>
                     {/* 1-Tap Geolocation button */}
                     <button
+                      type="button"
                       onClick={handleDetectLocation}
                       disabled={isLocating}
-                      className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold border border-brand-200/70 transition-colors active:scale-98"
+                      className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold border border-brand-200/70 transition-colors active:scale-98 cursor-pointer disabled:opacity-60"
                     >
-                      <Navigation className={`h-3 w-3 ${isLocating ? 'animate-spin' : ''}`} />
-                      <span>{isLocating ? (language === 'hi' ? 'स्थान खोज रहे हैं...' : 'Detecting GPS...') : (language === 'hi' ? '🎯 मेरा वर्तमान स्थान चुनें (GPS)' : '🎯 Detect My Area (GPS)')}</span>
+                      <Navigation className={`h-3 w-3 ${isLocating ? 'animate-spin text-brand-600' : ''}`} />
+                      <span>
+                        {isLocating
+                          ? (language === 'hi' ? 'स्थान खोज रहे हैं...' : 'Detecting location...')
+                          : (language === 'hi' ? '🎯 मेरा वर्तमान स्थान चुनें (GPS)' : '🎯 Detect My Area (GPS)')}
+                      </span>
                     </button>
                   </div>
 
