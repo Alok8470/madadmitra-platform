@@ -3,8 +3,8 @@ import type { Worker, Booking, BookingStatus, ServiceId } from '../types';
 
 // Approximate coordinates for Deoria main localities and tehsils
 export const DEORIA_AREA_COORDINATES: Record<string, { lat: number; lng: number }> = {
-  'bhatwaliya': { lat: 26.505, lng: 83.774 },
   'raghav nagar': { lat: 26.5024, lng: 83.7785 },
+  'bhatwaliya': { lat: 26.505, lng: 83.774 },
   'civil lines': { lat: 26.5055, lng: 83.782 },
   'subhash chowk': { lat: 26.501, lng: 83.776 },
   'kasia road': { lat: 26.5015, lng: 83.777 },
@@ -12,7 +12,11 @@ export const DEORIA_AREA_COORDINATES: Record<string, { lat: number; lng: number 
   'cc road': { lat: 26.5035, lng: 83.779 },
   'garulpar': { lat: 26.508, lng: 83.775 },
   'uma nagar': { lat: 26.498, lng: 83.784 },
+  'station road': { lat: 26.5005, lng: 83.781 },
   'saket nagar': { lat: 26.504, lng: 83.787 },
+  'deoria khas': { lat: 26.494, lng: 83.769 },
+  'ramnath deoria': { lat: 26.491, lng: 83.788 },
+  'new colony': { lat: 26.507, lng: 83.78 },
   'salempur': { lat: 26.3005, lng: 83.9288 },
   'bhatpar rani': { lat: 26.2167, lng: 84.0333 },
   'rudrapur': { lat: 26.442, lng: 83.618 },
@@ -25,6 +29,117 @@ export const DEORIA_AREA_COORDINATES: Record<string, { lat: number; lng: number 
   'bhaluani': { lat: 26.35, lng: 83.79 },
   'deoria': { lat: 26.5024, lng: 83.7785 },
 };
+
+export interface LocalityDistanceResult {
+  distanceKm: number | null;
+  displayLabel: string;
+  isSameLocality: boolean;
+}
+
+/**
+ * Finds approximate coordinates for a named Deoria locality without live GPS
+ */
+export function findLocalityCoordinates(areaName?: string): { lat: number; lng: number } | null {
+  if (!areaName) return null;
+  const lower = areaName
+    .toLowerCase()
+    .replace(/\(coming soon\)/i, '')
+    .replace(/\(.*\)/, '')
+    .trim();
+  for (const [key, coords] of Object.entries(DEORIA_AREA_COORDINATES)) {
+    if (key === 'deoria') continue;
+    if (lower === key || lower.includes(key) || key.includes(lower)) {
+      return coords;
+    }
+  }
+  return null;
+}
+
+/**
+ * Calculates zero-API locality-to-locality distance between customer's area and helper's primary area
+ */
+export function getLocalityDistanceInfo(
+  customerAreaRaw?: string,
+  helperAreaRaw?: string
+): LocalityDistanceResult {
+  const helperArea = (helperAreaRaw || '').trim();
+  const cleanHelper = helperArea.toLowerCase().replace(/\(.*\)/, '').trim();
+
+  // If helper area is missing
+  if (!cleanHelper) {
+    return {
+      distanceKm: null,
+      displayLabel: '📍 Deoria Hub',
+      isSameLocality: false,
+    };
+  }
+
+  const customerArea = (customerAreaRaw || '').trim();
+  const cleanCustomer = customerArea.toLowerCase().replace(/\(.*\)/, '').trim();
+
+  // If customer area is "Deoria (All Areas)" or empty
+  const isAllAreas =
+    !cleanCustomer ||
+    cleanCustomer.includes('all areas') ||
+    cleanCustomer.includes('all deoria') ||
+    cleanCustomer === 'deoria';
+
+  if (isAllAreas) {
+    return {
+      distanceKm: null,
+      displayLabel: `📍 ${helperArea}, Deoria`,
+      isSameLocality: false,
+    };
+  }
+
+  // If both are in the same Deoria locality (case-insensitive or substring match)
+  const isSame =
+    cleanCustomer === cleanHelper ||
+    cleanCustomer.includes(cleanHelper) ||
+    cleanHelper.includes(cleanCustomer);
+
+  if (isSame) {
+    return {
+      distanceKm: 0.5,
+      displayLabel: '📍 ~0.5 km away • Same Locality',
+      isSameLocality: true,
+    };
+  }
+
+  // Look up coordinates
+  const customerCoords = findLocalityCoordinates(cleanCustomer);
+  const helperCoords = findLocalityCoordinates(cleanHelper);
+
+  if (!customerCoords || !helperCoords) {
+    return {
+      distanceKm: null,
+      displayLabel: `📍 ${helperArea}, Deoria`,
+      isSameLocality: false,
+    };
+  }
+
+  const rawDist = calculateDistanceKm(
+    customerCoords.lat,
+    customerCoords.lng,
+    helperCoords.lat,
+    helperCoords.lng
+  );
+
+  if (rawDist <= 0.6) {
+    return {
+      distanceKm: 0.5,
+      displayLabel: '📍 ~0.5 km away • Same Locality',
+      isSameLocality: true,
+    };
+  }
+
+  const rounded = Math.round(rawDist * 10) / 10;
+  return {
+    distanceKm: rounded,
+    displayLabel: `📍 ~${rounded.toFixed(1)} km away`,
+    isSameLocality: false,
+  };
+}
 
 /**
  * Resolves GPS coordinates for a locality name, falling back to central Deoria

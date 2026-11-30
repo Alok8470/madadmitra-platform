@@ -14,8 +14,9 @@ import {
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiatePayment } from '../services/paymentService';
+import { initiateAutoDispatch } from '../services/dispatchService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import type { MealPlanConfig, Worker } from '../types';
+import type { MealPlanConfig, Worker, ServiceId } from '../types';
 
 const PLATFORM_FEE = 15; // ₹15 Madad Suraksha Fee
 const TIME_SLOTS = ['08:00 AM', '10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM'];
@@ -28,7 +29,7 @@ interface Props {
 }
 
 export default function CheckoutWizard({ worker, plan, onClose }: Props) {
-    const { addBooking, decrementFreeBooking, currentUser } = useApp();
+    const { addBooking, decrementFreeBooking, currentUser, setView } = useApp();
     const [step, setStep] = useState(0);
 
     // Step 1: Customization
@@ -113,14 +114,14 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     customerId: currentUser?.id,
                     customerName: currentUser?.fullName || 'Valued Customer',
                     customerPhone: currentUser?.phone || '',
-                    workerName: worker.name,
-                    workerId: worker.id,
-                    workerPhone: worker.phone || '9876543210',
+                    workerName: 'Assigning Helper...',
+                    workerId: '',
+                    workerPhone: '',
                     preferred_helper_id: worker.id,
-                    service: worker.service,
+                    service: worker.service as ServiceId,
                     date: selectedDate,
                     time: plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`,
-                    status: 'accepted',
+                    status: 'searching_helper',
                     paymentStatus: 'paid_online',
                     fee: PLATFORM_FEE,
                     totalAmount: totalFee,
@@ -133,31 +134,19 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     endJobOtp: endOtp,
                 });
 
-                if (isSupabaseConfigured && supabase) {
-                    supabase.from('bookings').upsert({
-                        id: bookingId,
-                        customer_id: currentUser?.id,
-                        customer_name: currentUser?.fullName || 'Valued Customer',
-                        customer_phone: currentUser?.phone || '',
-                        worker_id: worker.id,
-                        worker_name: worker.name,
-                        worker_phone: worker.phone || '9876543210',
-                        preferred_helper_id: worker.id,
-                        service: worker.service,
-                        city: 'Deoria',
-                        area: bookingArea,
-                        landmark: landmark.trim(),
-                        address: fullAddress,
-                        status: 'accepted',
-                        total_amount: totalFee,
-                        booking_date: selectedDate,
-                        booking_time: plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`,
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString(),
-                    }).then(({ error }) => {
-                        if (error) console.warn('Supabase booking save note:', error);
-                    });
-                }
+                // Trigger silent background auto-dispatch with 2-minute accept window for preferred helper
+                initiateAutoDispatch({
+                    bookingId,
+                    serviceCategory: worker.service,
+                    customerArea: bookingArea,
+                    customerName: currentUser?.fullName,
+                    customerPhone: currentUser?.phone,
+                    address: fullAddress,
+                    totalAmount: totalFee,
+                    preferredHelperId: worker.id,
+                }).catch((err) => {
+                    console.warn('Background auto-dispatch error:', err);
+                });
 
                 decrementFreeBooking();
                 setPaymentSuccess(true);
@@ -171,14 +160,32 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
 
     if (paymentSuccess) {
         return (
-            <div className="max-w-xl mx-auto px-4 py-16 text-center animate-fade-in">
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 mb-6">
-                    <CheckCircle2 className="h-10 w-10" />
+            <div className="max-w-xl mx-auto px-4 py-12 text-center animate-fade-in">
+                <div className="relative mx-auto h-20 w-20 flex items-center justify-center mb-6">
+                    <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" />
+                    <div className="grid h-16 w-16 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 relative z-10">
+                        <CheckCircle2 className="h-8 w-8" />
+                    </div>
                 </div>
-                <h1 className="font-display text-3xl font-extrabold text-slate-900 mb-2">Booking Confirmed!</h1>
-                <p className="text-slate-600 mb-6">
-                    Your {plan === 'daily' ? 'service' : `${plan} subscription`} with <strong>{worker.name}</strong> is confirmed.
+
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black uppercase tracking-wider mb-3">
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Booking Placed</span>
+                </div>
+
+                <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mb-2">
+                    Booking Placed! Helper Assignment Pending
+                </h1>
+                <p className="text-slate-600 text-xs sm:text-sm max-w-md mx-auto mb-6 leading-relaxed">
+                    We are assigning a verified helper for your booking. You will see their details here and in 'My Bookings' as soon as they accept.
                 </p>
+
+                {worker && (
+                    <div className="mb-6 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold shadow-xs">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>✓ Preferred Helper Request Dispatched: <strong className="font-extrabold">{worker.name}</strong> (Attempt #1 — 2-Min Window)</span>
+                    </div>
+                )}
 
                 {/* OTP Security Verification Box */}
                 <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-brand-950 p-6 text-white text-left shadow-xl mb-6">
@@ -206,11 +213,10 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
                 </div>
 
-                <div className="card p-6 bg-slate-50 border border-slate-100 text-left space-y-3 mb-8">
-                    <p className="text-sm"><strong>Date:</strong> {selectedDate}</p>
-                    <p className="text-sm"><strong>Time:</strong> {selectedTime}</p>
-                    <p className="text-sm"><strong>Address:</strong> {fullAddress}</p>
-                    <p className="text-sm"><strong>Total Bill:</strong> ₹{totalFee}</p>
+                <div className="card p-5 bg-slate-50 border border-slate-200 text-left space-y-2.5 mb-6 text-xs sm:text-sm">
+                    <p><strong>Date & Time:</strong> {selectedDate} at {selectedTime}</p>
+                    <p><strong>Address:</strong> {fullAddress}</p>
+                    <p><strong>Total Bill:</strong> ₹{totalFee}</p>
                     <div className="p-3 bg-emerald-50 rounded-xl text-emerald-800 text-xs border border-emerald-200 flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4 shrink-0" />
                         <span>Protected by <strong>₹1,500 Madad Suraksha Guarantee</strong> + 7-Day Re-work Warranty.</span>
@@ -220,9 +226,18 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 <div className="flex flex-col sm:flex-row gap-3">
                     <button
                         onClick={() => {
+                            onClose();
+                            setView('bookings');
+                        }}
+                        className="btn bg-brand-600 hover:bg-brand-500 text-white font-bold py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 shadow-soft flex-1 active:scale-95 transition-transform"
+                    >
+                        <span>View My Bookings</span>
+                    </button>
+                    <button
+                        onClick={() => {
                             const text = encodeURIComponent(
-                                `*MadadMitra Booking Confirmed!*\n` +
-                                `• Helper: ${worker.name} (${SERVICE_LABELS[worker.service]})\n` +
+                                `*MadadMitra Booking Placed!*\n` +
+                                `• Preferred Helper: ${worker.name} (${SERVICE_LABELS[worker.service]})\n` +
                                 `• Date & Time: ${selectedDate} at ${selectedTime}\n` +
                                 `• Start OTP: ${generatedOtps.start}\n` +
                                 `• Total Bill: ₹${totalFee}\n` +
@@ -232,10 +247,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                         }}
                         className="btn bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 shadow-soft flex-1 active:scale-95 transition-transform"
                     >
-                        <span>📲 WhatsApp Summary to Family</span>
-                    </button>
-                    <button onClick={onClose} className="btn-primary py-3.5 px-6 text-sm font-bold shadow-soft flex-1">
-                        Return to Dashboard
+                        <span>📲 WhatsApp Summary</span>
                     </button>
                 </div>
             </div>
@@ -268,9 +280,9 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
 
             {/* Preferred Helper Priority Pill */}
             {worker && (
-                <div className="mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold shadow-xs">
-                    <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                    <span>Preferred Helper: <strong className="font-extrabold">{worker.name}</strong> — gets first 2-min priority</span>
+                <div className="mb-4 flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-900 font-bold shadow-xs">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>✓ Preferred Helper Request Submitted: <strong className="font-extrabold">{worker.name}</strong> (Gets first 2-min priority)</span>
                 </div>
             )}
 

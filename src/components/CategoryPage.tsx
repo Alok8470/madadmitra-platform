@@ -21,15 +21,17 @@ import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
+import { getLocalityDistanceInfo } from '../services/dispatchService';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import NotifyDemandModal from './NotifyDemandModal';
+import CheckoutWizard from './CheckoutWizard';
 import type { AreaAvailabilityResult } from '../types';
 
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
 export default function CategoryPage() {
-  const { workers, city, selectedCategory, setView, setSelectedWorker, catalogMode } = useApp();
+  const { workers, city, selectedCategory, setView, setSelectedWorker, catalogMode, showToast } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
@@ -44,6 +46,7 @@ export default function CategoryPage() {
   const [showRadarModal, setShowRadarModal] = useState(false);
   const [showSurakshaModal, setShowSurakshaModal] = useState(false);
   const [preferredWorker, setPreferredWorker] = useState<Worker | null>(null);
+  const [checkoutWorker, setCheckoutWorker] = useState<Worker | null>(null);
 
   // Area availability state
   const [areaAvailability, setAreaAvailability] = useState<AreaAvailabilityResult>({
@@ -162,6 +165,42 @@ export default function CategoryPage() {
     });
   }, [workers, city, selectedCategory, catalogMode]);
 
+  // Workers enriched with locality-to-locality distance info and sorted nearest-first
+  const displayedWorkers = useMemo(() => {
+    const isAllAreas =
+      !city ||
+      city.toLowerCase().includes('all areas') ||
+      city.toLowerCase().includes('all deoria') ||
+      city.toLowerCase() === 'deoria';
+
+    const list = filteredWorkers.map((w) => {
+      const distInfo = getLocalityDistanceInfo(city, w.area || w.primary_area);
+      return { worker: w, distInfo };
+    });
+
+    if (!isAllAreas) {
+      list.sort((a, b) => {
+        // Nearest distance first
+        if (a.distInfo.distanceKm !== null && b.distInfo.distanceKm !== null) {
+          if (a.distInfo.distanceKm !== b.distInfo.distanceKm) {
+            return a.distInfo.distanceKm - b.distInfo.distanceKm;
+          }
+        } else if (a.distInfo.distanceKm !== null) {
+          return -1;
+        } else if (b.distInfo.distanceKm !== null) {
+          return 1;
+        }
+        // Secondary sort: rating DESC, then jobs DESC
+        if ((b.worker.rating || 5.0) !== (a.worker.rating || 5.0)) {
+          return (b.worker.rating || 5.0) - (a.worker.rating || 5.0);
+        }
+        return (b.worker.jobs || 0) - (a.worker.jobs || 0);
+      });
+    }
+
+    return list;
+  }, [filteredWorkers, city]);
+
   // Cart calculations
   const skuTotal = useMemo(() => {
     return Object.entries(selectedSkus).reduce((acc, [skuId, qty]) => {
@@ -224,7 +263,8 @@ export default function CategoryPage() {
 
   const handleRequestPreferredHelper = (worker: Worker) => {
     setPreferredWorker(worker);
-    setShowRadarModal(true);
+    setCheckoutWorker(worker);
+    showToast(`Request Submitted — Preferred Helper Selected: ${worker.name}`, 'success');
   };
 
   if (!categoryData) {
@@ -584,14 +624,14 @@ export default function CategoryPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-black text-slate-950">
-              {isRepairCategory ? `Verified ${categoryData.title}s` : `Verified ${categoryData.title} Helpers`} in {city} ({filteredWorkers.length})
+              {isRepairCategory ? `Verified ${categoryData.title}s` : `Verified ${categoryData.title} Helpers`} in {city} ({displayedWorkers.length})
             </h2>
             <span className="badge bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
               100% UIDAI KYC
             </span>
           </div>
 
-          {filteredWorkers.length === 0 ? (
+          {displayedWorkers.length === 0 ? (
             <div className="card p-10 text-center bg-slate-50 border border-slate-200">
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-200 text-slate-500 mb-3">
                 <Icon className="h-7 w-7" />
@@ -611,7 +651,7 @@ export default function CategoryPage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredWorkers.map((w) => {
+              {displayedWorkers.map(({ worker: w, distInfo }) => {
                 const isVerified =
                   w.verification_status === 'verified' &&
                   (w.verified === true || w.is_verified === true);
@@ -631,11 +671,26 @@ export default function CategoryPage() {
                           <span>{w.name}</span>
                           {isVerified && <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />}
                         </h3>
-                        <p className="text-xs text-slate-500 truncate flex items-center gap-1 mt-0.5">
-                          <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
-                          <span>{w.area || 'Deoria'}</span>
-                        </p>
-                        <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold">
+
+                        {/* Locality Distance Badge */}
+                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                          {distInfo.isSameLocality ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
+                              {distInfo.displayLabel}
+                            </span>
+                          ) : distInfo.distanceKm !== null ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200 shadow-2xs">
+                              {distInfo.displayLabel}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                              <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                              {distInfo.displayLabel}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-2 flex items-center gap-3 text-xs font-semibold">
                           <span className="flex items-center gap-1 text-amber-500">
                             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                             {w.rating}
@@ -862,6 +917,19 @@ export default function CategoryPage() {
         city={areaAvailability.checkedCity}
         serviceCategory={selectedCategory}
       />
+
+      {/* CHECKOUT WIZARD MODAL FOR PREFERRED HELPER */}
+      {checkoutWorker && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex justify-center items-start sm:items-center p-2 sm:p-4 animate-fade-in">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-elevated border border-slate-100 max-h-[92vh] overflow-y-auto">
+            <CheckoutWizard
+              worker={checkoutWorker}
+              plan="daily"
+              onClose={() => setCheckoutWorker(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
