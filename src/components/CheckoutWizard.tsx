@@ -8,7 +8,8 @@ import {
     CreditCard,
     Smartphone,
     ShieldCheck,
-    Lock
+    Lock,
+    Sparkles,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS } from '../data/mockData';
@@ -94,6 +95,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     bookingCode: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
                     workerName: worker.name,
                     workerId: worker.id,
+                    preferred_helper_id: worker.id,
                     service: worker.service,
                     date: selectedDate,
                     time: plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`,
@@ -213,6 +215,14 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
                 </div>
             </div>
+
+            {/* Preferred Helper Priority Pill */}
+            {worker && (
+                <div className="mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold shadow-xs">
+                    <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                    <span>Preferred Helper: <strong className="font-extrabold">{worker.name}</strong> — gets first 2-min priority</span>
+                </div>
+            )}
 
             <div className="card p-6 border-slate-100 shadow-sm min-h-[400px]">
                 {/* STEP 0: CUSTOMIZE */}

@@ -15,6 +15,7 @@ import {
   Zap,
   Sparkles,
   Bell,
+  Lock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -42,6 +43,7 @@ export default function CategoryPage() {
   const [expandedSku, setExpandedSku] = useState<string | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
   const [showSurakshaModal, setShowSurakshaModal] = useState(false);
+  const [preferredWorker, setPreferredWorker] = useState<Worker | null>(null);
 
   // Area availability state
   const [areaAvailability, setAreaAvailability] = useState<AreaAvailabilityResult>({
@@ -139,7 +141,13 @@ export default function CategoryPage() {
       const workerAreaLower = (w.area || '').toLowerCase();
 
       let matchCity = true;
-      if (selectedLower.includes('all deoria') || selectedLower === 'deoria') {
+      const isAllAreas =
+        selectedLower.includes('all areas') ||
+        selectedLower.includes('all deoria') ||
+        selectedLower === 'deoria' ||
+        selectedLower.includes('deoria');
+
+      if (isAllAreas) {
         matchCity = workerCityLower.includes('deoria') || workerAreaLower.length > 0;
       } else if (!selectedLower.includes('coming soon')) {
         matchCity =
@@ -212,6 +220,11 @@ export default function CategoryPage() {
   const handleViewProfile = (worker: Worker) => {
     setSelectedWorker(worker);
     setView('worker-profile');
+  };
+
+  const handleRequestPreferredHelper = (worker: Worker) => {
+    setPreferredWorker(worker);
+    setShowRadarModal(true);
   };
 
   if (!categoryData) {
@@ -598,69 +611,87 @@ export default function CategoryPage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredWorkers.map((w) => (
-                <div
-                  key={w.id}
-                  onClick={() => handleViewProfile(w)}
-                  className="card-hover p-5 cursor-pointer flex flex-col justify-between group bg-white"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${w.avatarColor} text-white font-extrabold text-lg shadow-soft`}
-                    >
-                      {w.name.charAt(0)}
+              {filteredWorkers.map((w) => {
+                const isVerified =
+                  w.verification_status === 'verified' &&
+                  (w.verified === true || w.is_verified === true);
+                return (
+                  <div
+                    key={w.id}
+                    className="card-hover p-5 flex flex-col justify-between group bg-white border border-slate-200/90 rounded-2xl shadow-xs"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <div
+                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${w.avatarColor} text-white font-extrabold text-lg shadow-soft`}
+                      >
+                        {w.name.charAt(0)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-display font-extrabold text-slate-950 text-base flex items-center gap-1.5 group-hover:text-brand-600 transition-colors truncate">
+                          <span>{w.name}</span>
+                          {isVerified && <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />}
+                        </h3>
+                        <p className="text-xs text-slate-500 truncate flex items-center gap-1 mt-0.5">
+                          <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span>{w.area || 'Deoria'}</span>
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold">
+                          <span className="flex items-center gap-1 text-amber-500">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            {w.rating}
+                          </span>
+                          <span className="text-emerald-700 font-bold">{w.jobs} Jobs</span>
+                        </div>
+                        {isRepairCategory ? (
+                          <p className="text-[11px] text-emerald-800 font-medium mt-1">
+                            🏪 Vouched by {w.kyc?.kendraGuarantorName || 'Local Hardware Store'}
+                          </p>
+                        ) : isVerified ? (
+                          <p className="text-[11px] text-emerald-800 font-medium mt-1 flex items-center gap-1">
+                            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 inline shrink-0" />
+                            <span>Aadhaar-Verified Domestic Helper</span>
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-amber-800 font-medium mt-1 flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-amber-600 inline shrink-0" />
+                            <span>KYC Review In Progress</span>
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                          <Lock className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span>Phone revealed on booking</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      {(() => {
-                        const isVerified = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-                        return (
-                          <>
-                            <h3 className="font-display font-extrabold text-slate-950 text-base flex items-center gap-1.5 group-hover:text-brand-600 transition-colors truncate">
-                              <span>{w.name}</span>
-                              {isVerified && <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />}
-                            </h3>
-                            <p className="text-xs text-slate-500 truncate">{w.area}</p>
-                            <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold">
-                              <span className="flex items-center gap-1 text-amber-500">
-                                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                                {w.rating}
-                              </span>
-                              <span className="text-emerald-700 font-bold">{w.jobs} Jobs</span>
-                            </div>
-                            {isRepairCategory ? (
-                              <p className="text-[11px] text-emerald-800 font-medium mt-1">
-                                🏪 Vouched by {w.kyc?.kendraGuarantorName || 'Local Hardware Store'}
-                              </p>
-                            ) : isVerified ? (
-                              <p className="text-[11px] text-emerald-800 font-medium mt-1 flex items-center gap-1">
-                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 inline shrink-0" />
-                                <span>Aadhaar-Verified Domestic Helper</span>
-                              </p>
-                            ) : (
-                              <p className="text-[11px] text-amber-800 font-medium mt-1 flex items-center gap-1">
-                                <Clock className="h-3.5 w-3.5 text-amber-600 inline shrink-0" />
-                                <span>KYC Review In Progress</span>
-                              </p>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">
-                        {isRepairCategory ? 'Visiting Charge' : 'Initial Visit Fee'}
-                      </span>
-                      <span className="font-extrabold text-slate-900 text-sm">₹{w.pricePerVisit}</span>
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                          {isRepairCategory ? 'Visiting Charge' : 'Initial Visit Fee'}
+                        </span>
+                        <span className="font-extrabold text-slate-900 text-sm">₹{w.pricePerVisit}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleViewProfile(w)}
+                          className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline px-1 py-1 cursor-pointer"
+                        >
+                          Bio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRequestPreferredHelper(w)}
+                          className="btn bg-brand-600 hover:bg-brand-500 text-white font-bold py-2 px-3 text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>Request Preferred Helper</span>
+                        </button>
+                      </div>
                     </div>
-                    <span className="text-xs font-bold text-brand-600 group-hover:underline inline-flex items-center gap-1">
-                      View Profile &rarr;
-                    </span>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -803,11 +834,15 @@ export default function CategoryPage() {
       {showRadarModal && (
         <DispatchRadarModal
           open={showRadarModal}
-          onClose={() => setShowRadarModal(false)}
+          onClose={() => {
+            setShowRadarModal(false);
+            setPreferredWorker(null);
+          }}
           serviceName={categoryData.title}
           serviceCategory={selectedCategory || undefined}
-          areaName={city}
-          totalBill={grandTotal}
+          areaName={preferredWorker?.area || city}
+          totalBill={grandTotal > 0 ? grandTotal : (preferredWorker?.pricePerVisit || 199)}
+          preferredHelper={preferredWorker}
         />
       )}
 

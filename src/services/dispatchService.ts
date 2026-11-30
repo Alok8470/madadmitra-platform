@@ -68,11 +68,12 @@ export interface FindHelperParams {
   customerLng?: number;
   rejectedHelperIds?: string[];
   localWorkers?: Worker[];
+  preferredHelperId?: string;
 }
 
 export interface HelperMatchWithScore {
   worker: Worker;
-  tier: 1 | 2 | 3;
+  tier: 0 | 1 | 2 | 3;
   matchType: 'primary_area' | 'serviceable_area' | 'general_area';
   distanceKm: number;
 }
@@ -228,8 +229,11 @@ export async function findBestAvailableHelper(
       ? worker.serviceable_areas.map((a) => a.toLowerCase())
       : [];
 
-    let tier: 1 | 2 | 3 = 3;
+    let tier: 0 | 1 | 2 | 3 = 3;
     let matchType: 'primary_area' | 'serviceable_area' | 'general_area' = 'general_area';
+
+    // Tier 0: Preferred Helper Match (Takes highest precedence for Attempt #1)
+    const isPreferred = Boolean(params.preferredHelperId && worker.id === params.preferredHelperId);
 
     // Tier 1: Primary Area Match
     const isPrimaryMatch =
@@ -245,7 +249,10 @@ export async function findBestAvailableHelper(
         area.includes(cleanCustomerArea) || cleanCustomerArea.includes(area)
       );
 
-    if (isPrimaryMatch) {
+    if (isPreferred) {
+      tier = 0;
+      matchType = 'primary_area';
+    } else if (isPrimaryMatch) {
       tier = 1;
       matchType = 'primary_area';
     } else if (isServiceableMatch) {
@@ -303,6 +310,7 @@ export interface InitiateDispatchParams {
   customerLng?: number;
   rejectedHelperIds?: string[];
   localWorkers?: Worker[];
+  preferredHelperId?: string;
 }
 
 export interface DispatchInitiationResult {
@@ -315,6 +323,7 @@ export interface DispatchInitiationResult {
   rejected_helper_ids: string[];
   distanceKm?: number;
   matchType?: 'primary_area' | 'serviceable_area' | 'general_area';
+  preferred_helper_id?: string | null;
 }
 
 /**
@@ -391,6 +400,7 @@ export async function initiateAutoDispatch(
     customerLng: params.customerLng,
     rejectedHelperIds,
     localWorkers: params.localWorkers || [],
+    preferredHelperId: params.preferredHelperId,
   });
 
   // Offer expiration set to now() + 2 minutes
@@ -412,6 +422,7 @@ export async function initiateAutoDispatch(
           customer_phone: params.customerPhone || '',
           worker_id: candidate.id,
           worker_name: candidate.name,
+          preferred_helper_id: params.preferredHelperId || null,
           status: 'searching_helper',
           current_offer_helper_id: candidate.id,
           offer_expires_at: offerExpiresAt,
@@ -491,6 +502,7 @@ export async function initiateAutoDispatch(
       rejected_helper_ids: rejectedHelperIds,
       distanceKm: bestMatch.distanceKm,
       matchType: bestMatch.matchType,
+      preferred_helper_id: params.preferredHelperId || null,
     };
   }
 

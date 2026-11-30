@@ -30,6 +30,7 @@ interface Props {
   serviceCategory?: string;
   areaName: string;
   totalBill: number;
+  preferredHelper?: Worker | null;
 }
 
 export const DispatchRadarModal: React.FC<Props> = ({
@@ -39,6 +40,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
   serviceCategory,
   areaName,
   totalBill,
+  preferredHelper,
 }) => {
   const { language } = useLanguage();
   const { workers, currentUser, addBooking, setView } = useApp();
@@ -75,6 +77,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
       customerName: currentUser?.fullName,
       customerPhone: currentUser?.phone,
       localWorkers: workers,
+      preferredHelperId: preferredHelper?.id,
     }).then((res) => {
       if (!active) return;
       setDispatchResult(res);
@@ -99,6 +102,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
           area: cleanArea,
           address: `Residential location in ${cleanArea}`,
           assigned_helper_id: null,
+          preferred_helper_id: preferredHelper?.id || null,
           current_offer_helper_id: res.current_offer_helper_id,
           offer_expires_at: res.offer_expires_at,
           attempt_count: res.attempt_count,
@@ -292,6 +296,14 @@ export const DispatchRadarModal: React.FC<Props> = ({
               </p>
             </div>
 
+            {/* Preferred Helper Priority Pill */}
+            {preferredHelper && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold shadow-xs">
+                <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <span>Preferred Helper: <strong className="font-extrabold">{preferredHelper.name}</strong> — gets first 2-min priority</span>
+              </div>
+            )}
+
             {/* Booking Summary Box */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-left space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200/60 pb-2.5">
@@ -307,6 +319,16 @@ export const DispatchRadarModal: React.FC<Props> = ({
                   </p>
                 </div>
               </div>
+
+              {preferredHelper && (
+                <div className="flex items-center justify-between text-xs border-b border-slate-200/60 pb-2.5">
+                  <span className="text-slate-500 font-medium">Requested Helper:</span>
+                  <span className="font-bold text-slate-800 flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    {preferredHelper.name} ({preferredHelper.area || 'Deoria'})
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-xs">
                 <div>

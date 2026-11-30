@@ -192,6 +192,7 @@ export interface Booking {
   };
   // Nearest Helper Matching & Auto-Dispatch fields
   assigned_helper_id?: string | null;
+  preferred_helper_id?: string | null;
   attempt_count?: number;
   rejected_helper_ids?: string[];
   current_offer_helper_id?: string | null;

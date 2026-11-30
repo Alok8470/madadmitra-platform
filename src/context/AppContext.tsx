@@ -359,17 +359,96 @@ export function AppProvider({ children }: { children: ReactNode }) {
           );
         }
       };
+
+      const handleBookingStatusUpdated = (e: any) => {
+        const detail = (e as CustomEvent)?.detail;
+        if (detail?.bookingId && detail?.status) {
+          setBookings((prev) =>
+            prev.map((b) => {
+              if (b.id !== detail.bookingId) return b;
+              return {
+                ...b,
+                status: detail.status,
+                attempt_count: detail.attempt_count ?? b.attempt_count,
+                current_offer_helper_id: detail.current_offer_helper_id ?? b.current_offer_helper_id,
+                workerName: detail.status === 'assigned' || detail.status === 'accepted'
+                  ? (detail.helper?.name || detail.candidate?.name || b.workerName)
+                  : b.workerName,
+                workerId: detail.status === 'assigned' || detail.status === 'accepted'
+                  ? (detail.helper?.id || detail.candidate?.id || b.workerId)
+                  : b.workerId,
+                assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
+                  ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
+                  : b.assigned_helper_id,
+              };
+            })
+          );
+        }
+      };
+
       window.addEventListener('madadmitra:booking_assigned', handleAssignedWindow);
+      window.addEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdated);
 
       return () => {
         isMounted = false;
         supabase.removeChannel(channel);
         window.removeEventListener('madadmitra:booking_assigned', handleAssignedWindow);
+        window.removeEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdated);
       };
     }
 
+    const handleAssignedWindowFallback = (e: any) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.bookingId && detail?.helper) {
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === detail.bookingId
+              ? {
+                  ...b,
+                  status: 'assigned',
+                  workerName: detail.helper.name,
+                  workerId: detail.helper.id,
+                  assigned_helper_id: detail.helper.id,
+                }
+              : b
+          )
+        );
+      }
+    };
+
+    const handleBookingStatusUpdatedFallback = (e: any) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.bookingId && detail?.status) {
+        setBookings((prev) =>
+          prev.map((b) => {
+            if (b.id !== detail.bookingId) return b;
+            return {
+              ...b,
+              status: detail.status,
+              attempt_count: detail.attempt_count ?? b.attempt_count,
+              current_offer_helper_id: detail.current_offer_helper_id ?? b.current_offer_helper_id,
+              workerName: detail.status === 'assigned' || detail.status === 'accepted'
+                ? (detail.helper?.name || detail.candidate?.name || b.workerName)
+                : b.workerName,
+              workerId: detail.status === 'assigned' || detail.status === 'accepted'
+                ? (detail.helper?.id || detail.candidate?.id || b.workerId)
+                : b.workerId,
+              assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
+                ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
+                : b.assigned_helper_id,
+            };
+          })
+        );
+      }
+    };
+
+    window.addEventListener('madadmitra:booking_assigned', handleAssignedWindowFallback);
+    window.addEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdatedFallback);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('madadmitra:booking_assigned', handleAssignedWindowFallback);
+      window.removeEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdatedFallback);
     };
   }, []);
 

@@ -152,7 +152,12 @@ export default function Homepage() {
       const wCity = (w.city || 'deoria').toLowerCase();
       const wArea = (w.area || '').toLowerCase();
       let matchCity = true;
-      if (sel.includes('all deoria') || sel === 'deoria') {
+      const isAllAreas =
+        sel.includes('all areas') ||
+        sel.includes('all deoria') ||
+        sel === 'deoria' ||
+        sel.includes('deoria');
+      if (isAllAreas) {
         matchCity = wCity.includes('deoria') || wArea.length > 0;
       } else if (!sel.includes('coming soon')) {
         matchCity = wArea.includes(sel) || sel.includes(wArea) || wCity.includes(sel);
