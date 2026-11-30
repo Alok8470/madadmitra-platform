@@ -451,7 +451,7 @@ export default function Header() {
                       </div>
                     )}
 
-                    {(currentUser.role === 'admin' || currentUser.phone.includes('admin')) && (
+                    {(currentUser.role === 'admin' || currentUser.email?.toLowerCase() === 'admin@madadmitra.com' || currentUser.email?.toLowerCase().startsWith('admin@')) && (
                       <button
                         onClick={() => {
                           setView('admin');

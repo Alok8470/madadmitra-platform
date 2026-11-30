@@ -124,7 +124,7 @@ export default function BottomNav() {
         )}
 
         {/* Account / Admin */}
-        {currentUser?.role === 'admin' ? (
+        {(currentUser?.role === 'admin' || currentUser?.email?.toLowerCase() === 'admin@madadmitra.com' || currentUser?.email?.toLowerCase().startsWith('admin@')) ? (
           <button
             onClick={() => setView('admin')}
             className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 ${

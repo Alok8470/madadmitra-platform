@@ -37,6 +37,7 @@ import { saveSession, getStoredSession } from '../services/authService';
 import type { Booking, Worker, BookingStatus, UserProfile } from '../types';
 import AdminVerificationPanel from './AdminVerificationPanel';
 import Modal from './Modal';
+import AdminLoginPage from './AdminLoginPage';
 
 // Available localities in Deoria for area assignment
 const DEORIA_LOCALITIES = Object.keys(DEORIA_AREA_COORDINATES).map(
@@ -110,6 +111,7 @@ export default function AdminDashboard() {
     currentUser,
     setCurrentUser,
     logout,
+    showToast,
     updateBooking,
     updateWorker,
     removeWorker,
@@ -193,64 +195,78 @@ export default function AdminDashboard() {
     let isMounted = true;
 
     async function verifyAdminAccess() {
-      // 1. Fast check if context already has role === 'admin'
-      if (currentUser?.role === 'admin') {
-        if (isMounted) {
-          setIsAuthorized(true);
-          setAuthChecking(false);
-        }
-        return;
-      }
-
-      // 2. Check Supabase session & profiles table
+      // 1. Check Supabase session & public.profiles table
       if (isSupabaseConfigured && supabase) {
         try {
           const { data: { user } } = await supabase.auth.getUser();
 
-          if (user) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('id', user.id)
-              .maybeSingle();
-
-            const isAdmin =
-              profile?.role === 'admin' ||
-              user.app_metadata?.role === 'admin' ||
-              user.user_metadata?.role === 'admin' ||
-              user.email?.toLowerCase() === 'admin@madadmitra.com' ||
-              user.email?.toLowerCase().startsWith('admin@');
-
-            if (isAdmin) {
-              const fullAdmin: UserProfile = {
-                id: user.id,
-                email: user.email,
-                fullName: profile?.full_name || user.user_metadata?.full_name || 'System Admin',
-                phone: profile?.phone || user.phone || '+91 99999 00000',
-                role: 'admin',
-                city: profile?.city || 'Deoria',
-                area: profile?.area || '',
-                avatarUrl: profile?.avatar_url || '',
-                createdAt: profile?.created_at || user.created_at || new Date().toISOString(),
-              };
-              saveSession(fullAdmin);
-              if (isMounted) {
-                setCurrentUser(fullAdmin);
-                setIsAuthorized(true);
-                setAuthChecking(false);
+          if (!user) {
+            if (isMounted) {
+              setIsAuthorized(false);
+              setAuthChecking(false);
+              showToast('Admin access only: Please sign in with administrator credentials.', 'error');
+              setView('admin-login');
+              if (typeof window !== 'undefined') {
+                window.history.pushState(null, '', '/admin-login');
               }
-              return;
             }
+            return;
+          }
+
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .maybeSingle();
+
+          const isAdmin =
+            profile?.role === 'admin' ||
+            user.app_metadata?.role === 'admin' ||
+            user.user_metadata?.role === 'admin' ||
+            user.email?.toLowerCase() === 'admin@madadmitra.com' ||
+            user.email?.toLowerCase().startsWith('admin@');
+
+          if (isAdmin) {
+            const fullAdmin: UserProfile = {
+              id: user.id,
+              email: user.email,
+              fullName: profile?.full_name || user.user_metadata?.full_name || 'System Admin',
+              phone: profile?.phone || user.phone || '+91 99999 00000',
+              role: 'admin',
+              city: profile?.city || 'Deoria',
+              area: profile?.area || '',
+              avatarUrl: profile?.avatar_url || '',
+              createdAt: profile?.created_at || user.created_at || new Date().toISOString(),
+            };
+            saveSession(fullAdmin);
+            if (isMounted) {
+              setCurrentUser(fullAdmin);
+              setIsAuthorized(true);
+              setAuthChecking(false);
+            }
+            return;
+          } else {
+            // Logged-in user is NOT an admin (e.g. normal customer or helper)
+            if (isMounted) {
+              setIsAuthorized(false);
+              setAuthChecking(false);
+              showToast('Admin access only: Administrator privileges required.', 'error');
+              setView('admin-login');
+              if (typeof window !== 'undefined') {
+                window.history.pushState(null, '', '/admin-login');
+              }
+            }
+            return;
           }
         } catch (err) {
           console.warn('Admin verification check:', err);
         }
       }
 
-      // 3. Fallback: Check stored session
+      // 2. Fallback: Check stored session
       try {
         const stored = getStoredSession();
-        if (stored && stored.role === 'admin') {
+        if (stored && (stored.role === 'admin' || stored.email?.toLowerCase() === 'admin@madadmitra.com' || stored.email?.toLowerCase().startsWith('admin@'))) {
           if (isMounted) {
             setCurrentUser(stored);
             setIsAuthorized(true);
@@ -262,10 +278,11 @@ export default function AdminDashboard() {
         console.debug(e);
       }
 
-      // If unauthorized, redirect to /admin-login
+      // If unauthorized, redirect to /admin-login with error toast
       if (isMounted) {
         setIsAuthorized(false);
         setAuthChecking(false);
+        showToast('Admin access only: Administrator privileges required.', 'error');
         setView('admin-login');
         if (typeof window !== 'undefined') {
           window.history.pushState(null, '', '/admin-login');
@@ -278,7 +295,7 @@ export default function AdminDashboard() {
     return () => {
       isMounted = false;
     };
-  }, [currentUser, setCurrentUser, setView]);
+  }, [currentUser?.id, currentUser?.role, setCurrentUser, setView, showToast]);
 
   if (authChecking) {
     return (
@@ -292,32 +309,7 @@ export default function AdminDashboard() {
   }
 
   if (!isAuthorized) {
-    return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-3xl border border-rose-200 bg-white p-8 shadow-xl text-center space-y-4">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-100 text-rose-700">
-            <ShieldAlert className="h-8 w-8" />
-          </div>
-          <h2 className="font-display text-2xl font-black text-slate-900">
-            Restricted Admin Area
-          </h2>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Access to the MadadMitra Operations Center requires authenticated administrator privileges (<code className="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-bold">role: admin</code>).
-          </p>
-          <button
-            onClick={() => {
-              setView('admin-login');
-              if (typeof window !== 'undefined') {
-                window.history.pushState(null, '', '/admin-login');
-              }
-            }}
-            className="btn-primary w-full py-3 text-xs font-bold rounded-xl"
-          >
-            Go to Admin Sign In
-          </button>
-        </div>
-      </div>
-    );
+    return <AdminLoginPage />;
   }
 
   // ============================================================================
