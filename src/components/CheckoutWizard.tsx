@@ -23,9 +23,14 @@ import {
     markLaunchPromoUsed,
 } from '../services/pricingService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
+import {
+    CHECKOUT_TIME_SLOTS,
+    getFirstAvailableTimeSlot,
+    getLocalDateString,
+    isTimeSlotPassed,
+} from '../utils/formatters';
 import type { MealPlanConfig, Worker, ServiceId, UserProfile } from '../types';
 
-const TIME_SLOTS = ['08:00 AM', '10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM'];
 const NEUTRAL_AREA = 'Deoria (All Areas)';
 
 interface Props {
@@ -68,9 +73,12 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         }
     }, [emergencyAllowed, isEmergency]);
 
-    // Schedule
-    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
-    const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
+    // Schedule (IST/local safe)
+    const todayLocalDate = getLocalDateString();
+    const [selectedDate, setSelectedDate] = useState(todayLocalDate);
+    const [selectedTime, setSelectedTime] = useState(
+        () => getFirstAvailableTimeSlot(todayLocalDate) || CHECKOUT_TIME_SLOTS[0]
+    );
 
     // Location (Auto-filled from profile.area ONLY when signed in; neutral otherwise)
     const [bookingCity] = useState('Deoria');
@@ -548,8 +556,16 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                             <input
                                 type="date"
                                 value={selectedDate}
-                                min={new Date().toISOString().slice(0, 10)}
-                                onChange={(e) => setSelectedDate(e.target.value)}
+                                min={todayLocalDate}
+                                onChange={(e) => {
+                                    const nextDate = e.target.value || todayLocalDate;
+                                    const safeDate = nextDate < todayLocalDate ? todayLocalDate : nextDate;
+                                    setSelectedDate(safeDate);
+                                    if (isTimeSlotPassed(selectedTime, safeDate)) {
+                                        const nextSlot = getFirstAvailableTimeSlot(safeDate);
+                                        if (nextSlot) setSelectedTime(nextSlot);
+                                    }
+                                }}
                                 className="input mt-1 text-xs"
                             />
                         </div>
@@ -560,11 +576,14 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 onChange={(e) => setSelectedTime(e.target.value)}
                                 className="input mt-1 text-xs bg-white font-semibold cursor-pointer"
                             >
-                                {TIME_SLOTS.map((slot) => (
-                                    <option key={slot} value={slot}>
-                                        {slot}
-                                    </option>
-                                ))}
+                                {CHECKOUT_TIME_SLOTS.map((slot) => {
+                                    const passed = isTimeSlotPassed(slot, selectedDate);
+                                    return (
+                                        <option key={slot} value={slot} disabled={passed}>
+                                            {slot}{passed ? ' (Passed)' : ''}
+                                        </option>
+                                    );
+                                })}
                             </select>
                         </div>
                     </div>

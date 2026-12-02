@@ -195,7 +195,7 @@ export default function BookingsView() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1 max-w-md">
-                          We are assigning a verified partner in {b.area}. Helper details and call option will appear here as soon as they accept.
+                          Early launch in Deoria: matching with an available helper in {b.area} may take a few minutes. Helper details and call option will appear here as soon as they accept.
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                           <span className="flex items-center gap-1">

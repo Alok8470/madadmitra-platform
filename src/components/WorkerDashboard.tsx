@@ -31,6 +31,7 @@ import {
   handleHelperDeclineOrTimeout,
 } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { getLocalDateString } from '../utils/formatters';
 
 interface IncomingJobOffer {
   bookingId: string;
@@ -410,7 +411,7 @@ export default function WorkerDashboard() {
       service: srv as any,
       customerName: incomingOffer?.customerName || 'Sunil Agarwal',
       customerPhone: incomingOffer?.customerPhone || '9837124589',
-      date: new Date().toISOString().slice(0, 10),
+      date: getLocalDateString(),
       time: 'Immediate Dispatch',
       status: 'accepted',
       paymentStatus: 'paid_cash_cod',

@@ -17,6 +17,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { SERVICE_LABELS } from '../data/mockData';
 import { initiatePayment } from '../services/paymentService';
 import { getPlatformFee } from '../services/pricingService';
+import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import type { Worker } from '../types';
 
 interface Props {
@@ -48,7 +49,8 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
   const [selectedShift, setSelectedShift] = useState<'morning' | 'evening' | 'both'>('morning');
   const [morningTime, setMorningTime] = useState('07:30 AM');
   const [eveningTime, setEveningTime] = useState('06:00 PM');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const todayLocalDate = getLocalDateString();
+  const [startDate, setStartDate] = useState(todayLocalDate);
   const [restDay, setRestDay] = useState(isHi ? 'रविवार (Sunday)' : 'Sunday');
 
   // Step 2: Household & Chores
@@ -64,7 +66,7 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
   );
 
   // Step 3: Address
-  const [address, setAddress] = useState(`${worker.area}, ${worker.city || 'Agra'}`);
+  const [address, setAddress] = useState(`${toTitleCase(worker.area, 'Deoria')}, ${toTitleCase(worker.city || 'Deoria', 'Deoria')}`);
   const [societyName, setSocietyName] = useState('Civil Lines / Green Park Enclave');
 
   // Step 4: Payment model
@@ -587,7 +589,7 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
                 <input
                   type="date"
                   value={startDate}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={todayLocalDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="input-field py-2 text-sm"
                 />

@@ -1,0 +1,92 @@
+/**
+ * Local-calendar date, time-slot, and Title Case formatting helpers for MadadMitra (IST-safe).
+ */
+
+export const CHECKOUT_TIME_SLOTS = [
+  '08:00 AM',
+  '10:00 AM',
+  '12:00 PM',
+  '02:00 PM',
+  '04:00 PM',
+  '06:00 PM',
+  '08:00 PM',
+] as const;
+
+/**
+ * Formats a Date in local YYYY-MM-DD (never UTC toISOString, which lags IST between 12:00 AM and 5:30 AM).
+ */
+export function getLocalDateString(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parses a slot label like "02:00 PM" into minutes since midnight.
+ */
+export function parseTimeSlotMinutes(slotLabel: string): number {
+  const match = slotLabel.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return 0;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = match[3].toUpperCase();
+  if (meridiem === 'PM' && hours !== 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+/**
+ * Returns true if the given slot has already passed (or is within 15 mins) on today's local date.
+ */
+export function isTimeSlotPassed(
+  slotLabel: string,
+  selectedDate: string,
+  now: Date = new Date()
+): boolean {
+  const todayStr = getLocalDateString(now);
+  if (!selectedDate || selectedDate > todayStr) return false;
+  if (selectedDate < todayStr) return true;
+
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const slotMinutes = parseTimeSlotMinutes(slotLabel);
+  return slotMinutes <= nowMinutes + 15;
+}
+
+/**
+ * Returns the first available time slot for a selected date, or null if all today's slots have passed.
+ */
+export function getFirstAvailableTimeSlot(
+  selectedDate: string,
+  now: Date = new Date()
+): string | null {
+  return CHECKOUT_TIME_SLOTS.find((slot) => !isTimeSlotPassed(slot, selectedDate, now)) || null;
+}
+
+const UPPERCASE_WORDS = new Set(['cc', 'up', 'id', 'otp', 'kyc', 'upi', 'mrp']);
+
+/**
+ * Formats person or Deoria locality names cleanly in Title Case ("sapna chauhan" -> "Sapna Chauhan").
+ */
+export function toTitleCase(value?: string | null, fallback = ''): string {
+  if (!value || !value.trim()) return fallback;
+  return value
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (UPPERCASE_WORDS.has(lower)) return lower.toUpperCase();
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
+}
+
+/**
+ * Determines whether a helper should display the honest "New Helper" pill instead of rating/jobs count.
+ */
+export function isNewHelper(helper: { jobs?: number; reviewsCount?: number }): boolean {
+  const completedJobs = Number(helper.jobs) || 0;
+  if (completedJobs === 0) return true;
+  if (helper.reviewsCount !== undefined && Number(helper.reviewsCount) < 3) return true;
+  return false;
+}

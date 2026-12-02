@@ -10,6 +10,8 @@ import {
   Store,
   Lock,
   LogIn,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DEORIA_CUSTOMER_AREAS, type ServiceSku } from '../data/mockData';
@@ -22,6 +24,13 @@ import {
   markLaunchPromoUsed,
 } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
+import {
+  CHECKOUT_TIME_SLOTS,
+  getFirstAvailableTimeSlot,
+  getLocalDateString,
+  isTimeSlotPassed,
+  toTitleCase,
+} from '../utils/formatters';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
 import type { Booking, HardwarePartItem, ServiceId, UserProfile, Worker } from '../types';
 
@@ -106,8 +115,13 @@ export default function RateCardCheckoutModal({
 }: Props) {
   const { currentUser, workers, bookings, addBooking, openAuthModal, showToast } = useApp();
 
+  const todayLocalDate = getLocalDateString();
   const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
   const [landmark, setLandmark] = useState('');
+  const [bookingDate, setBookingDate] = useState<string>(todayLocalDate);
+  const [selectedTime, setSelectedTime] = useState<string>(
+    () => getFirstAvailableTimeSlot(todayLocalDate) || CHECKOUT_TIME_SLOTS[0]
+  );
   const [areaError, setAreaError] = useState('');
   const [landmarkError, setLandmarkError] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
@@ -228,6 +242,17 @@ export default function RateCardCheckoutModal({
       return;
     }
 
+    const firstAvailableForDate = getFirstAvailableTimeSlot(bookingDate);
+    if (!isEmergency && bookingDate === todayLocalDate && !firstAvailableForDate) {
+      setSubmitError('All standard slots for today have passed. Please select tomorrow’s date (or Priority Emergency Dispatch for House Maid & Cleaning).');
+      return;
+    }
+
+    if (!isEmergency && isTimeSlotPassed(selectedTime, bookingDate)) {
+      setSubmitError('Selected time slot has already passed. Please choose an upcoming time slot.');
+      return;
+    }
+
     setAreaError('');
     setLandmarkError('');
     setSubmitError('');
@@ -283,8 +308,8 @@ export default function RateCardCheckoutModal({
       paymentStatus: 'booking_fee_paid',
       isEmergency,
       isMonthlyPackage,
-      bookingDate: new Date().toISOString().slice(0, 10),
-      bookingTime: isEmergency ? 'Priority Emergency Dispatch' : 'Standard Local Dispatch',
+      bookingDate: bookingDate || todayLocalDate,
+      bookingTime: isEmergency ? '30-Min Priority Emergency Dispatch' : selectedTime,
       startJobOtp: startOtp,
       endJobOtp: endOtp,
       localWorkers: workers,
@@ -297,13 +322,13 @@ export default function RateCardCheckoutModal({
       customerId: currentUser.id,
       customerName: currentUser.fullName || 'Valued Customer',
       customerPhone: currentUser.phone || '',
-      workerName: preferredHelper ? `Assigning ${preferredHelper.name}...` : 'Assigning Helper...',
+      workerName: preferredHelper ? `Assigning ${toTitleCase(preferredHelper.name)}...` : 'Assigning Helper...',
       workerId: '',
       workerPhone: '',
       preferred_helper_id: preferredHelper?.id || null,
       service: serviceId,
-      date: 'Today',
-      time: isEmergency ? 'Priority Emergency Dispatch' : 'Standard Local Dispatch',
+      date: bookingDate === todayLocalDate ? 'Today' : bookingDate,
+      time: isEmergency ? '30-Min Priority Emergency Dispatch' : selectedTime,
       status: dispatchRes.status,
       paymentStatus: 'booking_fee_paid',
       fee: platformFee,
@@ -374,10 +399,10 @@ export default function RateCardCheckoutModal({
               <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="inline-flex items-center gap-1 font-extrabold text-emerald-900 truncate">
-                    ✓ Preferred Helper Selected: {preferredHelper.name}
+                    ✓ Preferred Helper Selected: {toTitleCase(preferredHelper.name)}
                   </span>
                   <span className="hidden sm:inline text-[11px] text-emerald-700 shrink-0">
-                    • {preferredHelper.area}
+                    • {toTitleCase(preferredHelper.area, 'Deoria')}
                   </span>
                 </div>
                 {onClearPreferredHelper && (
@@ -753,6 +778,78 @@ export default function RateCardCheckoutModal({
                     )}
                   </div>
                 </div>
+
+                {/* 4. VISIT DATE & TIME SLOT (LOCAL IST TIME) */}
+                <div className="rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 bg-white">
+                  <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Calendar className="h-4 w-4 text-brand-600" />
+                    <span>Visit Date &amp; Preferred Time Slot</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">Visit Date *</label>
+                      <input
+                        type="date"
+                        value={bookingDate}
+                        min={todayLocalDate}
+                        onChange={(e) => {
+                          const nextDate = e.target.value || todayLocalDate;
+                          const safeDate = nextDate < todayLocalDate ? todayLocalDate : nextDate;
+                          setBookingDate(safeDate);
+                          if (isTimeSlotPassed(selectedTime, safeDate)) {
+                            const nextSlot = getFirstAvailableTimeSlot(safeDate);
+                            if (nextSlot) setSelectedTime(nextSlot);
+                          }
+                          if (submitError) setSubmitError('');
+                        }}
+                        className="input mt-1 text-xs font-semibold bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-brand-600" />
+                        <span>Preferred Arrival Slot</span>
+                      </label>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {CHECKOUT_TIME_SLOTS.map((slot) => {
+                          const passed = isTimeSlotPassed(slot, bookingDate);
+                          const isSelected = selectedTime === slot && !passed;
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              disabled={passed}
+                              onClick={() => {
+                                setSelectedTime(slot);
+                                if (submitError) setSubmitError('');
+                              }}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all whitespace-nowrap ${
+                                passed
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 line-through cursor-not-allowed opacity-60'
+                                  : isSelected
+                                  ? 'bg-brand-600 text-white border-brand-600 shadow-xs cursor-pointer'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-brand-300 cursor-pointer'
+                              }`}
+                            >
+                              {slot}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {bookingDate === todayLocalDate && !getFirstAvailableTimeSlot(todayLocalDate) && (
+                        <p className="text-[11px] text-amber-700 font-semibold mt-1.5">
+                          Standard daytime slots for today have passed — choose tomorrow’s date above.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Early-Launch Reassurance Note */}
+                <p className="text-[11px] text-slate-500 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                  🕒 Early launch in Deoria: matching with an available helper may take a few minutes.
+                </p>
 
                 {submitError && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SERVICE_LABELS, SERVICES, type Worker } from '../data/mockData';
 import { useApp } from '../context/AppContext';
+import { isNewHelper, toTitleCase } from '../utils/formatters';
 import SafetyBadgeModal from './SafetyBadgeModal';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 
@@ -31,12 +32,15 @@ export default function WorkerProfilePage({ worker, onBack }: Props) {
     const categoryMeta = SERVICES.find((s) => s.id === worker.service);
     const startingPrice = categoryMeta?.startingPrice || 119;
     const isVerified = worker.verification_status === 'verified' && (worker.verified === true || worker.is_verified === true);
+    const displayName = toTitleCase(worker.name, 'Service Partner');
+    const displayArea = toTitleCase(worker.area, 'Deoria');
+    const helperIsNew = isNewHelper(worker);
 
     const handleSelectTasksWithHelper = () => {
         setPreferredHelper(worker);
         setSelectedCategory(worker.service);
         setView('category');
-        showToast(`✓ Preferred Helper Selected: ${worker.name}`, 'success');
+        showToast(`✓ Preferred Helper Selected: ${displayName}`, 'success');
     };
 
     return (
@@ -52,21 +56,29 @@ export default function WorkerProfilePage({ worker, onBack }: Props) {
             <div className="card p-4 sm:p-8">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                     <div className={`grid h-20 w-20 shrink-0 place-items-center rounded-2xl ${worker.avatarColor} text-white font-bold text-3xl shadow-soft`}>
-                        {worker.name.charAt(0)}
+                        {displayName.charAt(0)}
                     </div>
                     <div className="flex-1">
                         <div className="flex items-center gap-2">
-                            <h1 className="font-display text-2xl font-extrabold text-slate-900">{worker.name}</h1>
+                            <h1 className="font-display text-2xl font-extrabold text-slate-900">{displayName}</h1>
                             {isVerified && <BadgeCheck className="h-6 w-6 text-brand-600" />}
                         </div>
-                        <p className="text-slate-500 font-medium">{SERVICE_LABELS[worker.service]} • {worker.area}, Deoria</p>
+                        <p className="text-slate-500 font-medium">{SERVICE_LABELS[worker.service]} • {displayArea}, Deoria</p>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm font-semibold text-slate-700">
-                            <span className="flex items-center gap-1 text-amber-500">
-                                <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {worker.rating}
-                            </span>
-                            <span>•</span>
-                            <span className="text-emerald-700">{worker.jobs} Jobs Completed</span>
+                        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">
+                            {helperIsNew ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200 px-3 py-0.5 text-xs font-bold">
+                                    ✨ New Helper
+                                </span>
+                            ) : (
+                                <>
+                                    <span className="flex items-center gap-1 text-amber-500">
+                                        <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {worker.rating}
+                                    </span>
+                                    <span>•</span>
+                                    <span className="text-emerald-700">{worker.jobs} Jobs Completed</span>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

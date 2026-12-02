@@ -21,6 +21,7 @@ import {
   type DispatchInitiationResult,
 } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { isNewHelper, toTitleCase } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Booking, ServiceId, Worker } from '../types';
 
@@ -330,7 +331,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
             {preferredHelper && (
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold shadow-xs">
                 <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span>Preferred Helper: <strong className="font-extrabold">{preferredHelper.name}</strong> — gets first 2-min priority</span>
+                <span>Preferred Helper: <strong className="font-extrabold">{toTitleCase(preferredHelper.name)}</strong> — gets first 2-min priority</span>
               </div>
             )}
 
@@ -345,7 +346,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
                   <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Location</span>
                   <p className="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 text-brand-600" />
-                    <span>{cleanArea}</span>
+                    <span>{toTitleCase(cleanArea, 'Deoria')}</span>
                   </p>
                 </div>
               </div>
@@ -355,7 +356,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
                   <span className="text-slate-500 font-medium">Requested Helper:</span>
                   <span className="font-bold text-slate-800 flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    {preferredHelper.name} ({preferredHelper.area || 'Deoria'})
+                    {toTitleCase(preferredHelper.name)} ({toTitleCase(preferredHelper.area, 'Deoria')})
                   </span>
                 </div>
               )}
@@ -379,8 +380,8 @@ export const DispatchRadarModal: React.FC<Props> = ({
               <div className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping shrink-0 ml-1" />
               <p className="text-xs text-amber-900 font-medium leading-relaxed">
                 {isHi
-                  ? 'पृष्ठभूमि में निकटतम सहायकों से संपर्क किया जा रहा है। आप इस विंडो को बंद कर सकते हैं — स्वीकृति मिलते ही आपको सूचना मिल जाएगी।'
-                  : 'Matching with nearby verified helpers in the background. You can safely track this booking under \'My Bookings\'.'}
+                  ? 'देवरिया में शुरुआती लॉन्च: उपलब्ध मददगार से मैच होने में कुछ मिनट लग सकते हैं। आप इस बुकिंग को "मेरी बुकिंग" में देख सकते हैं।'
+                  : 'Early launch in Deoria: matching with an available helper may take a few minutes. You can safely track this booking under \'My Bookings\'.'}
               </p>
             </div>
 
@@ -438,19 +439,25 @@ export const DispatchRadarModal: React.FC<Props> = ({
                 </div>
                 <div>
                   <h4 className="font-extrabold text-slate-950 text-base flex items-center gap-1.5">
-                    <span>{matchedHelper.name}</span>
+                    <span>{toTitleCase(matchedHelper.name)}</span>
                     <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   </h4>
                   <div className="flex items-center gap-2 text-xs text-slate-600 mt-0.5">
-                    <span className="flex items-center gap-1 text-amber-500 font-bold">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                      {matchedHelper.rating || 5.0}
-                    </span>
+                    {isNewHelper(matchedHelper) ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 text-[10px] font-bold">
+                        ✨ New Helper
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-amber-500 font-bold">
+                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                        {matchedHelper.rating}
+                      </span>
+                    )}
                     <span>•</span>
                     <span className="text-emerald-700 font-bold">Aadhaar Verified</span>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    📍 {matchedHelper.primary_area || cleanArea} • {matchedHelper.phone || '94500 00000'}
+                    📍 {toTitleCase(matchedHelper.primary_area || cleanArea, 'Deoria')} • {matchedHelper.phone || '94500 00000'}
                   </p>
                 </div>
               </div>

@@ -23,6 +23,7 @@ import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } 
 import { checkAreaAvailability } from '../services/availabilityService';
 import { getLocalityDistanceInfo, type DispatchInitiationResult } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { isNewHelper, toTitleCase } from '../utils/formatters';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
@@ -307,7 +308,7 @@ export default function CategoryPage() {
 
   const handleRequestPreferredHelper = (worker: Worker) => {
     setPreferredHelper(worker);
-    showToast(`✓ Preferred Helper Selected: ${worker.name}`, 'success');
+    showToast(`✓ Preferred Helper Selected: ${toTitleCase(worker.name)}`, 'success');
     if (totalCartCount > 0) {
       setShowCartCheckout(true);
     } else {
@@ -484,7 +485,7 @@ export default function CategoryPage() {
               <div className="flex items-center gap-2 min-w-0">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span className="font-extrabold text-emerald-950 truncate">
-                  ✓ Preferred Helper Selected: {preferredHelper.name}
+                  ✓ Preferred Helper Selected: {toTitleCase(preferredHelper.name)}
                 </span>
                 <span className="text-[11px] text-emerald-700 font-semibold hidden sm:inline">
                   • Add tasks below (from ₹{categoryData.startingPrice})
@@ -752,6 +753,8 @@ export default function CategoryPage() {
                 const isVerified =
                   w.verification_status === 'verified' &&
                   (w.verified === true || w.is_verified === true);
+                const helperName = toTitleCase(w.name, 'Service Partner');
+                const helperIsNew = isNewHelper(w);
                 return (
                   <div
                     key={w.id}
@@ -761,11 +764,11 @@ export default function CategoryPage() {
                       <div
                         className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${w.avatarColor} text-white font-extrabold text-lg shadow-soft`}
                       >
-                        {w.name.charAt(0)}
+                        {helperName.charAt(0)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="font-display font-extrabold text-slate-950 text-base flex items-center gap-1.5 group-hover:text-brand-600 transition-colors truncate">
-                          <span>{w.name}</span>
+                          <span>{helperName}</span>
                           {isVerified && <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />}
                         </h3>
 
@@ -787,12 +790,20 @@ export default function CategoryPage() {
                           )}
                         </div>
 
-                        <div className="mt-2 flex items-center gap-3 text-xs font-semibold">
-                          <span className="flex items-center gap-1 text-amber-500">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                            {w.rating}
-                          </span>
-                          <span className="text-emerald-700 font-bold">{w.jobs} Jobs</span>
+                        <div className="mt-2 flex items-center gap-2.5 text-xs font-semibold">
+                          {helperIsNew ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-0.5 text-[11px] font-bold">
+                              ✨ New Helper
+                            </span>
+                          ) : (
+                            <>
+                              <span className="flex items-center gap-1 text-amber-500">
+                                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                                {w.rating}
+                              </span>
+                              <span className="text-emerald-700 font-bold">{w.jobs} Jobs</span>
+                            </>
+                          )}
                         </div>
                         {isRepairCategory ? (
                           <p className="text-[11px] text-emerald-800 font-medium mt-1">

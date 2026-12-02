@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getPlatformFee } from './pricingService';
+import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import type { Worker, Booking, BookingStatus, ServiceId } from '../types';
 
 // Approximate coordinates for Deoria main localities and tehsils
@@ -86,7 +87,7 @@ export function getLocalityDistanceInfo(
     cleanCustomer === 'deoria';
 
   const formatFallbackLabel = (area: string, clean: string) =>
-    clean === 'deoria' ? '📍 Deoria' : `📍 ${area}, Deoria`;
+    clean === 'deoria' ? '📍 Deoria' : `📍 ${toTitleCase(area, area)}, Deoria`;
 
   if (isAllAreas) {
     return {
@@ -571,7 +572,7 @@ export async function initiateAutoDispatch(
           platform_fee: platformFee,
           total_amount: totalPayable,
           payment_status: params.paymentStatus || 'booking_fee_paid',
-          booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
+          booking_date: params.bookingDate || getLocalDateString(),
           booking_time: params.bookingTime || 'Immediate Express Dispatch',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -669,7 +670,7 @@ export async function initiateAutoDispatch(
         platform_fee: fallbackPlatformFee,
         total_amount: fallbackTotal,
         payment_status: params.paymentStatus || 'booking_fee_paid',
-        booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
+        booking_date: params.bookingDate || getLocalDateString(),
         booking_time: params.bookingTime || 'Immediate Express Dispatch',
         status: 'manual_needed',
         current_offer_helper_id: null,

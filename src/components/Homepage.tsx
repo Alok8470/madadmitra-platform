@@ -101,6 +101,7 @@ export default function Homepage() {
   const [showSosModal, setShowSosModal] = useState(false);
   const [bannerIdx, setBannerIdx] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const autoRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Area-based availability check state
@@ -219,15 +220,30 @@ export default function Homepage() {
     document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // ── Carousel auto-advance ─────────────────────────────────────────────────
+  // ── Carousel auto-advance & scroll-snap sync ─────────────────────────────
   const scrollTo = useCallback((idx: number) => {
     const next = (idx + OFFER_BANNERS.length) % OFFER_BANNERS.length;
     setBannerIdx(next);
+    if (carouselRef.current) {
+      carouselRef.current.scrollTo({
+        left: next * carouselRef.current.clientWidth,
+        behavior: 'smooth',
+      });
+    }
   }, []);
 
   useEffect(() => {
     autoRef.current = setInterval(() => {
-      setBannerIdx((prev) => (prev + 1) % OFFER_BANNERS.length);
+      setBannerIdx((prev) => {
+        const next = (prev + 1) % OFFER_BANNERS.length;
+        if (carouselRef.current) {
+          carouselRef.current.scrollTo({
+            left: next * carouselRef.current.clientWidth,
+            behavior: 'smooth',
+          });
+        }
+        return next;
+      });
     }, 4500);
     return () => { if (autoRef.current) clearInterval(autoRef.current); };
   }, []);
@@ -623,51 +639,57 @@ export default function Homepage() {
       <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
         <div className="relative w-full min-w-0">
 
-          {/* ── Slides track ── CSS transform prevents scroll-snap blank slides */}
-          <div className="overflow-hidden w-full min-w-0 rounded-2xl relative z-10">
-            <div
-              className="flex w-full transition-transform duration-500 ease-out"
-              style={{ transform: `translateX(-${bannerIdx * 100}%)` }}
-            >
-              {OFFER_BANNERS.map((b) => (
-                <div
-                  key={b.id}
-                  className={`relative flex-shrink-0 w-full min-w-full rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none`}
-                  onClick={() => handleBannerAction(b.id)}
-                >
-                  {/* Decorative blobs inside slide */}
-                  <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
-                  <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
+          {/* ── Slides track ── Horizontal scroll-snap container with full-width non-bleeding slides */}
+          <div
+            ref={carouselRef}
+            onScroll={() => {
+              const el = carouselRef.current;
+              if (!el || el.clientWidth === 0) return;
+              const current = Math.round(el.scrollLeft / el.clientWidth);
+              if (current !== bannerIdx && current >= 0 && current < OFFER_BANNERS.length) {
+                setBannerIdx(current);
+              }
+            }}
+            className="flex w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth rounded-2xl relative z-10"
+          >
+            {OFFER_BANNERS.map((b) => (
+              <div
+                key={b.id}
+                className={`relative w-full min-w-full shrink-0 snap-center snap-always rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none box-border`}
+                onClick={() => handleBannerAction(b.id)}
+              >
+                {/* Decorative blobs inside slide */}
+                <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
+                <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
 
-                  {/* Inner content — px-10/sm:px-14 leaves room for arrow controls without clipping on narrow phones */}
-                  <div className="relative z-10 flex items-center justify-between gap-3 px-10 sm:px-14 py-4 sm:py-6 min-w-0 w-full">
-                    <div className="min-w-0 flex-1">
-                      <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
-                        <span className="shrink-0">{b.icon}</span>
-                        <span className="truncate">{b.label}</span>
-                      </div>
-                      <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
-                        {b.title}
-                      </h3>
-                      <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
-                        {b.subtitle}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleBannerAction(b.id);
-                        }}
-                        className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
-                      >
-                        {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                      </button>
+                {/* Inner content — px-11/sm:px-14 prevents arrow overlap or left-edge clipping */}
+                <div className="relative z-10 flex items-center justify-between gap-3 px-11 sm:px-14 py-4 sm:py-6 min-w-0 w-full box-border">
+                  <div className="min-w-0 flex-1">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
+                      <span className="shrink-0">{b.icon}</span>
+                      <span className="truncate">{b.label}</span>
                     </div>
-                    <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
+                    <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
+                      {b.title}
+                    </h3>
+                    <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
+                      {b.subtitle}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBannerAction(b.id);
+                      }}
+                      className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
+                    >
+                      {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    </button>
                   </div>
+                  <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
 
           {/* ── Nav arrows container — pointer-events-none so it never blocks slide content, arrows have pointer-events-auto ── */}

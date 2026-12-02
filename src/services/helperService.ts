@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { toTitleCase } from '../utils/formatters';
 import type { Worker, VerificationStatus, ServiceId } from '../types';
 
 /**
@@ -29,21 +30,24 @@ export function mapHelperRowToWorker(row: any): Worker {
     row.verification_status === 'verified' &&
     (row.is_verified === true || row.verified === true);
 
+  const normalizedPrimaryArea = toTitleCase(row.primary_area || row.area || 'Deoria', 'Deoria');
+  const normalizedServiceable = Array.isArray(row.serviceable_areas)
+    ? row.serviceable_areas.map((a: string) => toTitleCase(a, normalizedPrimaryArea))
+    : [normalizedPrimaryArea];
+
   return {
     id: row.id,
     user_id: row.user_id || undefined,
-    name: row.full_name || row.name || 'Service Partner',
+    name: toTitleCase(row.full_name || row.name || 'Service Partner', 'Service Partner'),
     phone: row.phone || '',
     service: (row.service_category || row.service || 'cook') as ServiceId,
     service_category: row.service_category || row.service || 'cook',
     rating: Number(row.rating) || 5.0,
     jobs: Number(row.jobs_count) || 0,
-    area: row.primary_area || row.area || 'Deoria',
-    primary_area: row.primary_area || row.area || 'Deoria',
-    serviceable_areas: Array.isArray(row.serviceable_areas)
-      ? row.serviceable_areas
-      : [row.primary_area || row.area || 'Deoria'],
-    city: row.city || 'Deoria',
+    area: normalizedPrimaryArea,
+    primary_area: normalizedPrimaryArea,
+    serviceable_areas: normalizedServiceable,
+    city: toTitleCase(row.city || 'Deoria', 'Deoria'),
     online: row.is_online ?? row.online ?? true,
     is_online: row.is_online ?? row.online ?? true,
     verified: isApproved,
