@@ -324,15 +324,26 @@ export default function CategoryPage() {
   return (
     <div className="pb-44 sm:pb-36 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
       {/* Header Back & Location */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-2 mb-6 min-w-0">
         <button
           onClick={() => setView('home')}
-          className="btn-ghost flex items-center gap-2 text-slate-600"
+          className="btn-ghost flex items-center gap-1.5 sm:gap-2 text-slate-600 px-2 sm:px-3 shrink-0"
         >
-          <ArrowLeft className="h-4 w-4" /> {isHi ? 'होम पर वापस' : 'Back to Home'}
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span className="text-xs sm:text-sm">{isHi ? 'होम पर वापस' : 'Back'}<span className="hidden sm:inline">{isHi ? '' : ' to Home'}</span></span>
         </button>
-        <span className="text-xs sm:text-sm font-bold text-slate-500 flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
-          <MapPin className="h-4 w-4 text-brand-600" /> {city}
+        <span className="text-xs sm:text-sm font-bold text-slate-600 flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-xs min-w-0 max-w-[58%]">
+          <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-600 shrink-0" />
+          <span className="truncate">
+            {city === 'Deoria (All Areas)' ? (
+              <>
+                <span className="sm:hidden">All Deoria</span>
+                <span className="hidden sm:inline">Deoria (All Areas)</span>
+              </>
+            ) : (
+              city
+            )}
+          </span>
         </span>
       </div>
 
@@ -401,38 +412,44 @@ export default function CategoryPage() {
         </div>
       )}
 
-      {/* SUB-TABS: Rate Card vs Verified Pros vs Spare Parts */}
-      <div className="flex border-b border-slate-200 mb-6 gap-2 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth touch-pan-x w-full max-w-full">
+      {/* SUB-TABS: Rate Card vs Verified Local Helpers vs Spare Parts */}
+      <div className="flex flex-wrap sm:flex-nowrap border-b border-slate-200 mb-6 gap-1.5 sm:gap-4 w-full max-w-full">
         <button
           onClick={() => setActiveTab('rate_card')}
-          className={`pb-3 px-3 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-2.5 sm:pb-3 px-2.5 sm:px-3 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'rate_card'
               ? 'border-brand-600 text-brand-700'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          {isRepairCategory ? <Wrench className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-          <span>{isHi ? '📋 मानक रेट कार्ड व टास्क मेन्यू' : '📋 Standard Rate Card & Tasks'}</span>
-          <span className="rounded-full bg-brand-100 text-brand-800 text-[10px] px-2 py-0.2">
+          {isRepairCategory ? <Wrench className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" /> : <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
+          <span className="sm:hidden">{isHi ? 'रेट कार्ड' : 'Rate Card'}</span>
+          <span className="hidden sm:inline">{isHi ? 'मानक रेट कार्ड व टास्क मेन्यू' : 'Standard Rate Card & Tasks'}</span>
+          <span className="rounded-full bg-brand-100 text-brand-800 text-[10px] px-1.5 py-0.5">
             {categorySkus.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveTab('workers')}
-          className={`pb-3 px-3 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-2.5 sm:pb-3 px-2.5 sm:px-3 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'workers'
               ? 'border-brand-600 text-brand-700'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <ShieldCheck className="h-4 w-4" />
-          <span>
+          <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+          <span className="sm:hidden">
             {isHi
-              ? (isRepairCategory ? '👷 सत्यापित कारीगर सूची' : '🤝 सत्यापित सहायक सूची')
-              : (isRepairCategory ? '👷 Verified Local Pros' : '🤝 Verified Local Helpers')}
+              ? (isRepairCategory ? 'सत्यापित कारीगर' : 'सत्यापित सहायक')
+              : (isRepairCategory ? 'Verified Pros' : 'Verified Helpers')}
           </span>
-          <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.2">
+          <span className="hidden sm:inline">
+            {isHi
+              ? (isRepairCategory ? 'सत्यापित कारीगर सूची' : 'सत्यापित सहायक सूची')
+              : (isRepairCategory ? 'Verified Local Pros' : 'Verified Local Helpers')}
+          </span>
+          <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5">
             {filteredWorkers.length}
           </span>
         </button>
@@ -440,15 +457,16 @@ export default function CategoryPage() {
         {categoryParts.length > 0 && (
           <button
             onClick={() => setActiveTab('parts')}
-            className={`pb-3 px-3 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-2 border-b-2 transition-all ${
+            className={`pb-2.5 sm:pb-3 px-2.5 sm:px-3 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 border-b-2 transition-all cursor-pointer ${
               activeTab === 'parts'
                 ? 'border-brand-600 text-brand-700'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
-            <Store className="h-4 w-4" />
-            <span>{isHi ? '🏪 असली हार्डवेयर स्टोर स्पेयर पार्ट्स' : '🏪 Genuine Store Spare Parts'}</span>
-            <span className="rounded-full bg-amber-100 text-amber-800 text-[10px] px-2 py-0.2">
+            <Store className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="sm:hidden">{isHi ? 'स्पेयर पार्ट्स' : 'Spare Parts'}</span>
+            <span className="hidden sm:inline">{isHi ? 'असली हार्डवेयर स्टोर स्पेयर पार्ट्स' : 'Genuine Store Spare Parts'}</span>
+            <span className="rounded-full bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5">
               MRP
             </span>
           </button>
@@ -472,11 +490,11 @@ export default function CategoryPage() {
 
             {/* Subscription Frequency Selector for Cooking & Cleaning ONLY */}
             {isSubscriptionCategory && (
-              <div className="p-1 bg-slate-100 rounded-2xl flex items-center gap-1 border border-slate-200 self-start sm:self-auto">
+              <div className="p-1 bg-slate-100 rounded-2xl flex flex-wrap items-center gap-1 border border-slate-200 self-start sm:self-auto w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('one_time')}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
+                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${
                     planFrequency === 'one_time'
                       ? 'bg-white text-slate-950 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -487,14 +505,14 @@ export default function CategoryPage() {
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('weekly')}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                     planFrequency === 'weekly'
                       ? 'bg-brand-600 text-white shadow-soft'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <span>{isHi ? 'साप्ताहिक (7 दिन)' : 'Weekly (7 Days)'}</span>
-                  <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                  <span>{isHi ? 'साप्ताहिक' : 'Weekly'}<span className="hidden sm:inline">{isHi ? ' (7 दिन)' : ' (7 Days)'}</span></span>
+                  <span className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
                     planFrequency === 'weekly' ? 'bg-amber-300 text-slate-950' : 'bg-emerald-100 text-emerald-800'
                   }`}>
                     -15%
@@ -503,14 +521,14 @@ export default function CategoryPage() {
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('monthly')}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                     planFrequency === 'monthly'
                       ? 'bg-brand-600 text-white shadow-soft'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <span>{isHi ? 'मासिक (25 दिन)' : 'Monthly (25 Days)'}</span>
-                  <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                  <span>{isHi ? 'मासिक' : 'Monthly'}<span className="hidden sm:inline">{isHi ? ' (25 दिन)' : ' (25 Days)'}</span></span>
+                  <span className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
                     planFrequency === 'monthly' ? 'bg-amber-300 text-slate-950' : 'bg-emerald-100 text-emerald-800'
                   }`}>
                     -35%
@@ -903,28 +921,26 @@ export default function CategoryPage() {
       {totalCartCount > 0 && areaAvailability.isAvailable && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
           <div className="max-w-2xl mx-auto pointer-events-auto">
-            <div className="rounded-2xl bg-slate-950 text-white p-3 sm:p-4 shadow-elevated border-2 border-emerald-400 flex items-center justify-between gap-3">
+            <div className="rounded-2xl bg-slate-950 text-white p-3 sm:p-4 shadow-elevated border-2 border-emerald-400 flex items-center justify-between gap-2.5 sm:gap-3">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 truncate">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span className="truncate">
-                    {totalCartCount} Item(s) • ₹{grandTotal} (Incl. ₹{cartPlatformFee} Suraksha Fee)
+                    {totalCartCount} {totalCartCount === 1 ? 'Item' : 'Items'} • Pay ₹{cartPlatformFee} Now
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
                   {isHi
-                    ? 'तेज़ स्थानीय डिस्पैच उपलब्ध'
-                    : isRepairCategory
-                    ? 'Fast local technician dispatch to your door'
-                    : 'Fast local Aadhaar-verified helper dispatch to your door'}
+                    ? `कुल अनुमानित ₹${grandTotal} • ₹${serviceCartSubtotal} काम के बाद`
+                    : `Est. total ₹${grandTotal} • ₹${serviceCartSubtotal} to helper after work`}
                 </p>
               </div>
 
               <button
                 onClick={() => setShowCartCheckout(true)}
-                className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 sm:py-3 px-3.5 sm:px-5 text-xs rounded-xl shadow-soft flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px]"
+                className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 px-3.5 sm:px-5 text-xs rounded-xl shadow-soft flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px] whitespace-nowrap"
               >
-                <Zap className="h-4 w-4 fill-slate-950" />
+                <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-slate-950 shrink-0" />
                 <span>{isHi ? 'आगे बढ़ें' : 'Dispatch Now'}</span>
               </button>
             </div>
@@ -1006,8 +1022,8 @@ export default function CategoryPage() {
 
       {/* CHECKOUT WIZARD MODAL FOR PREFERRED HELPER */}
       {checkoutWorker && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex justify-center items-start sm:items-center p-2 sm:p-4 animate-fade-in">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-elevated border border-slate-100 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-center items-end sm:items-center p-0 sm:p-4 animate-fade-in">
+          <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-elevated border border-slate-100 max-h-[90dvh] flex flex-col overflow-hidden">
             <CheckoutWizard
               worker={checkoutWorker}
               plan="daily"

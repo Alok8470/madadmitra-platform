@@ -261,9 +261,9 @@ export default function RateCardCheckoutModal({
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-        <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[90dvh] flex flex-col overflow-hidden">
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-5">
             {/* Header */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
@@ -363,14 +363,14 @@ export default function RateCardCheckoutModal({
                 {/* 1. SELECTED ITEMS WITH QUANTITY CONTROLS */}
                 <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 bg-white overflow-hidden">
                   {addedSkuItems.map(({ sku, qty }) => (
-                    <div key={sku.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                    <div key={sku.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate">{sku.title}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm break-words leading-snug">{sku.title}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5 break-words">
                           ₹{sku.displayPrice} {sku.unitSuffix || '/ visit'} • {FREQUENCY_LABELS[planFrequency]}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                         {isMonthlyPackage ? (
                           <div className="flex items-center gap-2">
                             <span className="badge bg-brand-50 text-brand-800 border border-brand-200 text-[11px] font-bold px-2.5 py-1">
@@ -416,17 +416,17 @@ export default function RateCardCheckoutModal({
                   ))}
 
                   {addedPartItems.map(({ part, qty }) => (
-                    <div key={part.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-amber-50/20">
+                    <div key={part.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-amber-50/20">
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate flex items-center gap-1.5">
-                          <Store className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                          <span className="truncate">{part.name}</span>
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm flex items-start sm:items-center gap-1.5 leading-snug">
+                          <Store className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                          <span className="break-words">{part.name}</span>
                         </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[11px] text-slate-500 mt-0.5 break-words">
                           ₹{part.mrp} Store MRP • {part.hardwareStoreShop}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                         <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-300 p-1 rounded-xl">
                           <button
                             type="button"
@@ -563,8 +563,8 @@ export default function RateCardCheckoutModal({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-brand-600" />
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 break-words">
+                      <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                       <span>House No., Gali &amp; Nearby Landmark *</span>
                     </label>
                     <input
@@ -575,8 +575,8 @@ export default function RateCardCheckoutModal({
                         setLandmark(e.target.value);
                         if (landmarkError) setLandmarkError('');
                       }}
-                      className={`input text-sm p-3 ${landmarkError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
-                      placeholder="e.g., Near Hanuman Mandir, Gali No. 2, House #45"
+                      className={`input w-full text-sm p-3 ${landmarkError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
+                      placeholder="Near Hanuman Mandir, Gali No. 2, House #45"
                     />
                     {landmarkError && (
                       <p className="text-xs text-rose-600 font-bold">{landmarkError}</p>

@@ -165,11 +165,12 @@ export default function Header() {
     active: boolean,
     onClick: () => void,
     icon: React.ReactNode,
-    badgeCount?: number
+    badgeCount?: number,
+    breakpoint: 'md' | 'lg' = 'lg'
   ) => (
     <button
       onClick={onClick}
-      className={`relative hidden sm:inline-flex btn px-3.5 py-2 text-xs sm:text-sm transition-all duration-150 ${
+      className={`relative ${breakpoint === 'md' ? 'hidden md:inline-flex' : 'hidden lg:inline-flex'} btn px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm whitespace-nowrap shrink-0 transition-all duration-150 ${
         active
           ? 'bg-brand-50 text-brand-700 border border-brand-200 shadow-soft'
           : 'bg-white text-slate-700 border border-slate-200/90 hover:bg-slate-50 hover:border-slate-300'
@@ -187,30 +188,30 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
-      <div className="mx-auto max-w-6xl px-3 sm:px-6 w-full box-border">
-        <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-4">
+      <div className="mx-auto max-w-6xl px-2.5 sm:px-5 lg:px-6 w-full box-border">
+        <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-4 min-w-0">
           {/* Logo */}
-          <button onClick={() => setView('home')} className="flex items-center gap-2 shrink-0 text-left group focus-visible:outline-none">
+          <button onClick={() => setView('home')} className="flex items-center gap-1.5 sm:gap-2 shrink-0 text-left group focus-visible:outline-none">
             <div className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-soft group-hover:scale-105 transition-transform shrink-0">
               <Handshake className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
             </div>
             <div className="leading-tight">
-              <div className="font-display text-sm sm:text-lg font-black tracking-tight text-slate-900">
+              <div className="font-display text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900">
                 Madad<span className="text-brand-600">Mitra</span>
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:block">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden md:block">
                 {language === 'hi' ? 'भरोसेमंद मददगार' : 'Trusted Helpers'}
               </div>
             </div>
           </button>
 
           {/* Right cluster */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
             {/* Language Switcher Pill */}
             <button
               onClick={toggleLanguage}
               title="Toggle हिंदी / EN"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
               <Languages className="h-3.5 w-3.5 text-brand-600 shrink-0" />
               <span>
@@ -221,13 +222,20 @@ export default function Header() {
             </button>
 
             {/* Location selector */}
-            <div ref={cityRef} className="relative shrink-0">
+            <div ref={cityRef} className="relative min-w-0 shrink">
               <button
                 onClick={() => setCityOpen((o) => !o)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs shrink-0 max-w-[85px] xs:max-w-[110px] sm:max-w-[150px]"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[116px] sm:max-w-[165px] lg:max-w-[190px]"
               >
                 <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-600 shrink-0" />
-                <span className="truncate">{city.replace(' (Coming Soon)', '')}</span>
+                {city === 'Deoria (All Areas)' ? (
+                  <>
+                    <span className="sm:hidden truncate">All Deoria</span>
+                    <span className="hidden sm:inline truncate">Deoria (All Areas)</span>
+                  </>
+                ) : (
+                  <span className="truncate">{city.replace(' (Coming Soon)', '')}</span>
+                )}
                 <ChevronDown
                   className={`h-2.5 w-2.5 sm:h-3 sm:w-3 text-slate-400 transition-transform duration-200 shrink-0 ${
                     cityOpen ? 'rotate-180' : ''
@@ -323,16 +331,19 @@ export default function Header() {
               view === 'bookings',
               () => setView('bookings'),
               <CalendarCheck className="h-4 w-4" />,
-              activeBookingsCount
+              activeBookingsCount,
+              'md'
             )}
 
-            {/* Partner / Worker Button (Only for Logged Out users) */}
+            {/* Partner / Worker Button (Only for Logged Out users on desktop lg+) */}
             {!currentUser &&
               navBtn(
                 'Partner with Us',
                 view === 'partner-join',
                 () => setView('partner-join'),
-                <Briefcase className="h-4 w-4" />
+                <Briefcase className="h-4 w-4" />,
+                undefined,
+                'lg'
               )}
 
             {/* User Session / Login Button */}
@@ -514,7 +525,7 @@ export default function Header() {
             ) : (
               <button
                 onClick={() => openAuth('customer')}
-                className="btn-primary px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1 sm:gap-1.5"
+                className="btn-primary px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">{t.loginSignUp}</span>

@@ -319,9 +319,10 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     }
 
     return (
-        <div className="pb-8 max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
-            {/* Header */}
-            <div className="flex items-center gap-3 mb-4">
+        <div className="flex flex-col flex-1 min-h-0 max-h-[90dvh] max-w-2xl mx-auto w-full overflow-hidden animate-fade-in">
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-4">
+                {/* Header */}
+                <div className="flex items-center gap-3 mb-4">
                 <button
                     type="button"
                     onClick={onClose}
@@ -426,8 +427,8 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-brand-600" />
+                        <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 break-words">
+                            <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                             <span>House No., Gali &amp; Nearby Landmark *</span>
                         </label>
                         <input
@@ -438,8 +439,8 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 setLandmark(e.target.value);
                                 if (locationError) setLocationError('');
                             }}
-                            className={`input text-sm p-3 ${locationError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
-                            placeholder="e.g., Near Hanuman Mandir, Gali No. 2, House #45"
+                            className={`input w-full text-sm p-3 ${locationError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
+                            placeholder="Near Hanuman Mandir, Gali No. 2, House #45"
                         />
                         {locationError && (
                             <p className="text-xs text-rose-600 font-bold">{locationError}</p>
@@ -601,9 +602,10 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
                 </div>
             </div>
+            </div>
 
             {/* Sticky Mobile-Safe Footer CTA */}
-            <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 mt-6 px-4 sm:px-6 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-between gap-3">
+            <div className="z-20 px-4 sm:px-6 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
                 <button
                     type="button"
                     onClick={onClose}
