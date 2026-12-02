@@ -25,6 +25,7 @@ import { getLocalityDistanceInfo, type DispatchInitiationResult } from '../servi
 import { getPlatformFee } from '../services/pricingService';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
+import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import NotifyDemandModal from './NotifyDemandModal';
 import CheckoutWizard from './CheckoutWizard';
 import RateCardCheckoutModal, { type ConfirmedRateCardDispatch } from './RateCardCheckoutModal';
@@ -360,6 +361,7 @@ export default function CategoryPage() {
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
               {isHi ? 'हर मददगार आधार-सत्यापित' : 'Every helper is Aadhaar-verified'}
             </span>
+            <AadhaarVerifyExplainer isHi={isHi} dark />
           </div>
           <h1 className="font-display text-xl sm:text-4xl font-black tracking-tight text-white">
             {categoryData.title}
@@ -685,9 +687,12 @@ export default function CategoryPage() {
             <h2 className="font-display text-lg font-black text-slate-950">
               {isRepairCategory ? `Verified ${categoryData.title}s` : `Verified ${categoryData.title} Helpers`} in {city} ({displayedWorkers.length})
             </h2>
-            <span className="badge bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
-              Aadhaar Verified
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="badge bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
+                Aadhaar Verified
+              </span>
+              <AadhaarVerifyExplainer isHi={isHi} />
+            </div>
           </div>
 
           {displayedWorkers.length === 0 ? (

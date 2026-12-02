@@ -18,6 +18,7 @@ import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import type { Booking } from '../types';
 import Modal from './Modal';
+import { AadhaarVerifyExplainer, SupportContactCard } from './AadhaarVerifyExplainer';
 
 const statusStyle: Record<Booking['status'], string> = {
   searching_helper: 'bg-amber-50 text-amber-800 border-amber-300 animate-pulse',
@@ -155,7 +156,7 @@ export default function BookingsView() {
           filtered.map((b) => {
             const mockOtp = (Math.abs(b.id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 1000)) % 9000 + 1000).toString();
             const isMonthly = b.time?.toUpperCase().includes('MONTHLY') || b.notes?.toLowerCase().includes('monthly');
-            const rawFee = b.platform_fee ?? (b.fee && b.fee >= 29 ? b.fee : undefined);
+            const rawFee = b.platform_fee ?? (typeof b.fee === 'number' ? b.fee : undefined);
             const serviceAmount = b.amount ?? (b.totalAmount ? Math.max(0, b.totalAmount - (rawFee ?? getPlatformFee(b.totalAmount, Boolean(b.isUrgentSOS), isMonthly))) : 250);
             const platformFee = rawFee ?? getPlatformFee(serviceAmount, Boolean(b.isUrgentSOS), isMonthly);
             const totalPayable = b.totalAmount ?? (serviceAmount + platformFee);
@@ -239,7 +240,7 @@ export default function BookingsView() {
                         {b.workerName.charAt(0)}
                       </div>
                       <div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <h3 className="font-display font-bold text-slate-900 text-lg">
                             {b.workerName}
                           </h3>
@@ -247,6 +248,7 @@ export default function BookingsView() {
                           <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
                             Aadhaar Verified
                           </span>
+                          <AadhaarVerifyExplainer />
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-slate-500">
                           <span className="flex items-center gap-1 font-mono font-bold text-slate-800 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-lg">
@@ -466,7 +468,7 @@ export default function BookingsView() {
       {/* INVOICE BREAKDOWN MODAL */}
       {activeInvoiceModal && (() => {
         const invMonthly = activeInvoiceModal.time?.toUpperCase().includes('MONTHLY') || activeInvoiceModal.notes?.toLowerCase().includes('monthly');
-        const invRawFee = activeInvoiceModal.platform_fee ?? (activeInvoiceModal.fee && activeInvoiceModal.fee >= 29 ? activeInvoiceModal.fee : undefined);
+        const invRawFee = activeInvoiceModal.platform_fee ?? (typeof activeInvoiceModal.fee === 'number' ? activeInvoiceModal.fee : undefined);
         const invServiceAmt = activeInvoiceModal.amount ?? (activeInvoiceModal.totalAmount ? Math.max(0, activeInvoiceModal.totalAmount - (invRawFee ?? getPlatformFee(activeInvoiceModal.totalAmount, Boolean(activeInvoiceModal.isUrgentSOS), invMonthly))) : 250);
         const invPlatformFee = invRawFee ?? getPlatformFee(invServiceAmt, Boolean(activeInvoiceModal.isUrgentSOS), invMonthly);
         const invTotal = activeInvoiceModal.totalAmount ?? (invServiceAmt + invPlatformFee);
@@ -567,6 +569,14 @@ export default function BookingsView() {
           </div>
         </Modal>
       )}
+
+      {/* Deoria Booking & Re-work Support Block */}
+      <div className="mt-8">
+        <SupportContactCard
+          title="Deoria Booking & 48-Hour Re-work Help"
+          subtitle="Need help with helper assignment, 48-hour re-work coordination, or booking fee refunds?"
+        />
+      </div>
 
       {/* CANCEL CONFIRMATION MODAL */}
       {cancelTarget && (

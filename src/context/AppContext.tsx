@@ -14,7 +14,7 @@ import {
 import { handleHelperDeclineOrTimeout } from '../services/dispatchService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
-export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile';
+export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
 
 const STORAGE_LIVE_WORKERS = 'madadmitra_live_workers';
 const STORAGE_CATALOG_MODE = 'madadmitra_catalog_mode';
@@ -106,6 +106,9 @@ function getViewFromPathname(): View {
   if (path === 'wallet') return 'wallet';
   if (path === 'reset-password') return 'reset-password';
   if (path === 'profile') return 'profile';
+  if (path === 'privacy-policy') return 'privacy-policy';
+  if (path === 'terms-of-service') return 'terms-of-service';
+  if (path === 'refund-policy') return 'refund-policy';
   return 'home';
 }
 

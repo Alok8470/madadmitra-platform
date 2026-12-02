@@ -20,6 +20,8 @@ const CategoryPage = lazy(() => import('./components/CategoryPage'));
 const WalletPage = lazy(() => import('./components/WalletPage'));
 const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
 const ProfilePage = lazy(() => import('./components/ProfilePage'));
+const LegalPages = lazy(() => import('./components/LegalPages'));
+import { SupportContactCard } from './components/AadhaarVerifyExplainer';
 
 function RouteSkeleton() {
   return (
@@ -108,6 +110,9 @@ function Shell() {
             {view === 'wallet' && <WalletPage />}
             {view === 'reset-password' && <ResetPasswordPage />}
             {view === 'profile' && <ProfilePage />}
+            {(view === 'privacy-policy' || view === 'terms-of-service' || view === 'refund-policy') && (
+              <LegalPages activePolicy={view} />
+            )}
 
             {/* WORKER PROFILE ROUTE */}
             {view === 'worker-profile' && selectedWorker && (
@@ -130,12 +135,52 @@ function Shell() {
         </main>
       </div>
 
-      <footer className="border-t border-slate-100 bg-white mt-12 mb-6 sm:mb-0 w-full max-w-full overflow-hidden">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 text-center">
-          <p className="font-display text-sm font-bold text-slate-700">MadadMitra • Deoria</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
-          </p>
+      <footer className="border-t border-slate-200 bg-white mt-12 mb-6 sm:mb-0 w-full max-w-full overflow-hidden">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 space-y-5">
+          {/* Visible Deoria Customer & Partner Support Block */}
+          <SupportContactCard compact />
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-center sm:text-left">
+            <div>
+              <p className="font-display text-sm font-bold text-slate-800">MadadMitra • Deoria</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
+              </p>
+            </div>
+
+            <nav aria-label="Legal and policy links" className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-600">
+              <button
+                type="button"
+                onClick={() => {
+                  setView('privacy-policy');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView('terms-of-service');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+              >
+                Terms of Service
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView('refund-policy');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+              >
+                Refund &amp; Re-work Policy
+              </button>
+            </nav>
+          </div>
         </div>
       </footer>
 

@@ -25,6 +25,8 @@ import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_LABELS, type ServiceId } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
+import { setPendingPromoCode } from '../services/pricingService';
+import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import SOSBookingModal from './SOSBookingModal';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
 import NotifyDemandModal from './NotifyDemandModal';
@@ -38,8 +40,8 @@ const OFFER_BANNERS = [
     icon: '🎉',
     label: 'LAUNCH OFFER',
     title: 'First Booking Free Platform Fee',
-    subtitle: 'Use code MADAD0 — Limited period offer for Deoria households',
-    cta: 'Book Now',
+    subtitle: 'Use code MADADDO — ₹0 Booking Fee on your first Deoria booking (once per account)',
+    cta: 'Apply MADADDO',
     accent: 'bg-white/20',
     textAccent: 'text-white',
     blob1: 'bg-white/10',
@@ -63,8 +65,8 @@ const OFFER_BANNERS = [
     bg: 'from-amber-500 via-orange-500 to-rose-500',
     icon: '⚡',
     label: 'PRIORITY',
-    title: 'Priority Urgent Helper Dispatch',
-    subtitle: 'Electrician · Plumber · Maid — Fast local response across Deoria during service hours',
+    title: '30-Min Emergency Maid Dispatch',
+    subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
     cta: 'Request Now',
     accent: 'bg-white/20',
     textAccent: 'text-white',
@@ -187,16 +189,17 @@ export default function Homepage() {
   const handleBannerAction = (bannerId: string) => {
     switch (bannerId) {
       case 'b1': {
-        // Slide 1: Launch offer — copy promo code MADAD0 & scroll to services
+        // Slide 1: Launch offer — save pending MADADDO promo, copy code & scroll to live service
+        setPendingPromoCode('MADADDO');
         try {
           if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText('MADAD0');
+            navigator.clipboard.writeText('MADADDO');
           }
         } catch {
           // fallback
         }
-        setToastMsg(isHi ? '🎉 प्रोमो कोड MADAD0 लागू हो गया!' : '🎉 Promo code MADAD0 applied!');
-        setTimeout(() => setToastMsg(null), 3500);
+        setToastMsg(isHi ? '🎉 प्रोमो कोड MADADDO लागू हो गया! पहली बुकिंग पर ₹0 बुकिंग शुल्क।' : '🎉 Promo MADADDO saved! Applies ₹0 booking fee at checkout (eligible accounts).');
+        setTimeout(() => setToastMsg(null), 4000);
         const servicesEl = document.getElementById('services') || document.getElementById('results');
         if (servicesEl) {
           servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -433,6 +436,7 @@ export default function Homepage() {
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     <span>{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
                   </span>
+                  <AadhaarVerifyExplainer isHi={isHi} dark />
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 text-slate-900 px-3 py-1.5 shadow-sm">
                     <Clock className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                     <span>{isHi ? 'तेज़ स्थानीय सहायता' : 'Fast local response'}</span>
@@ -949,6 +953,11 @@ export default function Homepage() {
                 </div>
                 <h3 className="font-bold text-slate-900 text-xs sm:text-sm leading-snug">{g.title}</h3>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-500 leading-relaxed">{g.desc}</p>
+                {g.icon === BadgeCheck && (
+                  <div className="mt-2">
+                    <AadhaarVerifyExplainer isHi={isHi} />
+                  </div>
+                )}
               </div>
             );
           })}

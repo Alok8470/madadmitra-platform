@@ -208,8 +208,8 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
               </p>
               <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
                 {isHi
-                  ? 'दुकानदार गारंटी प्रमाणित • आधार कार्ड सत्यापित'
-                  : 'Nodal Hardware Store Guarantor • UIDAI Verified'}
+                  ? 'सहमति-आधारित मास्क्ड आधार केवाईसी व देवरिया जांच'
+                  : 'Consent-based masked Aadhaar KYC • Deoria Onboarding'}
               </p>
             </div>
           </div>

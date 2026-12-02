@@ -23,6 +23,7 @@ import type { Booking, Worker } from '../types';
 import AudioJobAlert from './AudioJobAlert';
 import Modal from './Modal';
 import AadhaarVerificationCard from './AadhaarVerificationCard';
+import { SupportContactCard } from './AadhaarVerifyExplainer';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   subscribeToHelperOffers,
@@ -134,8 +135,8 @@ export default function WorkerDashboard() {
               </h3>
               <p className="mt-1 text-xs text-emerald-800 leading-relaxed">
                 {isHi
-                  ? 'मदद मित्र पर कोई फर्जी प्रोफाइल नहीं है। हर कारीगर यूआईडीएआई आधार और स्थानीय हार्डवेयर/पेंट स्टोर द्वारा सत्यापित है।'
-                  : 'MadadMitra maintains a strict Zero-Dummy Profile Policy. Every technician is verified via UIDAI paperless Aadhaar and endorsed by their local Hardware/Paint Store.'}
+                  ? 'मदद मित्र पर कोई फर्जी प्रोफाइल नहीं है। हर कारीगर सहमति-आधारित मास्क्ड आधार दस्तावेज़ जांच और देवरिया ऑनबोर्डिंग जांच से सत्यापित है।'
+                  : 'MadadMitra maintains a strict Zero-Dummy Profile Policy. Helpers complete consent-based masked/offline Aadhaar document checks and Deoria onboarding review.'}
               </p>
             </div>
           </div>
@@ -920,14 +921,14 @@ export default function WorkerDashboard() {
 
           <div className="rounded-xl bg-white p-3 border border-emerald-200">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'आधार सत्यापन' : 'UIDAI Aadhaar Scan'}
+              {isHi ? 'आधार सत्यापन' : 'Masked Aadhaar KYC'}
             </span>
             <p className="mt-1 font-mono font-bold text-slate-900 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               •••• •••• {me.kyc?.aadhaarLastFour || '4819'}
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'यूआईडीएआई ऑफलाइन सत्यापित' : 'UIDAI Offline Verified'}
+              {isHi ? 'सहमति-आधारित ऑफलाइन जांच पूर्ण' : 'Consent-based KYC Verified'}
             </p>
           </div>
 
@@ -1139,6 +1140,17 @@ export default function WorkerDashboard() {
           </div>
         </Modal>
       )}
+
+      {/* PARTNER HELP DESK */}
+      <SupportContactCard
+        title={isHi ? 'देवरिया पार्टनर सहायता केंद्र' : 'Deoria Partner Support & KYC Help'}
+        subtitle={
+          isHi
+            ? 'KYC सत्यापन, बुकिंग अलर्ट या सीधे भुगतान से जुड़ी सहायता के लिए WhatsApp पर संपर्क करें।'
+            : 'Need help with KYC verification, job alerts, or direct payouts in Deoria?'
+        }
+        whatsappMessage="Namaste MadadMitra Deoria Support, I am a service partner and need help with my account."
+      />
 
       {/* AUDIO JOB ALERT MODAL (2-Minute Accept Window & Realtime Job Alert) */}
       {showIncomingAlert && (

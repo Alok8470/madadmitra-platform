@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { HelpCircle, MessageCircle, Mail, Phone, ShieldCheck } from 'lucide-react';
+import {
+  AADHAAR_VERIFICATION_EXPLAINER,
+  AADHAAR_VERIFICATION_EXPLAINER_HI,
+  SUPPORT_EMAIL,
+  SUPPORT_HOURS,
+  SUPPORT_PHONE_DISPLAY,
+  getWhatsAppSupportUrl,
+} from '../config/support';
+
+interface AadhaarVerifyExplainerProps {
+  isHi?: boolean;
+  dark?: boolean;
+  className?: string;
+}
+
+/**
+ * Compact "How we verify" trigger + inline expandable explanation for Aadhaar-verified badges.
+ */
+export function AadhaarVerifyExplainer({
+  isHi = false,
+  dark = false,
+  className = '',
+}: AadhaarVerifyExplainerProps) {
+  const [open, setOpen] = useState(false);
+  const explainerText = isHi
+    ? AADHAAR_VERIFICATION_EXPLAINER_HI
+    : AADHAAR_VERIFICATION_EXPLAINER;
+
+  return (
+    <span className={`relative inline-flex flex-col items-start ${className}`}>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
+        title={explainerText}
+        aria-expanded={open}
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
+          dark
+            ? 'text-emerald-200 hover:text-white bg-white/10'
+            : 'text-brand-700 hover:text-brand-900 bg-brand-50/80 border border-brand-200/70'
+        }`}
+      >
+        <HelpCircle className="h-3 w-3 shrink-0" />
+        <span>{isHi ? 'हम कैसे सत्यापित करते हैं' : 'How we verify'}</span>
+      </button>
+
+      {open && (
+        <span
+          onClick={(e) => e.stopPropagation()}
+          className="mt-1.5 z-30 block max-w-xs rounded-xl border border-emerald-200 bg-white p-2.5 text-[11px] font-medium text-slate-700 shadow-lg leading-relaxed text-left"
+        >
+          <span className="font-bold text-emerald-800 flex items-center gap-1 mb-0.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+            <span>{isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-Based KYC Checks'}</span>
+          </span>
+          {explainerText}
+        </span>
+      )}
+    </span>
+  );
+}
+
+interface SupportContactCardProps {
+  compact?: boolean;
+  title?: string;
+  subtitle?: string;
+  whatsappMessage?: string;
+}
+
+/**
+ * Visible Deoria customer & partner help block with WhatsApp, phone, and email placeholders.
+ */
+export function SupportContactCard({
+  compact = false,
+  title = 'Deoria Customer & Partner Help Desk',
+  subtitle = 'Need help with a booking, 48-hour re-work coordination, or helper onboarding in Deoria?',
+  whatsappMessage,
+}: SupportContactCardProps) {
+  return (
+    <div
+      className={`rounded-2xl border border-slate-200 bg-slate-50/90 ${
+        compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-5'
+      } text-left`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-display text-xs sm:text-sm font-extrabold text-slate-900">{title}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+            <a
+              href={`tel:${SUPPORT_PHONE_DISPLAY.replace(/[^+\d]/g, '')}`}
+              className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
+            >
+              <Phone className="h-3 w-3 text-brand-600 shrink-0" />
+              <span>{SUPPORT_PHONE_DISPLAY}</span>
+            </a>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
+            >
+              <Mail className="h-3 w-3 text-brand-600 shrink-0" />
+              <span>{SUPPORT_EMAIL} (Placeholder)</span>
+            </a>
+            <span className="text-slate-400">• {SUPPORT_HOURS}</span>
+          </div>
+        </div>
+
+        <a
+          href={getWhatsAppSupportUrl(whatsappMessage)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold shadow-sm transition-colors shrink-0 whitespace-nowrap"
+        >
+          <MessageCircle className="h-4 w-4 shrink-0" />
+          <span>WhatsApp Deoria Support</span>
+        </a>
+      </div>
+    </div>
+  );
+}

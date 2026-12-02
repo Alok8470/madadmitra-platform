@@ -13,7 +13,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DEORIA_CUSTOMER_AREAS, type ServiceSku } from '../data/mockData';
-import { getPlatformFee } from '../services/pricingService';
+import {
+  getPlatformFee,
+  LAUNCH_PROMO_CODE,
+  evaluatePromoCode,
+  getPendingPromoCode,
+  hasUsedLaunchPromo,
+  markLaunchPromoUsed,
+} from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
 import type { Booking, HardwarePartItem, ServiceId, UserProfile } from '../types';
@@ -93,15 +100,28 @@ export default function RateCardCheckoutModal({
   onRemovePart,
   onDispatchConfirmed,
 }: Props) {
-  const { currentUser, workers, addBooking, openAuthModal, showToast } = useApp();
+  const { currentUser, workers, bookings, addBooking, openAuthModal, showToast } = useApp();
 
   const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
   const [landmark, setLandmark] = useState('');
   const [areaError, setAreaError] = useState('');
   const [landmarkError, setLandmarkError] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
+  const [promoInput, setPromoInput] = useState<string>(() => getPendingPromoCode() || '');
+  const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
+  const [promoMessage, setPromoMessage] = useState<string>('');
+  const [promoError, setPromoError] = useState<string>('');
   const [showBookingFeeGate, setShowBookingFeeGate] = useState(false);
+  const [isConfirmingZeroFee, setIsConfirmingZeroFee] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const emergencyAllowed = serviceId === 'cleaner';
+
+  useEffect(() => {
+    if (!emergencyAllowed && isEmergency) {
+      setIsEmergency(false);
+    }
+  }, [emergencyAllowed, isEmergency]);
 
   // Auto-fill from profile.area ONLY when signed in; reset to neutral when logged out
   useEffect(() => {
@@ -110,8 +130,22 @@ export default function RateCardCheckoutModal({
       if (profileArea !== NEUTRAL_AREA) {
         setBookingArea((prev) => (prev === NEUTRAL_AREA ? profileArea : prev));
       }
+      // Auto-apply pending MADADDO promo when user signs in if eligible
+      const pending = getPendingPromoCode();
+      if (pending === LAUNCH_PROMO_CODE && !appliedPromoCode && !hasUsedLaunchPromo(currentUser.id, bookings)) {
+        setPromoInput(LAUNCH_PROMO_CODE);
+        setAppliedPromoCode(LAUNCH_PROMO_CODE);
+        setPromoMessage(`Applied ${LAUNCH_PROMO_CODE}: ₹0 Booking Fee Today!`);
+        setPromoError('');
+      } else if (appliedPromoCode === LAUNCH_PROMO_CODE && hasUsedLaunchPromo(currentUser.id, bookings)) {
+        setAppliedPromoCode(null);
+        setPromoMessage('');
+        setPromoError(`${LAUNCH_PROMO_CODE} has already been used on this account.`);
+      }
     } else {
       setBookingArea(NEUTRAL_AREA);
+      setAppliedPromoCode(null);
+      setPromoMessage('');
     }
   }, [currentUser?.id, currentUser?.area]);
 
@@ -139,13 +173,36 @@ export default function RateCardCheckoutModal({
   const partsSubtotal = addedPartItems.reduce((sum, x) => sum + x.part.mrp * x.qty, 0);
   const servicesTotal = skusSubtotal + partsSubtotal;
 
-  const platformFee = totalItems > 0 ? getPlatformFee(servicesTotal, isEmergency, isMonthlyPackage) : 0;
+  const basePlatformFee =
+    totalItems > 0
+      ? getPlatformFee(servicesTotal, emergencyAllowed && isEmergency, isMonthlyPackage)
+      : 0;
+  const isPromoApplied =
+    appliedPromoCode === LAUNCH_PROMO_CODE &&
+    Boolean(currentUser?.id) &&
+    !hasUsedLaunchPromo(currentUser?.id, bookings);
+  const platformFee = isPromoApplied ? 0 : basePlatformFee;
   const totalAmount = servicesTotal + platformFee;
 
   const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
-  // Step 1: Enforce sign-in gate, validate area & landmark, then open BookingFeePaymentModal
-  const handleProceedToBookingFeePayment = () => {
+  const handleApplyPromo = (codeOverride?: string) => {
+    const targetCode = typeof codeOverride === 'string' ? codeOverride : promoInput;
+    if (typeof codeOverride === 'string') setPromoInput(codeOverride);
+    const res = evaluatePromoCode(targetCode, basePlatformFee, currentUser?.id, bookings);
+    if (res.valid && res.code) {
+      setAppliedPromoCode(res.code);
+      setPromoMessage(res.message);
+      setPromoError('');
+    } else {
+      setAppliedPromoCode(null);
+      setPromoMessage('');
+      setPromoError(res.message);
+    }
+  };
+
+  // Step 1: Enforce sign-in gate, validate area & landmark, then either confirm ₹0 directly (MADADDO) or open UPI payment modal
+  const handleProceedToBookingFeePayment = async () => {
     if (!currentUser) {
       showToast('Please sign in or register to confirm your booking.', 'info');
       openAuthModal('customer', 'login');
@@ -170,10 +227,21 @@ export default function RateCardCheckoutModal({
     setAreaError('');
     setLandmarkError('');
     setSubmitError('');
+
+    if (platformFee === 0 && isPromoApplied) {
+      setIsConfirmingZeroFee(true);
+      try {
+        await handleBookingFeePaymentSuccess(`PROMO_${LAUNCH_PROMO_CODE}_FREE`);
+      } finally {
+        setIsConfirmingZeroFee(false);
+      }
+      return;
+    }
+
     setShowBookingFeeGate(true);
   };
 
-  // Step 2: Only after Online Booking Fee Payment completes -> insert into public.bookings and dispatch
+  // Step 2: Only after Online Booking Fee Payment OR ₹0 MADADDO confirmation -> insert into public.bookings and dispatch
   const handleBookingFeePaymentSuccess = async (paymentRef: string) => {
     if (!currentUser?.id) return;
 
@@ -185,8 +253,14 @@ export default function RateCardCheckoutModal({
     const itemizedNotes = [
       ...addedSkuItems.map((x) => `${x.sku.title} ×${x.qty} (${FREQUENCY_LABELS[planFrequency]})`),
       ...addedPartItems.map((x) => `${x.part.name} ×${x.qty}`),
-      `Booking Fee Paid Online (${paymentRef})`,
+      isPromoApplied
+        ? `₹0 Booking Fee Today (${LAUNCH_PROMO_CODE})`
+        : `Booking Fee Paid Online (${paymentRef})`,
     ].join(' | ');
+
+    if (isPromoApplied) {
+      markLaunchPromoUsed(currentUser.id);
+    }
 
     const dispatchRes = await initiateAutoDispatch({
       bookingId,
@@ -455,26 +529,83 @@ export default function RateCardCheckoutModal({
                   ))}
                 </div>
 
-                {/* Optional Priority Emergency Toggle */}
-                <label className="flex items-center justify-between p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 cursor-pointer">
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={isEmergency}
-                      onChange={(e) => setIsEmergency(e.target.checked)}
-                      className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
-                    />
-                    <div>
-                      <p className="text-xs font-extrabold text-amber-950">
-                        🚨 Priority Emergency Dispatch (+₹30 Fee)
-                      </p>
-                      <p className="text-[11px] text-amber-800">
-                        Priority matching with nearby available Aadhaar-verified helpers
-                      </p>
+                {/* Optional Priority Emergency Toggle (House Maid & Cleaning Only) */}
+                {emergencyAllowed && (
+                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isEmergency}
+                        onChange={(e) => setIsEmergency(e.target.checked)}
+                        className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
+                      />
+                      <div>
+                        <p className="text-xs font-extrabold text-amber-950">
+                          🚨 30-Min Priority Emergency Dispatch (+₹30 Fee)
+                        </p>
+                        <p className="text-[11px] text-amber-800">
+                          Available for House Maid &amp; Cleaning in Deoria
+                        </p>
+                      </div>
                     </div>
+                    <Zap className="h-4 w-4 text-amber-600 shrink-0" />
+                  </label>
+                )}
+
+                {/* Launch Promo Code (MADADDO) */}
+                <div className="rounded-2xl border border-violet-200 bg-violet-50/40 p-3.5 sm:p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-violet-950 flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-violet-600 shrink-0" />
+                      <span>Promo Code (First Booking ₹0 Fee)</span>
+                    </span>
+                    {!isPromoApplied && (!currentUser || !hasUsedLaunchPromo(currentUser.id, bookings)) && (
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPromo(LAUNCH_PROMO_CODE)}
+                        className="text-[11px] font-black text-violet-700 bg-white border border-violet-300 hover:bg-violet-100 px-2.5 py-1 rounded-lg cursor-pointer"
+                      >
+                        Apply {LAUNCH_PROMO_CODE}
+                      </button>
+                    )}
                   </div>
-                  <Zap className="h-4 w-4 text-amber-600 shrink-0" />
-                </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Enter code (e.g. MADADDO)"
+                      className="input flex-1 text-xs font-bold uppercase bg-white py-2 px-3"
+                    />
+                    {isPromoApplied ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedPromoCode(null);
+                          setPromoMessage('');
+                          setPromoError('');
+                        }}
+                        className="btn bg-white border border-slate-300 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl shrink-0 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPromo()}
+                        className="btn bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 py-2 rounded-xl shrink-0 cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                    )}
+                  </div>
+                  {promoMessage && (
+                    <p className="text-[11px] font-bold text-emerald-700">{promoMessage}</p>
+                  )}
+                  {promoError && (
+                    <p className="text-[11px] font-bold text-rose-600">{promoError}</p>
+                  )}
+                </div>
 
                 {/* 2. SINGLE CLEAR SPLIT-PAYMENT BREAKDOWN */}
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
@@ -487,13 +618,22 @@ export default function RateCardCheckoutModal({
                     <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-brand-200 p-3">
                       <div>
                         <p className="font-extrabold text-brand-900">
-                          Pay now (Suraksha &amp; Platform Fee)
+                          {isPromoApplied
+                            ? `₹0 Booking Fee Today (${LAUNCH_PROMO_CODE})`
+                            : 'Pay now (Suraksha & Platform Fee)'}
                         </p>
                         <p className="text-[11px] text-slate-600 mt-0.5">
-                          via UPI / QR{isEmergency ? ' • incl. +₹30 Priority Emergency' : ''} • 48-Hr Re-work Guarantee
+                          {isPromoApplied
+                            ? 'First-booking launch promo applied • 48-Hr Re-work Guarantee included'
+                            : `via UPI / QR${emergencyAllowed && isEmergency ? ' • incl. +₹30 Priority Emergency' : ''} • 48-Hr Re-work Guarantee`}
                         </p>
                       </div>
-                      <span className="font-black text-brand-700 text-base shrink-0">₹{platformFee}</span>
+                      <div className="text-right shrink-0">
+                        {isPromoApplied && (
+                          <span className="text-[11px] text-slate-400 line-through mr-1.5">₹{basePlatformFee}</span>
+                        )}
+                        <span className="font-black text-brand-700 text-base">₹{platformFee}</span>
+                      </div>
                     </div>
 
                     <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-emerald-200 p-3">
@@ -606,17 +746,27 @@ export default function RateCardCheckoutModal({
               <button
                 type="button"
                 onClick={handleProceedToBookingFeePayment}
+                disabled={isConfirmingZeroFee}
                 className={`btn flex-1 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform ${
                   currentUser
                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                     : 'bg-brand-600 hover:bg-brand-500 text-white'
                 }`}
               >
-                {currentUser ? (
-                  <>
-                    <Lock className="h-4 w-4 shrink-0" />
-                    <span>Dispatch Now (Pay ₹{platformFee} Fee)</span>
-                  </>
+                {isConfirmingZeroFee ? (
+                  <span>Confirming ₹0 Booking...</span>
+                ) : currentUser ? (
+                  isPromoApplied ? (
+                    <>
+                      <Sparkles className="h-4 w-4 shrink-0" />
+                      <span>Confirm ₹0 Booking &amp; Dispatch Now</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4 shrink-0" />
+                      <span>Dispatch Now (Pay ₹{platformFee} Fee)</span>
+                    </>
+                  )
                 ) : (
                   <>
                     <LogIn className="h-4 w-4 shrink-0" />

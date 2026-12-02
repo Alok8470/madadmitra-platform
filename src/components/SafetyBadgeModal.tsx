@@ -1,5 +1,7 @@
 import { ShieldCheck, Lock, UserCheck, Award } from 'lucide-react';
 import Modal from './Modal';
+import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
+import { AADHAAR_VERIFICATION_SHORT } from '../config/support';
 import type { Worker } from '../types';
 
 interface SafetyBadgeModalProps {
@@ -80,8 +82,13 @@ export default function SafetyBadgeModal({ open, onClose, worker }: SafetyBadgeM
           <div className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
             <UserCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800">Aadhaar-Verified Partner: </span>
-              Every helper is Aadhaar-verified before onboarding in {worker.city || 'Deoria'}.
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-slate-800">Aadhaar-Verified Partner:</span>
+                <AadhaarVerifyExplainer />
+              </div>
+              <p className="mt-0.5">
+                {AADHAAR_VERIFICATION_SHORT}
+              </p>
             </div>
           </div>
 
