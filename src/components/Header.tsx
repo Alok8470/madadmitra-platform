@@ -207,11 +207,15 @@ export default function Header() {
             {/* Language Switcher Pill */}
             <button
               onClick={toggleLanguage}
-              title="Toggle English / हिंदी"
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-700 transition-all active:scale-95 shadow-xs shrink-0"
+              title="Toggle हिंदी / EN"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
-              <Languages className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-600 shrink-0" />
-              <span>{language === 'en' ? 'हिं' : 'EN'}</span>
+              <Languages className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+              <span>
+                <span className={language === 'hi' ? 'text-brand-700' : 'text-slate-600'}>हिंदी</span>
+                <span className="text-slate-300 mx-0.5">/</span>
+                <span className={language === 'en' ? 'text-brand-700' : 'text-slate-600'}>EN</span>
+              </span>
             </button>
 
             {/* Location selector */}

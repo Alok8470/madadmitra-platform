@@ -77,10 +77,10 @@ const OFFER_BANNERS = [
     id: 'b4',
     bg: 'from-brand-700 via-brand-600 to-sky-700',
     icon: '🛡️',
-    label: 'VERIFIED PARTNERS',
-    title: '0% Commission to Your Helper',
-    subtitle: 'Workers keep 100% of their pay — no hidden cuts, no loan traps ever',
-    cta: 'Join as Partner',
+    label: 'FAIR PAY PROMISE',
+    title: 'Your helper keeps 100% of the service charge',
+    subtitle: 'Your booking fee starts at ₹29 while the full service charge goes directly to your helper — 0% commission.',
+    cta: 'Explore Services',
     accent: 'bg-white/20',
     textAccent: 'text-white',
     blob1: 'bg-brand-400/20',
@@ -100,16 +100,8 @@ const CATEGORY_GRID = [
   { id: 'tag-team',    icon: UserPlus,    label: 'Tag-Team Combo',    price: '₹650',  bg: 'bg-violet-50',    iconBg: 'from-violet-500 to-purple-600',  glow: 'rgba(139,92,246,0.30)' },
 ];
 
-// ─── Trust Stats Strip ────────────────────────────────────────────────────────
-const TRUST_STATS = [
-  { icon: ShieldCheck, value: '100%',   label: 'Aadhaar Verified',      color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { icon: Star,        value: '4.85★',  label: 'Avg Rating',            color: 'text-amber-600',   bg: 'bg-amber-50' },
-  { icon: Clock,       value: '<30min', label: 'Avg Response',          color: 'text-sky-600',     bg: 'bg-sky-50' },
-  { icon: Tag,         value: '₹29+',   label: 'Suraksha • 0% Cut',     color: 'text-brand-600',   bg: 'bg-brand-50' },
-];
-
 export default function Homepage() {
-  const { workers, city, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
+  const { workers, bookings, city, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
   const { t: _t, language } = useLanguage();
   const isHi = language === 'hi';
   const [query, setQuery] = useState('');
@@ -238,8 +230,11 @@ export default function Homepage() {
         break;
       }
       case 'b4': {
-        // Slide 4: 0% commission — Join as partner
-        setView('partner-join');
+        // Slide 4: Customer-framed 0% helper commission promise -> explore services
+        const servicesEl = document.getElementById('services') || document.getElementById('results');
+        if (servicesEl) {
+          servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         break;
       }
       default: {
@@ -254,6 +249,58 @@ export default function Homepage() {
 
   const cleanLocation = city.replace(/\(coming soon\)/i, '').trim();
   const liveCount = filteredWorkers.length;
+  const totalReviews = useMemo(() => {
+    const workerReviews = workers.reduce((sum, w) => sum + (Number((w as any).reviewsCount) || 0), 0);
+    const completedBookings = bookings.filter((b) => b.status === 'completed').length;
+    return workerReviews + completedBookings;
+  }, [workers, bookings]);
+
+  const showAggregateRating = totalReviews >= 10;
+  const computedAvgRating = useMemo(() => {
+    if (!showAggregateRating) return null;
+    const rated = workers.filter((w) => typeof w.rating === 'number' && w.rating > 0);
+    if (rated.length === 0) return null;
+    const avg = rated.reduce((sum, w) => sum + w.rating, 0) / rated.length;
+    return avg.toFixed(2);
+  }, [workers, showAggregateRating]);
+
+  const trustStats = useMemo(() => {
+    const items = [
+      {
+        icon: ShieldCheck,
+        value: '100%',
+        label: isHi ? 'आधार सत्यापित' : 'Aadhaar Verified',
+        color: 'text-emerald-700',
+        bg: 'bg-emerald-50 border border-emerald-200/70',
+      },
+      ...(showAggregateRating && computedAvgRating
+        ? [
+            {
+              icon: Star,
+              value: `${computedAvgRating}★`,
+              label: isHi ? 'औसत रेटिंग' : 'Avg Rating',
+              color: 'text-amber-700',
+              bg: 'bg-amber-50 border border-amber-200/70',
+            },
+          ]
+        : []),
+      {
+        icon: Clock,
+        value: isHi ? 'तेज़ सेवा' : 'Fast',
+        label: isHi ? 'स्थानीय सहायता' : 'Fast local response',
+        color: 'text-sky-700',
+        bg: 'bg-sky-50 border border-sky-200/70',
+      },
+      {
+        icon: Tag,
+        value: '₹29+',
+        label: isHi ? 'बुकिंग शुल्क • 0% कटौती' : 'Booking fee • 0% cut',
+        color: 'text-brand-700',
+        bg: 'bg-brand-50 border border-brand-200/70',
+      },
+    ];
+    return items;
+  }, [isHi, showAggregateRating, computedAvgRating]);
   const availText = !areaAvailability.isAvailable
     ? (isHi
         ? `📍 ${cleanLocation} में जल्द आ रहे हैं • कारीगर ऑनबोर्डिंग जारी`
@@ -301,19 +348,19 @@ export default function Homepage() {
             {/* ── LEFT COLUMN: text + search + CTA ── */}
             <div className="min-w-0">
               {/* Live Status Pill */}
-              <div className="flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/15 px-3 py-1.5 text-[11px] sm:text-xs font-semibold w-fit max-w-full min-w-0 mb-4 overflow-hidden">
-                <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <span className="truncate min-w-0 text-white/90">{availText}</span>
+              <div className="flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md border border-white px-3.5 py-1.5 text-[11px] sm:text-xs font-bold w-fit max-w-full min-w-0 mb-4 overflow-hidden shadow-md">
+                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span className="truncate min-w-0 text-slate-900">{availText}</span>
               </div>
 
               {/* Hero Heading */}
               <h1 className="font-display text-[1.65rem] sm:text-4xl lg:text-5xl font-black leading-[1.12] tracking-tight text-white text-balance pr-2">
                 {isHi ? 'घर के लिए भरोसेमंद\nमददगार खोजें' : 'Find Trusted Helpers\nfor Your Home'}
               </h1>
-              <p className="mt-2.5 text-sm sm:text-base text-white/75 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
+              <p className="mt-2.5 text-sm sm:text-base text-white/90 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
                 {isHi
-                  ? 'सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — ₹29 से मदद सुरक्षा शुल्क शुरू • 0% हेल्पर कमीशन'
-                  : 'Starting at ₹29 Suraksha Fee • 0% Helper Commission — verified cooks, cleaners, electricians & more'}
+                  ? 'आधार-सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — बुकिंग शुल्क ₹29 से शुरू; सेवा शुल्क सीधे मददगार को दें।'
+                  : 'Book Aadhaar-verified cooks, cleaners, electricians & more — booking fee from ₹29; pay service charge directly to the helper.'}
               </p>
 
               {/* Search Card */}
@@ -395,10 +442,21 @@ export default function Homepage() {
                 </button>
 
                 {/* Trust micro-badges */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold text-white/70">
-                  <span className="flex items-center gap-1 shrink-0"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
-                  <span className="flex items-center gap-1 shrink-0"><Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400 shrink-0" />{isHi ? '4.85★ रेटिंग' : '4.85★ Rated'}</span>
-                  <span className="flex items-center gap-1 shrink-0"><Zap className="h-3.5 w-3.5 text-sky-400 shrink-0" />{isHi ? '₹29+ सुरक्षा शुल्क' : 'Starting at ₹29 Suraksha Fee'}</span>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 text-slate-900 px-3 py-1.5 shadow-sm">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 text-slate-900 px-3 py-1.5 shadow-sm">
+                    <Clock className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                    <span>{isHi ? 'तेज़ स्थानीय सहायता' : 'Fast local response'}</span>
+                  </span>
+                  {showAggregateRating && computedAvgRating && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 text-slate-900 px-3 py-1.5 shadow-sm">
+                      <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-400 shrink-0" />
+                      <span>{computedAvgRating}★</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -408,7 +466,7 @@ export default function Homepage() {
               {/* Main illustration card */}
               <div className="relative w-full max-w-sm">
                 {/* Background glow */}
-                <div className="absolute inset-0 rounded-3xl bg-white/5 backdrop-blur-sm border border-white/10" />
+                <div className="absolute inset-0 rounded-3xl bg-white/10 backdrop-blur-sm border border-white/20" />
 
                 {/* Central icon hub */}
                 <div className="relative z-10 p-8 flex flex-col items-center gap-5">
@@ -426,19 +484,19 @@ export default function Homepage() {
                         >
                           <Icon className="h-7 w-7 text-white" />
                         </div>
-                        <span className="text-[11px] font-bold text-white/80">{label}</span>
+                        <span className="text-xs font-bold text-white">{label}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Center trust badge */}
-                  <div className="flex items-center gap-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 px-5 py-3.5 shadow-lg">
-                    <div className="h-10 w-10 rounded-xl bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center">
-                      <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                  <div className="flex items-center gap-3 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-5 py-3.5 shadow-xl">
+                    <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                      <ShieldCheck className="h-5 w-5 text-emerald-600" />
                     </div>
                     <div>
-                      <p className="text-xs font-black text-white leading-tight">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</p>
-                      <p className="text-[10px] text-white/60 mt-0.5">{isHi ? 'हर मददगार की जाँच' : 'Every helper background-checked'}</p>
+                      <p className="text-xs font-black text-slate-950 leading-tight">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</p>
+                      <p className="text-[11px] font-semibold text-slate-600 mt-0.5">{isHi ? 'आधार केवाईसी सत्यापित साथी' : 'Aadhaar KYC verified partners'}</p>
                     </div>
                   </div>
 
@@ -456,28 +514,30 @@ export default function Homepage() {
                         >
                           <Icon className="h-7 w-7 text-white" />
                         </div>
-                        <span className="text-[11px] font-bold text-white/80">{label}</span>
+                        <span className="text-xs font-bold text-white">{label}</span>
                       </div>
                     ))}
                   </div>
 
-                  {/* Floating rating badge */}
-                  <div className="flex items-center gap-2 rounded-full bg-amber-400/20 border border-amber-400/30 px-4 py-2">
-                    <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
-                    <span className="text-sm font-black text-white">4.85</span>
-                    <span className="text-[11px] text-white/60">{isHi ? 'औसत रेटिंग' : 'Avg Rating'}</span>
-                  </div>
+                  {/* Conditional rating badge (only shown once totalReviews >= 10) */}
+                  {showAggregateRating && computedAvgRating && (
+                    <div className="flex items-center gap-2 rounded-full bg-white/95 border border-white px-4 py-2 shadow-md">
+                      <Star className="h-4 w-4 text-amber-500 fill-amber-400" />
+                      <span className="text-sm font-black text-slate-950">{computedAvgRating}</span>
+                      <span className="text-[11px] font-semibold text-slate-600">{isHi ? 'औसत रेटिंग' : 'Avg Rating'}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Floating accent cards */}
-              <div className="absolute -top-4 -right-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-3 py-2 shadow-lg">
-                <p className="text-[10px] font-black text-white/90">Starting at ₹29 Suraksha Fee</p>
-                <p className="text-[9px] text-white/50">0% Helper Commission</p>
+              {/* Floating accent cards (High-contrast frosted cards) */}
+              <div className="absolute -top-4 -right-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
+                <p className="text-xs font-black text-slate-950">Booking fee from ₹29</p>
+                <p className="text-[11px] font-semibold text-emerald-700">Helper keeps 100% of pay</p>
               </div>
-              <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-3 py-2 shadow-lg">
-                <p className="text-[10px] font-black text-white/90">⚡ &lt;30-Min Response</p>
-                <p className="text-[9px] text-white/50">Live in Deoria, Eastern UP</p>
+              <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
+                <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
+                <p className="text-[11px] font-semibold text-slate-600">Live in Deoria, Eastern UP</p>
               </div>
             </div>
 
@@ -579,14 +639,14 @@ export default function Homepage() {
 
       {/* ════════════════ TRUST STATS STRIP ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0">
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
-          {TRUST_STATS.map((s) => {
+        <div className={`grid ${trustStats.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-2 sm:gap-3`}>
+          {trustStats.map((s) => {
             const Icon = s.icon;
             return (
-              <div key={s.label} className={`${s.bg} rounded-xl sm:rounded-2xl p-2 sm:p-3.5 flex flex-col items-center text-center`}>
-                <Icon className={`h-3.5 w-3.5 sm:h-5 sm:w-5 ${s.color} mb-1`} />
-                <span className={`font-black text-[11px] sm:text-base ${s.color} leading-none`}>{s.value}</span>
-                <span className="text-[8px] sm:text-[10px] font-semibold text-slate-500 mt-0.5 leading-tight">{s.label}</span>
+              <div key={s.label} className={`${s.bg} rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 flex flex-col items-center text-center shadow-2xs`}>
+                <Icon className={`h-4 w-4 sm:h-5 sm:w-5 ${s.color} mb-1`} />
+                <span className={`font-black text-xs sm:text-base ${s.color} leading-tight`}>{s.value}</span>
+                <span className="text-[10px] sm:text-xs font-bold text-slate-700 mt-0.5 leading-snug">{s.label}</span>
               </div>
             );
           })}
@@ -691,8 +751,8 @@ export default function Homepage() {
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-slate-700 leading-relaxed max-w-2xl">
                   {isHi
-                    ? `वर्तमान में ${cleanLocation} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। हम आपके इलाके में उच्च गुणवत्ता वाले कारीगरों को ऑनबोर्ड कर रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको प्राथमिकता सूचना मिल सके।`
-                    : `No verified helpers are currently online in ${cleanLocation}. We are actively onboarding background-checked local partners. Request your area below to speed up the launch!`}
+                    ? `वर्तमान में ${cleanLocation} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। हम आपके इलाके में आधार-सत्यापित स्थानीय साथियों को जोड़ रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको सूचना मिल सके।`
+                    : `No verified helpers are currently online in ${cleanLocation}. We are actively onboarding Aadhaar-verified local partners. Request your area below to speed up the launch!`}
                 </p>
               </div>
             </div>
@@ -733,8 +793,8 @@ export default function Homepage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'सत्यापित पृष्ठभूमि' : 'Verified Background', desc: isHi ? 'सरकारी ID + पड़ोस रेफरेंस' : 'Govt ID + locality refs checked' },
-            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से सुरक्षा शुल्क' : 'Starting at ₹29 Suraksha Fee', desc: isHi ? '0% हेल्पर कमीशन • 48-घंटे गारंटी' : '0% Helper Commission • 48-Hr Re-work' },
+            { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'आधार सत्यापित' : 'Aadhaar Verified', desc: isHi ? 'आधार केवाईसी व स्थानीय पहचान' : 'Aadhaar KYC & local reference' },
+            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से बुकिंग शुल्क' : 'Booking fee from ₹29', desc: isHi ? 'मददगार को सेवा शुल्क का 100% मिलता है' : 'Your helper keeps 100% of service charge' },
             { icon: AlertCircle,color: 'text-emerald-600',bg:'bg-emerald-50',title: isHi ? 'अनुपस्थिति गारंटी' : 'Absence Guarantee',  desc: isHi ? 'बदल या रिफंड — तुरंत' : 'Instant backup or full refund' },
             { icon: ShieldCheck,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? 'OTP के बाद भुगतान' : 'Pay After Service',   desc: isHi ? 'OTP सत्यापन पर ही भुगतान' : 'Pay only after OTP verification' },
           ].map((g) => {
