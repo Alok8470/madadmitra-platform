@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { CITIES, INITIAL_BOOKINGS } from '../data/mockData';
 import { getStoredSession, saveSession, clearSession } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -11,6 +11,7 @@ import {
   mapHelperRowToWorker,
   checkHelperExistsInSupabase,
 } from '../services/helperService';
+import { handleHelperDeclineOrTimeout } from '../services/dispatchService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
 export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile';
@@ -331,7 +332,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
                       workerPhone: row.worker_phone || b.workerPhone,
                       assigned_helper_id: row.assigned_helper_id || b.assigned_helper_id,
                       current_offer_helper_id: row.current_offer_helper_id,
+                      offer_expires_at: row.offer_expires_at ?? b.offer_expires_at,
                       attempt_count: row.attempt_count || b.attempt_count,
+                      rejected_helper_ids: row.rejected_helper_ids ?? b.rejected_helper_ids,
                     };
                   });
                 }
@@ -372,7 +375,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ...b,
                 status: detail.status,
                 attempt_count: detail.attempt_count ?? b.attempt_count,
-                current_offer_helper_id: detail.current_offer_helper_id ?? b.current_offer_helper_id,
+                current_offer_helper_id: detail.current_offer_helper_id !== undefined ? detail.current_offer_helper_id : b.current_offer_helper_id,
+                offer_expires_at: detail.offer_expires_at !== undefined ? detail.offer_expires_at : b.offer_expires_at,
+                rejected_helper_ids: detail.rejected_helper_ids ?? b.rejected_helper_ids,
                 workerName: detail.status === 'assigned' || detail.status === 'accepted'
                   ? (detail.helper?.name || detail.candidate?.name || b.workerName)
                   : b.workerName,
@@ -432,7 +437,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
               ...b,
               status: detail.status,
               attempt_count: detail.attempt_count ?? b.attempt_count,
-              current_offer_helper_id: detail.current_offer_helper_id ?? b.current_offer_helper_id,
+              current_offer_helper_id: detail.current_offer_helper_id !== undefined ? detail.current_offer_helper_id : b.current_offer_helper_id,
+              offer_expires_at: detail.offer_expires_at !== undefined ? detail.offer_expires_at : b.offer_expires_at,
+              rejected_helper_ids: detail.rejected_helper_ids ?? b.rejected_helper_ids,
               workerName: detail.status === 'assigned' || detail.status === 'accepted'
                 ? (detail.helper?.name || detail.candidate?.name || b.workerName)
                 : b.workerName,
@@ -460,6 +467,66 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdatedFallback);
     };
   }, []);
+
+  // ── Background 2-Minute Accept Window Cascade Watcher ──
+  // Ensures any 'searching_helper' booking automatically cascades to the next nearest
+  // online verified helper (up to 3 attempts -> manual_needed) even if the checkout modal is closed.
+  const cascadedOfferKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    bookings.forEach((b) => {
+      if (b.status !== 'searching_helper' || !b.current_offer_helper_id || !b.offer_expires_at) {
+        return;
+      }
+      const offerKey = `${b.id}:${b.attempt_count || 1}:${b.current_offer_helper_id}`;
+      if (cascadedOfferKeysRef.current.has(offerKey)) {
+        return;
+      }
+
+      const expiresAtMs = new Date(b.offer_expires_at).getTime();
+      if (Number.isNaN(expiresAtMs)) return;
+
+      const delayMs = Math.max(500, expiresAtMs - Date.now() + 1000);
+      const timer = setTimeout(() => {
+        if (cascadedOfferKeysRef.current.has(offerKey)) return;
+        cascadedOfferKeysRef.current.add(offerKey);
+
+        handleHelperDeclineOrTimeout(b.id, b.current_offer_helper_id!, {
+          serviceCategory: b.service,
+          customerArea: b.area,
+          existingRejectedIds: b.rejected_helper_ids || [],
+          localWorkers: workers,
+          currentAttemptCount: b.attempt_count || 1,
+        })
+          .then((res) => {
+            setBookings((prev) =>
+              prev.map((curr) => {
+                if (curr.id !== b.id || curr.status !== 'searching_helper') return curr;
+                return {
+                  ...curr,
+                  status: res.status,
+                  current_offer_helper_id: res.current_offer_helper_id,
+                  offer_expires_at: res.offer_expires_at,
+                  attempt_count: res.attempt_count,
+                  rejected_helper_ids: res.rejected_helper_ids,
+                };
+              })
+            );
+          })
+          .catch((err) => {
+            console.warn('Background offer timeout cascade note:', err);
+          });
+      }, delayMs);
+
+      timers.push(timer);
+    });
+
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [bookings, workers]);
 
   // ── Persistent Session Across Refreshes via onAuthStateChange ──
   useEffect(() => {

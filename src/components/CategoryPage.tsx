@@ -139,42 +139,58 @@ export default function CategoryPage() {
       if (!w.online) return false;
       if (w.service !== selectedCategory) return false;
 
-      const selectedLower = city.toLowerCase();
-      const workerCityLower = (w.city || 'deoria').toLowerCase();
-      const workerAreaLower = (w.area || '').toLowerCase();
+      const selectedLower = city.toLowerCase().trim();
+      const workerCityLower = (w.city || 'deoria').toLowerCase().trim();
+      const workerAreaLower = (w.primary_area || w.area || '').toLowerCase().trim();
+      const workerServiceable = Array.isArray(w.serviceable_areas)
+        ? w.serviceable_areas.map((a) => a.toLowerCase().trim())
+        : [];
 
-      let matchCity = true;
       const isAllAreas =
+        !selectedLower ||
         selectedLower.includes('all areas') ||
         selectedLower.includes('all deoria') ||
-        selectedLower === 'deoria' ||
-        selectedLower.includes('deoria');
+        selectedLower === 'deoria';
 
       if (isAllAreas) {
-        matchCity = workerCityLower.includes('deoria') || workerAreaLower.length > 0;
-      } else if (!selectedLower.includes('coming soon')) {
-        matchCity =
-          workerAreaLower.includes(selectedLower) ||
-          selectedLower.includes(workerAreaLower) ||
-          workerCityLower.includes(selectedLower);
-      } else {
-        const cleanComingSoon = selectedLower.replace(' (coming soon)', '').trim();
-        matchCity = workerCityLower.includes(cleanComingSoon);
+        return workerCityLower.includes('deoria') || workerAreaLower.length > 0;
       }
-      return matchCity;
+
+      if (selectedLower.includes('coming soon')) {
+        const cleanComingSoon = selectedLower.replace(' (coming soon)', '').trim();
+        return workerCityLower.includes(cleanComingSoon);
+      }
+
+      const matchesPrimary =
+        Boolean(workerAreaLower) &&
+        (workerAreaLower.includes(selectedLower) ||
+          selectedLower.includes(workerAreaLower) ||
+          workerAreaLower.includes('all areas') ||
+          workerAreaLower === 'deoria');
+
+      const matchesServiceable = workerServiceable.some(
+        (srvArea) =>
+          srvArea.includes(selectedLower) ||
+          selectedLower.includes(srvArea) ||
+          srvArea.includes('all areas') ||
+          srvArea === 'deoria'
+      );
+
+      return matchesPrimary || matchesServiceable || workerCityLower === selectedLower;
     });
   }, [workers, city, selectedCategory, catalogMode]);
 
   // Workers enriched with locality-to-locality distance info and sorted nearest-first
   const displayedWorkers = useMemo(() => {
+    const selectedLower = (city || '').toLowerCase().trim();
     const isAllAreas =
-      !city ||
-      city.toLowerCase().includes('all areas') ||
-      city.toLowerCase().includes('all deoria') ||
-      city.toLowerCase() === 'deoria';
+      !selectedLower ||
+      selectedLower.includes('all areas') ||
+      selectedLower.includes('all deoria') ||
+      selectedLower === 'deoria';
 
     const list = filteredWorkers.map((w) => {
-      const distInfo = getLocalityDistanceInfo(city, w.area || w.primary_area);
+      const distInfo = getLocalityDistanceInfo(city, w.primary_area || w.area);
       return { worker: w, distInfo };
     });
 

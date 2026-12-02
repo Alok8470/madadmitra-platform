@@ -84,10 +84,13 @@ export function getLocalityDistanceInfo(
     cleanCustomer.includes('all deoria') ||
     cleanCustomer === 'deoria';
 
+  const formatFallbackLabel = (area: string, clean: string) =>
+    clean === 'deoria' ? '📍 Deoria' : `📍 ${area}, Deoria`;
+
   if (isAllAreas) {
     return {
       distanceKm: null,
-      displayLabel: `📍 ${helperArea}, Deoria`,
+      displayLabel: formatFallbackLabel(helperArea, cleanHelper),
       isSameLocality: false,
     };
   }
@@ -113,7 +116,7 @@ export function getLocalityDistanceInfo(
   if (!customerCoords || !helperCoords) {
     return {
       distanceKm: null,
-      displayLabel: `📍 ${helperArea}, Deoria`,
+      displayLabel: formatFallbackLabel(helperArea, cleanHelper),
       isSameLocality: false,
     };
   }
@@ -418,10 +421,17 @@ export interface InitiateDispatchParams {
   bookingId?: string;
   serviceCategory: string;
   customerArea: string;
+  city?: string;
+  landmark?: string;
+  customerId?: string;
   customerName?: string;
   customerPhone?: string;
   address?: string;
   totalAmount?: number;
+  bookingDate?: string;
+  bookingTime?: string;
+  startJobOtp?: string;
+  endJobOtp?: string;
   customerLat?: number;
   customerLng?: number;
   rejectedHelperIds?: string[];
@@ -531,8 +541,11 @@ export async function initiateAutoDispatch(
       try {
         await supabase.from('bookings').upsert({
           id: bookingId,
+          customer_id: params.customerId || null,
           service: params.serviceCategory,
+          city: params.city || 'Deoria',
           area: params.customerArea,
+          landmark: params.landmark || '',
           address: params.address || `Residential address in ${params.customerArea}`,
           customer_name: params.customerName || 'Valued Customer',
           customer_phone: params.customerPhone || '',
@@ -546,8 +559,8 @@ export async function initiateAutoDispatch(
           rejected_helper_ids: rejectedHelperIds,
           assigned_helper_id: null,
           total_amount: params.totalAmount || candidate.pricePerVisit || 200,
-          booking_date: new Date().toISOString().split('T')[0],
-          booking_time: 'Immediate Express Dispatch',
+          booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
+          booking_time: params.bookingTime || 'Immediate Express Dispatch',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
@@ -627,8 +640,18 @@ export async function initiateAutoDispatch(
     try {
       await supabase.from('bookings').upsert({
         id: bookingId,
+        customer_id: params.customerId || null,
         service: params.serviceCategory,
+        city: params.city || 'Deoria',
         area: params.customerArea,
+        landmark: params.landmark || '',
+        address: params.address || `Residential address in ${params.customerArea}`,
+        customer_name: params.customerName || 'Valued Customer',
+        customer_phone: params.customerPhone || '',
+        preferred_helper_id: params.preferredHelperId || null,
+        total_amount: params.totalAmount || 200,
+        booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
+        booking_time: params.bookingTime || 'Immediate Express Dispatch',
         status: 'manual_needed',
         current_offer_helper_id: null,
         offer_expires_at: null,
@@ -684,13 +707,25 @@ export async function handleHelperDeclineOrTimeout(
   let serviceCategory = options?.serviceCategory || 'cook';
   let customerArea = options?.customerArea || 'Deoria';
   let rejectedIds = options?.existingRejectedIds || [];
+  let bookingMeta: {
+    customerId?: string;
+    customerName?: string;
+    customerPhone?: string;
+    address?: string;
+    landmark?: string;
+    city?: string;
+    totalAmount?: number;
+    bookingDate?: string;
+    bookingTime?: string;
+    preferredHelperId?: string;
+  } = {};
 
   // If Supabase is connected, retrieve real booking info if available
   if (isSupabaseConfigured && supabase) {
     try {
       const { data: b } = await supabase
         .from('bookings')
-        .select('service, area, rejected_helper_ids, attempt_count')
+        .select('service, area, city, landmark, address, customer_id, customer_name, customer_phone, total_amount, booking_date, booking_time, preferred_helper_id, rejected_helper_ids, attempt_count')
         .eq('id', bookingId)
         .maybeSingle();
 
@@ -700,6 +735,18 @@ export async function handleHelperDeclineOrTimeout(
         if (Array.isArray(b.rejected_helper_ids)) {
           rejectedIds = b.rejected_helper_ids;
         }
+        bookingMeta = {
+          customerId: b.customer_id || undefined,
+          customerName: b.customer_name || undefined,
+          customerPhone: b.customer_phone || undefined,
+          address: b.address || undefined,
+          landmark: b.landmark || undefined,
+          city: b.city || undefined,
+          totalAmount: b.total_amount ? Number(b.total_amount) : undefined,
+          bookingDate: b.booking_date || undefined,
+          bookingTime: b.booking_time || undefined,
+          preferredHelperId: b.preferred_helper_id || undefined,
+        };
       }
     } catch (err) {
       console.warn('Fetch booking on decline fallback:', err);
@@ -752,6 +799,7 @@ export async function handleHelperDeclineOrTimeout(
     bookingId,
     serviceCategory,
     customerArea,
+    ...bookingMeta,
     rejectedHelperIds: updatedRejected,
     localWorkers: options?.localWorkers,
   });
