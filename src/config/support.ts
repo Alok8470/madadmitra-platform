@@ -1,16 +1,26 @@
 /**
- * Centralized Deoria Customer & Partner Support contact details and lawful verification copy.
+ * Centralized Deoria Customer & Partner Support contact configuration and lawful verification copy.
+ * Update SUPPORT_CONFIG values in one place to change phone, WhatsApp, or email sitewide.
  */
-export const SUPPORT_WHATSAPP_NUMBER = '919800000000'; // Replace with live Deoria support WhatsApp number
-export const SUPPORT_PHONE_DISPLAY = '+91 98000 00000 (Deoria Support Placeholder)';
-export const SUPPORT_EMAIL = 'support@madadmitra.in';
-export const SUPPORT_HOURS = '8:00 AM – 8:00 PM IST (Deoria Desk)';
+export const SUPPORT_CONFIG = {
+  brandName: 'MadadMitra',
+  city: 'Deoria, Uttar Pradesh',
+  whatsappNumber: '919454000119',
+  phoneDisplay: '+91 94540 00119',
+  email: 'support@madadmitra.in',
+  hours: '8:00 AM – 8:00 PM IST (Deoria Desk)',
+} as const;
+
+export const SUPPORT_WHATSAPP_NUMBER = SUPPORT_CONFIG.whatsappNumber;
+export const SUPPORT_PHONE_DISPLAY = SUPPORT_CONFIG.phoneDisplay;
+export const SUPPORT_EMAIL = SUPPORT_CONFIG.email;
+export const SUPPORT_HOURS = SUPPORT_CONFIG.hours;
 
 export function getWhatsAppSupportUrl(customMessage?: string): string {
   const text =
     customMessage ||
     'Namaste MadadMitra Deoria Support, I need assistance with a booking or partner account.';
-  return `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${SUPPORT_CONFIG.whatsappNumber}?text=${encodeURIComponent(text)}`;
 }
 
 export const AADHAAR_VERIFICATION_SHORT =

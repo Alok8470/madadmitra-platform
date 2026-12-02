@@ -27,14 +27,13 @@ import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import NotifyDemandModal from './NotifyDemandModal';
-import CheckoutWizard from './CheckoutWizard';
 import RateCardCheckoutModal, { type ConfirmedRateCardDispatch } from './RateCardCheckoutModal';
 import type { AreaAvailabilityResult, ServiceId } from '../types';
 
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
 export default function CategoryPage() {
-  const { workers, city, selectedCategory, setView, setSelectedWorker, catalogMode, showToast } = useApp();
+  const { workers, city, selectedCategory, setView, setSelectedWorker, preferredHelper, setPreferredHelper, catalogMode, showToast } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
@@ -50,8 +49,6 @@ export default function CategoryPage() {
   const [confirmedDispatchData, setConfirmedDispatchData] = useState<ConfirmedRateCardDispatch | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
   const [showSurakshaModal, setShowSurakshaModal] = useState(false);
-  const [preferredWorker, setPreferredWorker] = useState<Worker | null>(null);
-  const [checkoutWorker, setCheckoutWorker] = useState<Worker | null>(null);
 
   // Area availability state
   const [areaAvailability, setAreaAvailability] = useState<AreaAvailabilityResult>({
@@ -98,6 +95,7 @@ export default function CategoryPage() {
       return {
         ...sku,
         displayPrice: sku.price,
+        originalPrice: undefined as number | undefined,
         unitSuffix: isSubscriptionCategory ? '/ visit' : '',
         displayBadge: sku.badge,
         guaranteeText: isRepairCategory ? '48-Hour Re-work Guarantee' : 'Pay After Work • Aadhaar-Verified',
@@ -106,30 +104,34 @@ export default function CategoryPage() {
     }
 
     if (freq === 'weekly') {
-      const weeklyPrice = Math.round(sku.price * 6);
+      const originalTotal = sku.price * 7;
+      const weeklyPrice = Math.round(originalTotal * 0.85);
       return {
         ...sku,
         displayPrice: weeklyPrice,
+        originalPrice: originalTotal,
         unitSuffix: '/ 7 days',
-        displayBadge: 'Weekly Pack (Save 15%)',
+        displayBadge: 'Weekly (-15%)',
         guaranteeText: '48-Hour Re-work & Support',
         displayDescription: isHi
-          ? 'लगातार 7 दिनों के लिए दैनिक सेवा पैकेज। शेड्यूल सहायता और आधार-सत्यापित मददगार के साथ।'
-          : 'Daily service for 7 consecutive days with consistent scheduled visits and direct Deoria support coordination.',
+          ? 'लगातार 7 दिनों के लिए दैनिक सेवा पैकेज (-15% छूट)। आधार-सत्यापित मददगार के साथ।'
+          : 'Daily service for 7 consecutive days (15% off daily rate) with Aadhaar-verified Deoria support.',
       };
     }
 
-    // Monthly (~20x daily rate: 25 days coverage, save ~35%)
-    const monthlyPrice = Math.round(sku.price * 20);
+    // Monthly (25 working days at 35% off)
+    const originalMonthly = sku.price * 25;
+    const monthlyPrice = Math.round(originalMonthly * 0.65);
     return {
       ...sku,
       displayPrice: monthlyPrice,
-      unitSuffix: '/ month',
-      displayBadge: 'Monthly Pass (Save ~35%)',
+      originalPrice: originalMonthly,
+      unitSuffix: '/ 25 days',
+      displayBadge: 'Monthly (-35%)',
       guaranteeText: '48-Hour Re-work & Direct Support',
       displayDescription: isHi
-        ? 'पूरे महीने की सदस्यता (25 कार्य दिवस)। आधार-सत्यापित मददगार और समय बदलने या सहायता के लिए सीधा सपोर्ट।'
-        : 'Full month subscription (25 working days) with an Aadhaar-verified helper and direct Deoria coordination support.',
+        ? 'पूरे महीने की सदस्यता (25 कार्य दिवस, 35% बचत)। आधार-सत्यापित मददगार और सीधा सपोर्ट।'
+        : 'Full month subscription (25 working days, 35% off daily rate) with an Aadhaar-verified helper.',
     };
   };
 
@@ -304,9 +306,14 @@ export default function CategoryPage() {
   };
 
   const handleRequestPreferredHelper = (worker: Worker) => {
-    setPreferredWorker(worker);
-    setCheckoutWorker(worker);
-    showToast(`Request Submitted — Preferred Helper Selected: ${worker.name}`, 'success');
+    setPreferredHelper(worker);
+    showToast(`✓ Preferred Helper Selected: ${worker.name}`, 'success');
+    if (totalCartCount > 0) {
+      setShowCartCheckout(true);
+    } else {
+      setActiveTab('rate_card');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (!categoryData) {
@@ -472,6 +479,27 @@ export default function CategoryPage() {
       {/* TAB 1: STANDARDIZED RATE CARD & MENU */}
       {activeTab === 'rate_card' && (
         <div className="space-y-4">
+          {preferredHelper && preferredHelper.service === selectedCategory && (
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span className="font-extrabold text-emerald-950 truncate">
+                  ✓ Preferred Helper Selected: {preferredHelper.name}
+                </span>
+                <span className="text-[11px] text-emerald-700 font-semibold hidden sm:inline">
+                  • Add tasks below (from ₹{categoryData.startingPrice})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreferredHelper(null)}
+                className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0 cursor-pointer"
+              >
+                Clear Helper
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-black text-slate-950">
@@ -480,35 +508,35 @@ export default function CategoryPage() {
               <p className="text-xs text-slate-500">
                 {isHi
                   ? 'पहले से तय दरें। कोई गुप्त शुल्क या घर पहुँचकर मोलभाव नहीं।'
-                  : 'Upfront prices down to the rupee. No on-site haggling or surprise extra charges.'}
+                  : 'Upfront task prices starting from ₹119. No hourly ambiguity or on-site haggling.'}
               </p>
             </div>
 
-            {/* Subscription Frequency Selector for Cooking & Cleaning ONLY */}
+            {/* Compact Single-Row Segmented Frequency Selector (1x / Weekly -15% / Monthly -35%) */}
             {isSubscriptionCategory && (
-              <div className="p-1 bg-slate-100 rounded-2xl flex flex-wrap items-center gap-1 border border-slate-200 self-start sm:self-auto w-full sm:w-auto">
+              <div className="p-1 bg-slate-100 rounded-2xl grid grid-cols-3 items-center gap-1 border border-slate-200 self-start sm:self-auto w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('one_time')}
-                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${
+                  className={`py-1.5 px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center cursor-pointer ${
                     planFrequency === 'one_time'
                       ? 'bg-white text-slate-950 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {isHi ? 'एक बार' : 'One-Time'}
+                  {isHi ? '1x' : '1x'}
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('weekly')}
-                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                  className={`py-1.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer ${
                     planFrequency === 'weekly'
                       ? 'bg-brand-600 text-white shadow-soft'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <span>{isHi ? 'साप्ताहिक' : 'Weekly'}<span className="hidden sm:inline">{isHi ? ' (7 दिन)' : ' (7 Days)'}</span></span>
-                  <span className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                  <span>{isHi ? 'Weekly' : 'Weekly'}</span>
+                  <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded-full whitespace-nowrap ${
                     planFrequency === 'weekly' ? 'bg-amber-300 text-slate-950' : 'bg-emerald-100 text-emerald-800'
                   }`}>
                     -15%
@@ -517,14 +545,14 @@ export default function CategoryPage() {
                 <button
                   type="button"
                   onClick={() => handlePlanFrequencyChange('monthly')}
-                  className={`flex-1 sm:flex-initial py-1.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                  className={`py-1.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer ${
                     planFrequency === 'monthly'
                       ? 'bg-brand-600 text-white shadow-soft'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <span>{isHi ? 'मासिक' : 'Monthly'}<span className="hidden sm:inline">{isHi ? ' (25 दिन)' : ' (25 Days)'}</span></span>
-                  <span className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                  <span>{isHi ? 'Monthly' : 'Monthly'}</span>
+                  <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded-full whitespace-nowrap ${
                     planFrequency === 'monthly' ? 'bg-amber-300 text-slate-950' : 'bg-emerald-100 text-emerald-800'
                   }`}>
                     -35%
@@ -568,6 +596,11 @@ export default function CategoryPage() {
                       </div>
 
                       <div className="text-right shrink-0">
+                        {adjustedSku.originalPrice && (
+                          <span className="block text-[11px] text-slate-400 line-through font-bold">
+                            ₹{adjustedSku.originalPrice}
+                          </span>
+                        )}
                         <span className="font-display text-2xl font-black text-slate-950">
                           ₹{adjustedSku.displayPrice}
                         </span>
@@ -786,9 +819,9 @@ export default function CategoryPage() {
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                       <div>
                         <span className="text-[10px] text-slate-400 uppercase font-bold block">
-                          {isRepairCategory ? 'Visiting Charge' : 'Initial Visit Fee'}
+                          Task Rate Card
                         </span>
-                        <span className="font-extrabold text-slate-900 text-sm">₹{w.pricePerVisit}</span>
+                        <span className="font-extrabold text-slate-900 text-sm">From ₹{categoryData.startingPrice}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
@@ -951,7 +984,7 @@ export default function CategoryPage() {
       <RateCardCheckoutModal
         open={showCartCheckout}
         onClose={() => setShowCartCheckout(false)}
-        serviceId={(selectedCategory || 'cook') as ServiceId}
+        serviceId={(selectedCategory || 'cleaner') as ServiceId}
         serviceTitle={categoryData.title}
         isSubscriptionCategory={isSubscriptionCategory}
         planFrequency={planFrequency}
@@ -964,6 +997,8 @@ export default function CategoryPage() {
         selectedParts={selectedParts}
         onAddPart={handleAddPart}
         onRemovePart={handleRemovePart}
+        preferredHelper={preferredHelper}
+        onClearPreferredHelper={() => setPreferredHelper(null)}
         onDispatchConfirmed={(result) => {
           setShowCartCheckout(false);
           setConfirmedDispatchData(result);
@@ -979,25 +1014,25 @@ export default function CategoryPage() {
           open={showRadarModal}
           onClose={() => {
             setShowRadarModal(false);
-            setPreferredWorker(null);
+            setPreferredHelper(null);
             setConfirmedDispatchData(null);
           }}
           serviceName={categoryData.title}
           serviceCategory={selectedCategory || undefined}
-          areaName={confirmedDispatchData?.areaName || preferredWorker?.area || city}
+          areaName={confirmedDispatchData?.areaName || preferredHelper?.area || city}
           serviceAmount={
             confirmedDispatchData?.servicesTotal ??
-            (serviceCartSubtotal > 0 ? serviceCartSubtotal : (preferredWorker?.pricePerVisit || 199))
+            (serviceCartSubtotal > 0 ? serviceCartSubtotal : categoryData.startingPrice)
           }
           platformFee={
             confirmedDispatchData?.platformFee ??
-            (cartPlatformFee > 0 ? cartPlatformFee : getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan))
+            (cartPlatformFee > 0 ? cartPlatformFee : getPlatformFee(categoryData.startingPrice, false, isMonthlyPlan))
           }
           totalBill={
             confirmedDispatchData?.totalAmount ??
-            (grandTotal > 0 ? grandTotal : ((preferredWorker?.pricePerVisit || 199) + getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan)))
+            (grandTotal > 0 ? grandTotal : (categoryData.startingPrice + getPlatformFee(categoryData.startingPrice, false, isMonthlyPlan)))
           }
-          preferredHelper={preferredWorker}
+          preferredHelper={preferredHelper}
           initialDispatchResult={confirmedDispatchData?.dispatchResult || null}
         />
       )}
@@ -1018,19 +1053,6 @@ export default function CategoryPage() {
         city={areaAvailability.checkedCity}
         serviceCategory={selectedCategory}
       />
-
-      {/* CHECKOUT WIZARD MODAL FOR PREFERRED HELPER */}
-      {checkoutWorker && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-center items-end sm:items-center p-0 sm:p-4 animate-fade-in">
-          <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-elevated border border-slate-100 max-h-[90dvh] flex flex-col overflow-hidden">
-            <CheckoutWizard
-              worker={checkoutWorker}
-              plan="daily"
-              onClose={() => setCheckoutWorker(null)}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

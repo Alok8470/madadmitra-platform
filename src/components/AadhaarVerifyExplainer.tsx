@@ -3,9 +3,7 @@ import { HelpCircle, MessageCircle, Mail, Phone, ShieldCheck } from 'lucide-reac
 import {
   AADHAAR_VERIFICATION_EXPLAINER,
   AADHAAR_VERIFICATION_EXPLAINER_HI,
-  SUPPORT_EMAIL,
-  SUPPORT_HOURS,
-  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_CONFIG,
   getWhatsAppSupportUrl,
 } from '../config/support';
 
@@ -92,20 +90,20 @@ export function SupportContactCard({
           <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
             <a
-              href={`tel:${SUPPORT_PHONE_DISPLAY.replace(/[^+\d]/g, '')}`}
+              href={`tel:${SUPPORT_CONFIG.phoneDisplay.replace(/[^+\d]/g, '')}`}
               className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
             >
               <Phone className="h-3 w-3 text-brand-600 shrink-0" />
-              <span>{SUPPORT_PHONE_DISPLAY}</span>
+              <span>{SUPPORT_CONFIG.phoneDisplay}</span>
             </a>
             <a
-              href={`mailto:${SUPPORT_EMAIL}`}
+              href={`mailto:${SUPPORT_CONFIG.email}`}
               className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
             >
               <Mail className="h-3 w-3 text-brand-600 shrink-0" />
-              <span>{SUPPORT_EMAIL} (Placeholder)</span>
+              <span>{SUPPORT_CONFIG.email}</span>
             </a>
-            <span className="text-slate-400">• {SUPPORT_HOURS}</span>
+            <span className="text-slate-400">• {SUPPORT_CONFIG.hours}</span>
           </div>
         </div>
 

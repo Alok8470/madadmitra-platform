@@ -42,6 +42,8 @@ interface AppState {
   setView: (v: View) => void;
   selectedWorker: Worker | null;
   setSelectedWorker: (w: Worker | null) => void;
+  preferredHelper: Worker | null;
+  setPreferredHelper: (w: Worker | null) => void;
   selectedCategory: string | null;
   setSelectedCategory: (c: string | null) => void;
   workers: Worker[];
@@ -116,6 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState<string>('Deoria (All Areas)');
   const [view, setViewState] = useState<View>(getViewFromPathname);
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
+  const [preferredHelper, setPreferredHelper] = useState<Worker | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [workers, setWorkers] = useState<Worker[]>(getInitialWorkers);
   const [catalogMode, setCatalogModeState] = useState<CatalogMode>(getInitialCatalogMode);
@@ -912,6 +915,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setView,
       selectedWorker,
       setSelectedWorker,
+      preferredHelper,
+      setPreferredHelper,
       selectedCategory,
       setSelectedCategory,
       workers,
@@ -953,6 +958,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       city,
       view,
       selectedWorker,
+      preferredHelper,
+      selectedCategory,
       workers,
       bookings,
       freeBookingsLeft,

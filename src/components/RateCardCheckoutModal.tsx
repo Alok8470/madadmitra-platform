@@ -23,7 +23,7 @@ import {
 } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
-import type { Booking, HardwarePartItem, ServiceId, UserProfile } from '../types';
+import type { Booking, HardwarePartItem, ServiceId, UserProfile, Worker } from '../types';
 
 export type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
@@ -59,6 +59,8 @@ interface Props {
   selectedParts: Record<string, number>;
   onAddPart: (id: string) => void;
   onRemovePart: (id: string) => void;
+  preferredHelper?: Worker | null;
+  onClearPreferredHelper?: () => void;
   onDispatchConfirmed: (result: ConfirmedRateCardDispatch) => void;
 }
 
@@ -98,6 +100,8 @@ export default function RateCardCheckoutModal({
   selectedParts,
   onAddPart,
   onRemovePart,
+  preferredHelper,
+  onClearPreferredHelper,
   onDispatchConfirmed,
 }: Props) {
   const { currentUser, workers, bookings, addBooking, openAuthModal, showToast } = useApp();
@@ -253,6 +257,7 @@ export default function RateCardCheckoutModal({
     const itemizedNotes = [
       ...addedSkuItems.map((x) => `${x.sku.title} ×${x.qty} (${FREQUENCY_LABELS[planFrequency]})`),
       ...addedPartItems.map((x) => `${x.part.name} ×${x.qty}`),
+      ...(preferredHelper ? [`Preferred Helper: ${preferredHelper.name}`] : []),
       isPromoApplied
         ? `₹0 Booking Fee Today (${LAUNCH_PROMO_CODE})`
         : `Booking Fee Paid Online (${paymentRef})`,
@@ -283,6 +288,7 @@ export default function RateCardCheckoutModal({
       startJobOtp: startOtp,
       endJobOtp: endOtp,
       localWorkers: workers,
+      preferredHelperId: preferredHelper?.id,
     });
 
     const newBooking: Booking = {
@@ -291,9 +297,10 @@ export default function RateCardCheckoutModal({
       customerId: currentUser.id,
       customerName: currentUser.fullName || 'Valued Customer',
       customerPhone: currentUser.phone || '',
-      workerName: 'Assigning Helper...',
+      workerName: preferredHelper ? `Assigning ${preferredHelper.name}...` : 'Assigning Helper...',
       workerId: '',
       workerPhone: '',
+      preferred_helper_id: preferredHelper?.id || null,
       service: serviceId,
       date: 'Today',
       time: isEmergency ? 'Priority Emergency Dispatch' : 'Standard Local Dispatch',
@@ -361,6 +368,29 @@ export default function RateCardCheckoutModal({
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {/* Preferred Helper Pill */}
+            {preferredHelper && (
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-emerald-900 truncate">
+                    ✓ Preferred Helper Selected: {preferredHelper.name}
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-emerald-700 shrink-0">
+                    • {preferredHelper.area}
+                  </span>
+                </div>
+                {onClearPreferredHelper && (
+                  <button
+                    type="button"
+                    onClick={onClearPreferredHelper}
+                    className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0 cursor-pointer"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Login Gate Notice when signed out */}
             {!currentUser && (
