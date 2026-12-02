@@ -1,6 +1,6 @@
 {
   "short_name": "MadadMitra",
-  "name": "MadadMitra — Trusted Household Helpers",
+  "name": "MadadMitra — Verified Helpers in Deoria",
   "icons": [
     {
       "src": "/vite.svg",
@@ -14,5 +14,5 @@
   "theme_color": "#1d4ed8",
   "display": "standalone",
   "orientation": "portrait",
-  "description": "Book verified cooks, cleaners, electricians and domestic helpers at just ₹10 platform fee."
+  "description": "Book Aadhaar-verified maids, cooks, cleaners, electricians, plumbers & carpenters in Deoria. Booking fee from ₹29; pay service charge directly to the helper."
 }

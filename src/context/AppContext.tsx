@@ -103,6 +103,7 @@ function getViewFromPathname(): View {
   if (path === 'admin') return 'admin';
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
+  if (path === 'wallet') return 'wallet';
   if (path === 'reset-password') return 'reset-password';
   if (path === 'profile') return 'profile';
   return 'home';
