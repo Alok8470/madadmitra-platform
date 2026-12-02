@@ -24,9 +24,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SERVICES, SERVICE_LABELS, TESTIMONIALS, type ServiceId } from '../data/mockData';
+import { SERVICES, SERVICE_LABELS, type ServiceId } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
-import SavingsCalculator from './SavingsCalculator';
 import SOSBookingModal from './SOSBookingModal';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
 import NotifyDemandModal from './NotifyDemandModal';
@@ -268,8 +267,8 @@ export default function Homepage() {
     const items = [
       {
         icon: ShieldCheck,
-        value: '100%',
-        label: isHi ? 'आधार सत्यापित' : 'Aadhaar Verified',
+        value: isHi ? 'आधार' : 'Aadhaar',
+        label: isHi ? 'हर मददगार सत्यापित' : 'Verified helpers',
         color: 'text-emerald-700',
         bg: 'bg-emerald-50 border border-emerald-200/70',
       },
@@ -537,7 +536,7 @@ export default function Homepage() {
               </div>
               <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
                 <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
-                <p className="text-[11px] font-semibold text-slate-600">Live in Deoria, Eastern UP</p>
+                <p className="text-[11px] font-semibold text-slate-600">Serving Deoria colonies</p>
               </div>
             </div>
 
@@ -793,10 +792,10 @@ export default function Homepage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'आधार सत्यापित' : 'Aadhaar Verified', desc: isHi ? 'आधार केवाईसी व स्थानीय पहचान' : 'Aadhaar KYC & local reference' },
-            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से बुकिंग शुल्क' : 'Booking fee from ₹29', desc: isHi ? 'मददगार को सेवा शुल्क का 100% मिलता है' : 'Your helper keeps 100% of service charge' },
-            { icon: AlertCircle,color: 'text-emerald-600',bg:'bg-emerald-50',title: isHi ? 'अनुपस्थिति गारंटी' : 'Absence Guarantee',  desc: isHi ? 'बदल या रिफंड — तुरंत' : 'Instant backup or full refund' },
-            { icon: ShieldCheck,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? 'OTP के बाद भुगतान' : 'Pay After Service',   desc: isHi ? 'OTP सत्यापन पर ही भुगतान' : 'Pay only after OTP verification' },
+            { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-Verified Helpers', desc: isHi ? 'हर मददगार आधार केवाईसी से सत्यापित है' : 'Every helper is Aadhaar-verified before onboarding' },
+            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से बुकिंग शुल्क' : 'Booking fee from ₹29', desc: isHi ? 'मददगार को सेवा शुल्क का 100% मिलता है' : 'Your helper keeps 100% of the service charge' },
+            { icon: ShieldCheck,color: 'text-emerald-600',bg:'bg-emerald-50',title: isHi ? '48-घंटे री-वर्क गारंटी' : '48-Hour Re-work Guarantee',  desc: isHi ? '48 घंटे के भीतर समस्या पर री-वर्क सहायता' : 'Re-work coordination if an issue recurs within 48 hrs' },
+            { icon: CheckCircle2,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? 'काम के बाद भुगतान' : 'Pay After Work',   desc: isHi ? 'नकद या सीधे मददगार के UPI पर भुगतान' : 'Pay service charge via Cash or direct UPI to helper' },
           ].map((g) => {
             const Icon = g.icon;
             return (
@@ -910,62 +909,58 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ COMPARISON ════════════════ */}
+      {/* ════════════════ HOW MADADMITRA WORKS DIFFERENTLY ════════════════ */}
       <UrbanCompanyComparison />
 
-      {/* ════════════════ SAVINGS CALCULATOR ════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <SavingsCalculator />
-      </section>
-
-      {/* ════════════════ TESTIMONIALS ════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="text-center mb-6">
-          <span className="badge bg-amber-100 text-amber-900 font-extrabold text-[10px] uppercase px-3 py-1 mb-2">
-            {isHi ? 'ग्राहक कहानियां' : 'Customer Stories'}
-          </span>
-          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-            {isHi ? 'देवरिया व पूर्वी UP के परिवार' : 'Trusted by Families Across Eastern UP'}
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            {isHi
-              ? 'राघव नगर, सिविल लाइंस, बहतपार रानी और सलेमपुर से समीक्षाएं'
-              : 'Reviews from Raghav Nagar, Civil Lines, Bhatpar Rani & Salempur'}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {TESTIMONIALS.map((t) => (
-            <div key={t.id} className="card p-5 flex flex-col justify-between border border-slate-200/80 hover:shadow-card transition-all rounded-2xl">
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-0.5 text-amber-500">
-                    {[...Array(t.rating)].map((_, i) => (
-                      <Star key={i} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    ))}
-                  </div>
-                  <span className="text-[10px] font-semibold text-slate-400">{t.date}</span>
-                </div>
-                <p className="mt-3 text-xs text-slate-600 leading-relaxed italic">
-                  "{t.text}"
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-brand-100 text-brand-700 font-black text-sm grid place-items-center shrink-0">
-                  {t.author.charAt(0)}
-                </div>
-                <div>
-                  <p className="font-bold text-slate-900 text-xs flex items-center gap-1">
-                    {t.author}
-                    {t.verifiedCustomer && <BadgeCheck className="h-3.5 w-3.5 text-brand-600" />}
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    {t.locality}, {t.city} • <span className="font-semibold text-brand-700">{t.serviceType}</span>
-                  </p>
-                </div>
+      {/* ════════════════ DEORIA EARLY LAUNCH NEIGHBOURHOOD CARD ════════════════ */}
+      <section className="mx-auto max-w-6xl px-4 mt-4 w-full min-w-0">
+        <div className="rounded-3xl border border-brand-200/80 bg-gradient-to-br from-brand-50 via-white to-emerald-50/60 p-5 sm:p-8 shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 text-brand-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
+                <MapPin className="h-3 w-3 text-brand-600" />
+                {isHi ? 'देवरिया अर्ली लॉन्च • अपनों के लिए' : 'Deoria Early Launch • Built for Our Neighbours'}
+              </span>
+              <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900 mt-2.5 leading-snug">
+                {isHi
+                  ? 'राघव नगर, सिविल लाइंस और भटवलिया से देवरिया के घरों के लिए शुरू'
+                  : 'Serving Early Households in Deoria — Starting with Our Own Neighbours'}
+              </h2>
+              <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isHi
+                  ? 'हम देवरिया (राघव नगर, सिविल लाइंस, भटवलिया व आसपास की कॉलोनियों) में आधार-सत्यापित मददगारों को पारदर्शी दरों पर जोड़ रहे हैं। पहली सेवा बुक करें और बुकिंग के बाद अपनी वास्तविक समीक्षा साझा करें।'
+                  : 'We are launching across Raghav Nagar, Civil Lines, Bhatwaliya, and nearby Deoria colonies with fixed rate cards and Aadhaar-verified local helpers. Book a service and share verified post-booking feedback in My Bookings to help neighbours hire with confidence.'}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600">
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Raghav Nagar</span>
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Civil Lines</span>
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Bhatwaliya</span>
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Subhash Chowk &amp; nearby colonies</span>
               </div>
             </div>
-          ))}
+
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('services');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="btn-primary py-3 px-5 text-xs sm:text-sm font-bold rounded-xl shadow-soft inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <span>{isHi ? 'देवरिया में सेवा बुक करें' : 'Try a Service in Deoria'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('bookings')}
+                className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-2.5 px-4 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Star className="h-3.5 w-3.5 text-amber-500" />
+                <span>{isHi ? 'बुकिंग के बाद समीक्षा दें' : 'Rate After Your Booking'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 

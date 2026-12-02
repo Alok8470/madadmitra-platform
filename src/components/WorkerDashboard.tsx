@@ -130,7 +130,7 @@ export default function WorkerDashboard() {
             </div>
             <div>
               <h3 className="font-display font-bold text-emerald-950 text-base">
-                {isHi ? '100% सरकारी पहचान एवं दुकानदार गारंटी' : '100% Verified Identity & Nodal Merchant Vouching'}
+                {isHi ? 'आधार-सत्यापित पहचान व स्थानीय भरोसा' : 'Aadhaar-Verified Identity & Local Onboarding'}
               </h3>
               <p className="mt-1 text-xs text-emerald-800 leading-relaxed">
                 {isHi
@@ -900,7 +900,7 @@ export default function WorkerDashboard() {
             </h3>
           </div>
           <span className="badge bg-emerald-600 text-white font-bold text-[10px] tracking-wide">
-            {isHi ? '100% सत्यापित' : '100% VERIFIED'}
+            {isHi ? 'आधार सत्यापित' : 'AADHAAR VERIFIED'}
           </span>
         </div>
 

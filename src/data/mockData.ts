@@ -163,41 +163,8 @@ export const SERVICE_LABELS: Record<ServiceId, string> = {
   'tag-team': 'Tag-Team Combo (2 Helpers)',
 };
 
-export const TESTIMONIALS: Testimonial[] = [
-  {
-    id: 't1',
-    author: 'Pooja Singhal',
-    locality: 'Raghav Nagar',
-    city: 'Deoria',
-    rating: 5,
-    serviceType: 'Cook Service',
-    text: 'Our cook arrived right on time and prepared soft rotis and fresh dal-sabzi for our family. Just ₹29 Suraksha fee with 0% commission vs paying ₹2,000 broker commission was unbelievable!',
-    date: '2 days ago',
-    verifiedCustomer: true,
-  },
-  {
-    id: 't2',
-    author: 'Vikramaditya Roy',
-    locality: 'Civil Lines',
-    city: 'Deoria',
-    rating: 5,
-    serviceType: 'Maid & Deep Cleaning',
-    text: 'Our regular maid went on emergency leave during festivals. Booked a verified helper on MadadMitra at 8:30 AM and she arrived by 9:15 AM. Absolute lifesaver.',
-    date: 'Last week',
-    verifiedCustomer: true,
-  },
-  {
-    id: 't3',
-    author: 'Dr. Anjali Agarwal',
-    locality: 'Salempur',
-    city: 'Deoria',
-    rating: 5,
-    serviceType: 'Monthly Cook Contract',
-    text: 'The best part is their absence guarantee. When our regular cook was unwell, MadadMitra dispatched a substitute cook without asking for extra money.',
-    date: '3 days ago',
-    verifiedCustomer: true,
-  },
-];
+// No fabricated testimonials. Verified customer feedback comes from live completed bookings.
+export const TESTIMONIALS: Testimonial[] = [];
 
 // STANDARDIZED RATE CARD MENU (BEATS URBAN COMPANY TRANSPARENCY)
 import type { ServiceItemSKU, HardwarePartItem } from '../types';

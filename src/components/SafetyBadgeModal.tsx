@@ -75,29 +75,29 @@ export default function SafetyBadgeModal({ open, onClose, worker }: SafetyBadgeM
           </div>
         </div>
 
-        {/* Safety Guarantees list */}
+          {/* Safety Guarantees list */}
         <div className="space-y-2 text-xs text-slate-600">
           <div className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
             <UserCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800">Physical In-Person Verification: </span>
-              Our field manager personally met {worker.name} and verified their residence proof.
+              <span className="font-bold text-slate-800">Aadhaar-Verified Partner: </span>
+              Every helper is Aadhaar-verified before onboarding in {worker.city || 'Deoria'}.
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
             <Award className="h-4 w-4 text-brand-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800">₹10,000 Property Damage Cover: </span>
-              All bookings are insured against accidental household breakage during service.
+              <span className="font-bold text-slate-800">48-Hour Re-work Guarantee: </span>
+              If an issue from the completed job recurs within 48 hours, request re-work support from My Bookings.
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
             <Lock className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800">OTP Protected Service Start: </span>
-              The worker can only begin work once you verify their presence and share your OTP.
+              <span className="font-bold text-slate-800">Pay Service Charge After Work: </span>
+              Share your start OTP on arrival and pay the service charge directly to the helper (Cash or UPI) after work.
             </div>
           </div>
         </div>

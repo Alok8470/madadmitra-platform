@@ -394,12 +394,12 @@ export default function BookingsView() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => {
-                          alert(`Re-work Warranty Claim Raised for ${b.bookingCode || 'MM-JOB'}! A senior technician from ${b.area} will revisit within 24 hours at ₹0 charge under Madad Suraksha.`);
+                          alert(`48-Hour Re-work Support request raised for ${b.bookingCode || 'MM-JOB'} in ${b.area}. Our Deoria team will coordinate re-work with your helper.`);
                         }}
                         className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100 font-bold"
                       >
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                        <span>Claim 7-Day Free Re-work</span>
+                        <span>Request 48-Hour Re-work Support</span>
                       </button>
 
                       {ratedBookings[b.id] ? (

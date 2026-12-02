@@ -99,7 +99,7 @@ export default function CategoryPage() {
         displayPrice: sku.price,
         unitSuffix: isSubscriptionCategory ? '/ visit' : '',
         displayBadge: sku.badge,
-        guaranteeText: isRepairCategory ? '7-Day Rework Guarantee' : '100% Satisfaction Guarantee',
+        guaranteeText: isRepairCategory ? '48-Hour Re-work Guarantee' : 'Pay After Work • Aadhaar-Verified',
         displayDescription: isHi ? sku.descriptionHi : sku.description,
       };
     }
@@ -111,10 +111,10 @@ export default function CategoryPage() {
         displayPrice: weeklyPrice,
         unitSuffix: '/ 7 days',
         displayBadge: 'Weekly Pack (Save 15%)',
-        guaranteeText: 'Substitute Backup Guarantee',
+        guaranteeText: '48-Hour Re-work & Support',
         displayDescription: isHi
-          ? 'लगातार 7 दिनों के लिए दैनिक सेवा पैकेज। अनुपस्थिति पर निःशुल्क वैकल्पिक सहायक।'
-          : 'Daily service for 7 consecutive days. Includes substitute helper backup if your primary helper is on leave.',
+          ? 'लगातार 7 दिनों के लिए दैनिक सेवा पैकेज। शेड्यूल सहायता और आधार-सत्यापित मददगार के साथ।'
+          : 'Daily service for 7 consecutive days with consistent scheduled visits and direct Deoria support coordination.',
       };
     }
 
@@ -125,10 +125,10 @@ export default function CategoryPage() {
       displayPrice: monthlyPrice,
       unitSuffix: '/ month',
       displayBadge: 'Monthly Pass (Save ~35%)',
-      guaranteeText: 'Free Replacement & Backup Guarantee',
+      guaranteeText: '48-Hour Re-work & Direct Support',
       displayDescription: isHi
-        ? 'पूरे महीने की सदस्यता (25 कार्य दिवस)। समर्पित सत्यापित सहायक और छुट्टी के दिनों में निःशुल्क बैकअप।'
-        : 'Full month subscription (25 working days). Dedicated verified helper with guaranteed free replacements on leave days.',
+        ? 'पूरे महीने की सदस्यता (25 कार्य दिवस)। आधार-सत्यापित मददगार और समय बदलने या सहायता के लिए सीधा सपोर्ट।'
+        : 'Full month subscription (25 working days) with an Aadhaar-verified helper and direct Deoria coordination support.',
     };
   };
 
@@ -358,9 +358,7 @@ export default function CategoryPage() {
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-xs font-bold text-white border border-white/25">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-              {isRepairCategory
-                ? (isHi ? '100% स्थानीय हार्डवेयर गारंटी' : 'Vouched by Local Hardware Partner')
-                : (isHi ? '100% पृष्ठभूमि सत्यापित' : 'Verified Domestic Helper')}
+              {isHi ? 'हर मददगार आधार-सत्यापित' : 'Every helper is Aadhaar-verified'}
             </span>
           </div>
           <h1 className="font-display text-xl sm:text-4xl font-black tracking-tight text-white">
@@ -368,12 +366,8 @@ export default function CategoryPage() {
           </h1>
           <p className="mt-2 text-white/90 text-xs sm:text-sm leading-relaxed font-medium">
             {isHi
-              ? (isRepairCategory
-                  ? 'बिना किसी ऑन-साइट मोलभाव के पारदर्शी दरें। 0% कमीशन पर प्रमाणित स्थानीय कारीगर।'
-                  : 'बिना किसी ऑन-साइट मोलभाव के पारदर्शी दरें। 100% आधार सत्यापित एवं प्रशिक्षित घरेलू सहायक।')
-              : (isRepairCategory
-                  ? 'Standardized rate card with zero on-site haggling. 100% verified technicians backed by neighborhood store guarantees.'
-                  : 'Standardized rate card with zero on-site haggling. 100% background-verified professionals for your home.')}
+              ? 'तय अग्रिम दरें, हर मददगार आधार-सत्यापित, और काम के बाद सीधे मददगार को भुगतान (0% कमीशन)।'
+              : 'Fixed upfront rate card with zero on-site haggling. Every helper is Aadhaar-verified, with 48-Hour Re-work Guarantee and pay after work.'}
           </p>
         </div>
       </div>
@@ -692,7 +686,7 @@ export default function CategoryPage() {
               {isRepairCategory ? `Verified ${categoryData.title}s` : `Verified ${categoryData.title} Helpers`} in {city} ({displayedWorkers.length})
             </h2>
             <span className="badge bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
-              100% UIDAI KYC
+              Aadhaar Verified
             </span>
           </div>
 

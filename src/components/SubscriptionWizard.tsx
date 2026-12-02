@@ -258,15 +258,15 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
             <ul className="text-[11px] text-emerald-900 space-y-1 list-disc list-inside">
               {isHi ? (
                 <>
-                  <li>यदि {worker.name} किसी दिन बिना पूर्व सूचना अनुपस्थित रहती हैं, तो आपके वॉलेट में <strong>₹100 स्वतः रिफंड</strong> होगा।</li>
-                  <li>अचानक छुट्टी पर 45 मिनट के भीतर उसी वार्ड से <strong>मुफ़्त बैकअप हेल्पर</strong> भेजा जाएगा।</li>
-                  <li>पहले 7 दिनों में किसी भी समय असंतुष्ट होने पर 100% शेष राशि रिफंड।</li>
+                  <li>हर मददगार आधार-सत्यापित है — काम से पहले स्पष्ट समय और शुल्क।</li>
+                  <li>किसी भी काम की समस्या पर 48-घंटे की री-वर्क गारंटी।</li>
+                  <li>सेवा शुल्क सीधे मददगार को नकद या UPI से दें (0% कमीशन)।</li>
                 </>
               ) : (
                 <>
-                  <li>If {worker.name} is absent without notice, <strong>₹100 is automatically refunded</strong> to your wallet.</li>
-                  <li>Free verified replacement helper dispatched within 45 minutes on emergency leave.</li>
-                  <li>Cancel anytime within the first 7 days for a 100% pro-rata refund.</li>
+                  <li>Every helper is Aadhaar-verified with clear daily visit timings.</li>
+                  <li>48-Hour Re-work Guarantee and Deoria support coordination.</li>
+                  <li>Pay service charge directly to your helper via Cash or UPI (0% commission).</li>
                 </>
               )}
             </ul>
@@ -429,33 +429,33 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
               </div>
             </div>
 
-            {/* Core Contract Protections */}
+            {/* Core Operational Commitments */}
             <div className="space-y-2 text-xs text-slate-700">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>
-                  <strong>{isHi ? 'अनुपस्थिति रिफंड:' : 'Absence Wallet Refund:'}</strong>{' '}
+                  <strong>{isHi ? 'आधार-सत्यापित मददगार:' : 'Aadhaar-Verified Helper:'}</strong>{' '}
                   {isHi
-                    ? 'किसी भी दिन ना आने पर ₹100 सीधा आपके वॉलेट में वापस।'
-                    : 'Auto ₹100 refund credited directly to your wallet for any missed day.'}
+                    ? 'हर मददगार आधार केवाईसी से सत्यापित है।'
+                    : 'Every helper is Aadhaar-verified before onboarding.'}
                 </span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                 <RefreshCw className="h-4 w-4 text-brand-600 shrink-0" />
                 <span>
-                  <strong>{isHi ? 'मुफ़्त बैकअप हेल्पर:' : 'Free Backup Dispatch:'}</strong>{' '}
+                  <strong>{isHi ? '48-घंटे री-वर्क गारंटी:' : '48-Hour Re-work Guarantee:'}</strong>{' '}
                   {isHi
-                    ? 'हेल्पर के अस्वस्थ होने पर 45 मिनट में दूसरा साथी उपलब्ध।'
-                    : 'Instant verified replacement dispatched within 45 mins if helper is on leave.'}
+                    ? '48 घंटे के भीतर समस्या होने पर री-वर्क सहायता समन्वय।'
+                    : 'Raise a re-work coordination request within 48 hours of service.'}
                 </span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                 <ShieldCheck className="h-4 w-4 text-purple-600 shrink-0" />
                 <span>
-                  <strong>{isHi ? '7-दिवसीय ट्रायल गारंटी:' : '7-Day Trial Guarantee:'}</strong>{' '}
+                  <strong>{isHi ? 'काम के बाद भुगतान:' : 'Pay After Work:'}</strong>{' '}
                   {isHi
-                    ? 'पसंद ना आने पर कभी भी रद्द करें, 100% शेष राशि वापस।'
-                    : 'Cancel anytime in the first 7 days for a 100% pro-rata refund with zero penalty.'}
+                    ? 'सेवा शुल्क सीधे मददगार को नकद या UPI से दें (0% कमीशन)।'
+                    : 'Pay the service charge directly to your helper via Cash or UPI with 0% commission.'}
                 </span>
               </div>
             </div>
