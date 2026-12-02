@@ -9,6 +9,8 @@ import {
   Zap,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ChefHat,
   Sparkles,
   Wrench,
@@ -20,6 +22,8 @@ import {
   ArrowRight,
   Tag,
   Bell,
+  HelpCircle,
+  Briefcase,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -50,11 +54,11 @@ const OFFER_BANNERS = [
   {
     id: 'b2',
     bg: 'from-emerald-600 via-teal-600 to-cyan-700',
-    icon: '👨‍🍳',
-    label: 'DAILY MEAL PLAN',
-    title: 'Monthly Cook Package at ₹3,499',
-    subtitle: '25 visits/month — fresh North Indian meals, zero commission to your cook',
-    cta: 'View Plans',
+    icon: '✨',
+    label: 'LIVE IN DEORIA',
+    title: 'House Maid & Cleaning from ₹119',
+    subtitle: 'Daily sweeping, mopping, utensil wash & kitchen clean • Pay helper after work',
+    cta: 'Book Maid Now',
     accent: 'bg-white/20',
     textAccent: 'text-white',
     blob1: 'bg-emerald-400/20',
@@ -96,7 +100,7 @@ export default function Homepage() {
   const [filter, setFilter] = useState<ServiceId | 'all'>('all');
   const [showSosModal, setShowSosModal] = useState(false);
   const [bannerIdx, setBannerIdx] = useState(0);
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const autoRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Area-based availability check state
@@ -154,34 +158,79 @@ export default function Homepage() {
     });
   }, [workers, city, filter, query, catalogMode]);
 
-  const handleSearch = () =>
+  const dynamicLiveCategoryIds = useMemo(() => {
+    if (areaAvailability.isComingSoonArea) return new Set<string>();
+    return new Set<string>([
+      'cleaner',
+      ...areaAvailability.availableCategories.map((c) => c.toLowerCase()),
+    ]);
+  }, [areaAvailability]);
+
+  const openCategoryOrWaitlist = useCallback(
+    (categoryId: ServiceId) => {
+      if (dynamicLiveCategoryIds.has(categoryId)) {
+        setFilter(categoryId);
+        if (setSelectedCategory) setSelectedCategory(categoryId);
+        setView('category');
+      } else {
+        setNotifyTargetService(categoryId);
+        setNotifyModalOpen(true);
+      }
+    },
+    [dynamicLiveCategoryIds, setSelectedCategory, setView]
+  );
+
+  const handleSearch = () => {
+    const q = query.trim().toLowerCase();
+    if (q) {
+      if (/(maid|clean|floor|scrub|utensil|bartan|jhadu|pocha|kitchen|bathroom|dust)/.test(q)) {
+        openCategoryOrWaitlist('cleaner');
+        return;
+      }
+      if (/(cook|chef|roti|meal|food|tiffin|breakfast|rasoi)/.test(q)) {
+        openCategoryOrWaitlist('cook');
+        return;
+      }
+      if (/(electric|fan|switch|mcb|geyser|wiring|light)/.test(q)) {
+        openCategoryOrWaitlist('electrician');
+        return;
+      }
+      if (/(plumb|tap|pipe|sink|tank|flush|water|leak)/.test(q)) {
+        openCategoryOrWaitlist('plumber');
+        return;
+      }
+      if (/(carpent|lock|door|hinge|wood|furniture)/.test(q)) {
+        openCategoryOrWaitlist('carpenter');
+        return;
+      }
+      if (/(paint|wall|damp|seepage|putty)/.test(q)) {
+        openCategoryOrWaitlist('painter');
+        return;
+      }
+      if (/(all-?rounder|full-?day|half-?day)/.test(q)) {
+        openCategoryOrWaitlist('all-rounder');
+        return;
+      }
+      if (/(tag-?team|combo|party|festive)/.test(q)) {
+        openCategoryOrWaitlist('tag-team');
+        return;
+      }
+    }
     document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   // ── Carousel auto-advance ─────────────────────────────────────────────────
-  // Uses container.scrollTo() instead of child.scrollIntoView() so the page's
-  // vertical scroll position is NEVER affected when slides change.
   const scrollTo = useCallback((idx: number) => {
     const next = (idx + OFFER_BANNERS.length) % OFFER_BANNERS.length;
     setBannerIdx(next);
-    if (carouselRef.current) {
-      const slideWidth = carouselRef.current.offsetWidth;
-      carouselRef.current.scrollTo({ left: slideWidth * next, behavior: 'smooth' });
-    }
   }, []);
 
   useEffect(() => {
     autoRef.current = setInterval(() => {
-      setBannerIdx((prev) => {
-        const next = (prev + 1) % OFFER_BANNERS.length;
-        if (carouselRef.current) {
-          const slideWidth = carouselRef.current.offsetWidth;
-          carouselRef.current.scrollTo({ left: slideWidth * next, behavior: 'smooth' });
-        }
-        return next;
-      });
-    }, 4000);
+      setBannerIdx((prev) => (prev + 1) % OFFER_BANNERS.length);
+    }, 4500);
     return () => { if (autoRef.current) clearInterval(autoRef.current); };
-  }, []); // ← empty deps: interval set once, uses setBannerIdx functional form — no stale closure
+  }, []);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -207,10 +256,8 @@ export default function Homepage() {
         break;
       }
       case 'b2': {
-        // Slide 2: Daily Meal Plan — navigate to Cook / Meal Plans
-        if (setSelectedCategory) setSelectedCategory('cook');
-        setFilter('cook');
-        setView('category');
+        // Slide 2: Live House Maid & Cleaning — navigate directly to cleaner rate card
+        openCategoryOrWaitlist('cleaner');
         break;
       }
       case 'b3': {
@@ -299,18 +346,18 @@ export default function Homepage() {
     : `KYC Partner Onboarding Active — ${cleanLocation}`;
 
   // ── SUGGESTED SEARCH CHIPS ─────────────────────────────────────────────────
-  const CHIPS = isHi
+  const CHIPS: Array<{ text: string; filterKey: ServiceId }> = isHi
     ? [
-        { text: 'नल टपक रहा है', filterKey: 'plumber' },
-        { text: 'पंखा / लाइट फिटिंग', filterKey: 'electrician' },
-        { text: 'घर की सफाई', filterKey: 'cleaner' },
-        { text: 'दैनिक खाना', filterKey: 'cook' },
+        { text: 'फ्लोर स्क्रबिंग (झाड़ू-पोछा)', filterKey: 'cleaner' },
+        { text: 'बर्तन धुलाई', filterKey: 'cleaner' },
+        { text: 'रसोई सफाई', filterKey: 'cleaner' },
+        { text: 'रसोइया (जल्द आ रहा है)', filterKey: 'cook' },
       ]
     : [
-        { text: 'Leaking Tap', filterKey: 'plumber' },
-        { text: 'Fan & Light Fitting', filterKey: 'electrician' },
-        { text: 'House Cleaning', filterKey: 'cleaner' },
-        { text: 'Daily Cooking', filterKey: 'cook' },
+        { text: 'Floor Scrubbing', filterKey: 'cleaner' },
+        { text: 'Utensil Wash', filterKey: 'cleaner' },
+        { text: 'Kitchen Clean', filterKey: 'cleaner' },
+        { text: 'Home Cook (Notify)', filterKey: 'cook' },
       ];
 
   return (
@@ -406,16 +453,23 @@ export default function Homepage() {
                   <span className="text-[10px] font-bold text-slate-400 self-center shrink-0">
                     {isHi ? 'सुझाव:' : 'Try:'}
                   </span>
-                  {CHIPS.map((chip) => (
-                    <button
-                      key={chip.text}
-                      type="button"
-                      onClick={() => { setFilter(chip.filterKey as ServiceId); setQuery(''); handleSearch(); }}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 active:scale-95 text-slate-600 text-[11px] font-medium border border-slate-200 hover:border-brand-200 transition-all break-words"
-                    >
-                      {chip.text}
-                    </button>
-                  ))}
+                  {CHIPS.map((chip) => {
+                    const isChipLive = dynamicLiveCategoryIds.has(chip.filterKey);
+                    return (
+                      <button
+                        key={chip.text}
+                        type="button"
+                        onClick={() => openCategoryOrWaitlist(chip.filterKey)}
+                        className={`px-2.5 py-1 rounded-lg active:scale-95 text-[11px] font-semibold border transition-all break-words cursor-pointer ${
+                          isChipLive
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50/70 hover:bg-amber-100 text-amber-900 border-amber-200'
+                        }`}
+                      >
+                        {chip.text}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -452,31 +506,48 @@ export default function Homepage() {
             </div>
 
             {/* ── RIGHT COLUMN: hero illustration (desktop only) ── */}
-            <div className="hidden lg:flex items-center justify-center relative select-none pointer-events-none">
+            <div className="hidden lg:flex items-center justify-center relative select-none">
               {/* Main illustration card */}
               <div className="relative w-full max-w-sm">
                 {/* Background glow */}
-                <div className="absolute inset-0 rounded-3xl bg-white/10 backdrop-blur-sm border border-white/20" />
+                <div className="absolute inset-0 rounded-3xl bg-white/10 backdrop-blur-sm border border-white/20 pointer-events-none" />
 
                 {/* Central icon hub */}
                 <div className="relative z-10 p-8 flex flex-col items-center gap-5">
                   {/* Top row of service icons */}
                   <div className="flex gap-4">
                     {[
-                      { icon: ChefHat,    label: isHi ? 'रसोइया' : 'Cook',        bg: 'from-orange-400 to-amber-500',  glow: '#f97316' },
-                      { icon: Sparkles,   label: isHi ? 'सफाई' : 'Maid',          bg: 'from-sky-400 to-blue-500',      glow: '#0ea5e9' },
-                      { icon: Zap,        label: isHi ? 'इलेक्ट्रीशियन' : 'Electrician', bg: 'from-amber-400 to-yellow-500', glow: '#f59e0b' },
-                    ].map(({ icon: Icon, label, bg, glow }) => (
-                      <div key={label} className="flex flex-col items-center gap-2">
-                        <div
-                          className={`h-16 w-16 rounded-2xl bg-gradient-to-br ${bg} flex items-center justify-center shadow-xl`}
-                          style={{ boxShadow: `0 12px 32px -6px ${glow}66` }}
+                      { id: 'cook' as ServiceId,        icon: ChefHat,    label: isHi ? 'रसोइया' : 'Cook',        bg: 'from-orange-400 to-amber-500',  glow: '#f97316' },
+                      { id: 'cleaner' as ServiceId,     icon: Sparkles,   label: isHi ? 'सफाई (लाइव)' : 'Maid (Live)', bg: 'from-sky-400 to-blue-500', glow: '#0ea5e9' },
+                      { id: 'electrician' as ServiceId, icon: Zap,        label: isHi ? 'इलेक्ट्रीशियन' : 'Electrician', bg: 'from-amber-400 to-yellow-500', glow: '#f59e0b' },
+                    ].map(({ id, icon: Icon, label, bg, glow }) => {
+                      const isLive = dynamicLiveCategoryIds.has(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => openCategoryOrWaitlist(id)}
+                          className="flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition-transform"
                         >
-                          <Icon className="h-7 w-7 text-white" />
-                        </div>
-                        <span className="text-xs font-bold text-white">{label}</span>
-                      </div>
-                    ))}
+                          <div
+                            className={`relative h-16 w-16 rounded-2xl bg-gradient-to-br ${bg} flex items-center justify-center shadow-xl group-hover:scale-105 transition-transform`}
+                            style={{ boxShadow: `0 12px 32px -6px ${glow}66` }}
+                          >
+                            <Icon className="h-7 w-7 text-white" />
+                            {isLive ? (
+                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-500 border-2 border-white px-1.5 py-0.2 text-[8px] font-black text-white">
+                                LIVE
+                              </span>
+                            ) : (
+                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-amber-300 border border-white px-1.5 py-0.2 text-[8px] font-black text-slate-900">
+                                Soon
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-white">{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Center trust badge */}
@@ -486,27 +557,40 @@ export default function Homepage() {
                     </div>
                     <div>
                       <p className="text-xs font-black text-slate-950 leading-tight">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</p>
-                      <p className="text-[11px] font-semibold text-slate-600 mt-0.5">{isHi ? 'आधार केवाईसी सत्यापित साथी' : 'Aadhaar KYC verified partners'}</p>
+                      <p className="text-[11px] font-semibold text-slate-600 mt-0.5">{isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-based KYC partners'}</p>
                     </div>
                   </div>
 
                   {/* Bottom row of service icons */}
                   <div className="flex gap-4">
                     {[
-                      { icon: Wrench,     label: isHi ? 'प्लंबर' : 'Plumber',   bg: 'from-blue-500 to-indigo-600',  glow: '#3b82f6' },
-                      { icon: Users,      label: isHi ? 'ऑल-राउंडर' : 'All-Rounder', bg: 'from-emerald-500 to-teal-600', glow: '#10b981' },
-                      { icon: Hammer,     label: isHi ? 'बढ़ई' : 'Carpenter',  bg: 'from-amber-700 to-yellow-800', glow: '#b45309' },
-                    ].map(({ icon: Icon, label, bg, glow }) => (
-                      <div key={label} className="flex flex-col items-center gap-2">
-                        <div
-                          className={`h-16 w-16 rounded-2xl bg-gradient-to-br ${bg} flex items-center justify-center shadow-xl`}
-                          style={{ boxShadow: `0 12px 32px -6px ${glow}66` }}
+                      { id: 'plumber' as ServiceId,     icon: Wrench,     label: isHi ? 'प्लंबर' : 'Plumber',   bg: 'from-blue-500 to-indigo-600',  glow: '#3b82f6' },
+                      { id: 'all-rounder' as ServiceId, icon: Users,      label: isHi ? 'ऑल-राउंडर' : 'All-Rounder', bg: 'from-emerald-500 to-teal-600', glow: '#10b981' },
+                      { id: 'carpenter' as ServiceId,   icon: Hammer,     label: isHi ? 'बढ़ई' : 'Carpenter',  bg: 'from-amber-700 to-yellow-800', glow: '#b45309' },
+                    ].map(({ id, icon: Icon, label, bg, glow }) => {
+                      const isLive = dynamicLiveCategoryIds.has(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => openCategoryOrWaitlist(id)}
+                          className="flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition-transform"
                         >
-                          <Icon className="h-7 w-7 text-white" />
-                        </div>
-                        <span className="text-xs font-bold text-white">{label}</span>
-                      </div>
-                    ))}
+                          <div
+                            className={`relative h-16 w-16 rounded-2xl bg-gradient-to-br ${bg} flex items-center justify-center shadow-xl group-hover:scale-105 transition-transform`}
+                            style={{ boxShadow: `0 12px 32px -6px ${glow}66` }}
+                          >
+                            <Icon className="h-7 w-7 text-white" />
+                            {!isLive && (
+                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-amber-300 border border-white px-1.5 py-0.2 text-[8px] font-black text-slate-900">
+                                Soon
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-white">{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Conditional rating badge (only shown once totalReviews >= 10) */}
@@ -539,51 +623,51 @@ export default function Homepage() {
       <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
         <div className="relative w-full min-w-0">
 
-          {/* ── Slides track ── overflow:hidden clips slides cleanly */}
-          <div
-            ref={carouselRef}
-            className="flex w-full min-w-0 overflow-x-hidden no-scrollbar rounded-2xl relative z-10"
-            style={{ scrollSnapType: 'x mandatory', scrollBehavior: 'smooth' }}
-          >
-            {OFFER_BANNERS.map((b) => (
-              <div
-                key={b.id}
-                style={{ scrollSnapAlign: 'start', minWidth: '100%', maxWidth: '100%' }}
-                className={`relative flex-shrink-0 w-full min-w-full max-w-full rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none`}
-                onClick={() => handleBannerAction(b.id)}
-              >
-                {/* Decorative blobs inside slide */}
-                <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
-                <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
+          {/* ── Slides track ── CSS transform prevents scroll-snap blank slides */}
+          <div className="overflow-hidden w-full min-w-0 rounded-2xl relative z-10">
+            <div
+              className="flex w-full transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${bannerIdx * 100}%)` }}
+            >
+              {OFFER_BANNERS.map((b) => (
+                <div
+                  key={b.id}
+                  className={`relative flex-shrink-0 w-full min-w-full rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none`}
+                  onClick={() => handleBannerAction(b.id)}
+                >
+                  {/* Decorative blobs inside slide */}
+                  <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
+                  <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
 
-                {/* Inner content — px-10/sm:px-14 leaves room for arrow controls without clipping on narrow phones */}
-                <div className="relative z-10 flex items-center justify-between gap-3 px-10 sm:px-14 py-4 sm:py-6 min-w-0 w-full">
-                  <div className="min-w-0 flex-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
-                      <span className="shrink-0">{b.icon}</span>
-                      <span className="truncate">{b.label}</span>
+                  {/* Inner content — px-10/sm:px-14 leaves room for arrow controls without clipping on narrow phones */}
+                  <div className="relative z-10 flex items-center justify-between gap-3 px-10 sm:px-14 py-4 sm:py-6 min-w-0 w-full">
+                    <div className="min-w-0 flex-1">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
+                        <span className="shrink-0">{b.icon}</span>
+                        <span className="truncate">{b.label}</span>
+                      </div>
+                      <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
+                        {b.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
+                        {b.subtitle}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleBannerAction(b.id);
+                        }}
+                        className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
+                      >
+                        {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                      </button>
                     </div>
-                    <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
-                      {b.title}
-                    </h3>
-                    <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
-                      {b.subtitle}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBannerAction(b.id);
-                      }}
-                      className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                    </button>
+                    <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
                   </div>
-                  <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {/* ── Nav arrows container — pointer-events-none so it never blocks slide content, arrows have pointer-events-auto ── */}
@@ -825,7 +909,7 @@ export default function Homepage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full">
                 {upcomingServices.map((s) => {
                   const Icon = s.icon;
                   const isActive = filter === s.id || selectedCategory === s.id;
@@ -838,7 +922,7 @@ export default function Homepage() {
                         setNotifyTargetService(s.id);
                         setNotifyModalOpen(true);
                       }}
-                      className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border ${
+                      className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border cursor-pointer ${
                         isActive
                           ? 'border-amber-500 ring-2 ring-amber-200 bg-amber-50/70 shadow-soft'
                           : 'border-amber-200/80 bg-white hover:border-amber-300 hover:bg-amber-50/30 hover:shadow-sm'
@@ -861,17 +945,55 @@ export default function Homepage() {
                         </p>
                       </div>
                       <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <div>
-                          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 block">From</span>
-                          <span className="font-extrabold text-slate-700 text-xs sm:text-sm">₹{s.startingPrice}</span>
-                        </div>
-                        <span className="text-[11px] sm:text-xs font-bold text-amber-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-slate-500 leading-tight">
+                          {isHi ? 'लॉन्च पर दरें घोषित' : 'Pricing announced at launch'}
+                        </span>
+                        <span className="text-[11px] sm:text-xs font-bold text-amber-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                           Notify Me 🔔
                         </span>
                       </div>
                     </button>
                   );
                 })}
+
+                {/* Balanced 8th Card so 4-column desktop / 2-column mobile grid has no orphan slot */}
+                {upcomingServices.length % 4 !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifyTargetService(null);
+                      setNotifyModalOpen(true);
+                    }}
+                    className="group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2 shrink-0">
+                          <Bell className="h-5 w-5" />
+                        </div>
+                        <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
+                          Waitlist
+                        </span>
+                      </div>
+                      <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
+                        {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
+                      </h3>
+                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+                        {isHi
+                          ? 'अपनी कॉलोनी व ज़रूरत बताएं — हम देवरिया में प्राथमिकता से लॉन्च करेंगे।'
+                          : 'Tell us which category you want next in your Deoria colony.'}
+                      </p>
+                    </div>
+                    <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {isHi ? 'देवरिया प्राथमिकता सूची' : 'Deoria launch waitlist'}
+                      </span>
+                      <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                        Request Now →
+                      </span>
+                    </div>
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -964,6 +1086,63 @@ export default function Homepage() {
         </div>
       </section>
 
+      {/* ════════════════ HOW IT WORKS (3 STEPS) ════════════════ */}
+      <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
+        <div className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-8 shadow-sm">
+          <div className="text-center max-w-2xl mx-auto mb-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-brand-700 mb-2">
+              {isHi ? 'आसान 3 चरण' : 'Simple 3-Step Booking'}
+            </span>
+            <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900">
+              {isHi ? 'मदद मित्र कैसे काम करता है' : 'How It Works'}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                step: '1',
+                title: isHi ? 'सेवा और देवरिया कॉलोनी + लैंडमार्क चुनें' : 'Choose service & Deoria area + landmark',
+                desc: isHi
+                  ? 'ज़रूरी काम चुनें, अपनी देवरिया कॉलोनी चुनें और पास का लैंडमार्क दर्ज करें ताकि नज़दीकी मददगार दूरी देख सकें।'
+                  : 'Pick your task from the fixed rate card, select your Deoria colony, and add your house landmark so nearby helpers see distance.',
+              },
+              {
+                step: '2',
+                title: isHi ? '₹29 से बुकिंग शुल्क दें; सेवा शुल्क काम के बाद' : 'Pay booking fee from ₹29; pay helper after work',
+                desc: isHi
+                  ? 'बुकिंग कन्फर्म करने के लिए केवल छोटा बुकिंग शुल्क (₹29–₹199 या MADADDO से ₹0) ऑनलाइन दें; सेवा शुल्क काम पूरा होने पर सीधे मददगार को दें।'
+                  : 'Pay only the tiered booking fee online (from ₹29, or ₹0 with MADADDO); pay 100% of the service charge directly to the helper after work.',
+              },
+              {
+                step: '3',
+                title: isHi ? 'मददगार स्वीकार करता है और विवरण अनलॉक होते हैं' : 'Helper accepts & details unlock',
+                desc: isHi
+                  ? 'आधार-सत्यापित मददगार के स्वीकार करते ही फोन नंबर, लैंडमार्क व स्टार्ट/एंड OTP अनलॉक हो जाते हैं।'
+                  : 'Once an Aadhaar-verified Deoria helper accepts, verified phone/address details and Start/End OTP security codes unlock cleanly.',
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 flex flex-col gap-2"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-600 text-white font-display font-black text-sm shadow-xs">
+                    {item.step}
+                  </span>
+                  <h3 className="font-display font-extrabold text-slate-900 text-sm leading-snug">
+                    {item.title}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed pl-11">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ════════════════ HOW MADADMITRA WORKS DIFFERENTLY ════════════════ */}
       <UrbanCompanyComparison />
 
@@ -1015,6 +1194,123 @@ export default function Homepage() {
                 <span>{isHi ? 'बुकिंग के बाद समीक्षा दें' : 'Rate After Your Booking'}</span>
               </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ════════════════ JOIN AS A PARTNER (DEORIA HELPERS CTA) ════════════════ */}
+      <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
+        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 p-6 sm:p-9 text-white shadow-elevated border border-slate-800">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
+                <Briefcase className="h-3.5 w-3.5" />
+                {isHi ? 'देवरिया पार्टनर भर्ती • 0% कमीशन' : 'Join as a Partner • 0% Commission'}
+              </span>
+              <h2 className="font-display text-xl sm:text-3xl font-black text-white mt-3 leading-tight">
+                {isHi
+                  ? 'देवरिया की मेड, कुक, क्लीनर, प्लंबर और इलेक्ट्रीशियन — 100% कमाई खुद रखें'
+                  : 'Deoria Maids, Cooks, Cleaners, Plumbers & Electricians — Keep 100% of Your Earnings'}
+              </h2>
+              <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {isHi
+                  ? 'मददमित्र पर कोई कमीशन कटौती नहीं है। राघव नगर, सिविल लाइंस, भटवलिया और पूरे देवरिया के परिवारों से सीधे स्थानीय काम पाएं।'
+                  : 'Zero commission cuts on your hard work. Get verified household jobs across Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, and all Deoria colonies directly to your phone.'}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-slate-200">
+                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ 0% Commission on Labor</span>
+                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Direct Cash / UPI Payout</span>
+                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Local Deoria Demand</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setView('partner-join')}
+                className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 px-6 text-xs sm:text-sm rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+              >
+                <Briefcase className="h-4 w-4 shrink-0" />
+                <span>{isHi ? 'पार्टनर के रूप में जुड़ें →' : 'Join as a Partner →'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal('worker', 'signup')}
+                className="btn bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold py-3 px-5 text-xs rounded-2xl inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+              >
+                <span>{isHi ? 'त्वरित मोबाइल पंजीकरण' : 'Quick Partner Sign Up'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ════════════════ SHORT FAQ ACCORDION ════════════════ */}
+      <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
+        <div className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-8 shadow-sm">
+          <div className="text-center max-w-xl mx-auto mb-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-slate-700 mb-2">
+              <HelpCircle className="h-3.5 w-3.5 text-brand-600" />
+              {isHi ? 'अक्सर पूछे जाने वाले प्रश्न' : 'Quick Answers'}
+            </span>
+            <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900">
+              {isHi ? 'देवरिया ग्राहकों के मुख्य सवाल (FAQ)' : 'Frequently Asked Questions'}
+            </h2>
+          </div>
+
+          <div className="max-w-3xl mx-auto divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+            {[
+              {
+                q: isHi ? 'मदद मित्र देवरिया के किन क्षेत्रों में उपलब्ध है?' : 'Which areas of Deoria does MadadMitra cover?',
+                a: isHi
+                  ? 'हम राघव नगर, भटवलिया, सिविल लाइंस, सुभाष चौक, कसया रोड, मालवीय रोड, स्टेशन रोड, साकेत नगर, देवरिया खास, रामनाथ देवरिया और न्यू कॉलोनी में सेवा दे रहे हैं। अभी घरेलू सफाई (House Maid & Cleaning) लाइव है और अन्य सेवाएं जल्द आ रही हैं।'
+                  : 'We cover Raghav Nagar, Bhatwaliya, Civil Lines, Subhash Chowk, Kasia Road, Malviya Road, Station Road, Saket Nagar, Deoria Khas, Ramnath Deoria, New Colony, and nearby colonies. House Maid & Cleaning is live today, while other categories are onboarding via our waitlist.',
+              },
+              {
+                q: isHi ? '0% हेल्पर कमीशन और सीधा भुगतान कैसे काम करता है?' : 'How do 0% helper commission and direct payments work?',
+                a: isHi
+                  ? 'बुकिंग के समय आप केवल ₹29–₹199 का टियर बुकिंग/सुरक्षा शुल्क (या MADADDO कोड से ₹0) ऑनलाइन देते हैं। काम पूरा होने के बाद सेवा शुल्क का 100% पैसा सीधे मददगार को नकद या UPI से मिलता है — मदद मित्र कोई कमीशन नहीं काटता।'
+                  : 'You pay only the tiered ₹29–₹199 booking & Suraksha fee online (or ₹0 with MADADDO on your first booking). After service completion, you pay 100% of the service charge directly to your helper via Cash or helper UPI — MadadMitra takes 0% commission.',
+              },
+              {
+                q: isHi ? '48-घंटे की री-वर्क गारंटी क्या है?' : 'How does 48-hour re-work coordination work?',
+                a: isHi
+                  ? 'यदि काम पूरा होने के 48 घंटों के भीतर उसी काम से जुड़ी कोई कमी रह जाती है या समस्या दोबारा आती है, तो My Bookings या देवरिया WhatsApp सहायता पर बताएं — हम बिना अतिरिक्त बुकिंग शुल्क के री-वर्क समन्वय कराएंगे।'
+                  : 'If an issue from the completed service recurs or was missed within 48 hours, report it via My Bookings or our Deoria WhatsApp Support Desk. We coordinate with your helper to resolve the job at no extra booking fee.',
+              },
+              {
+                q: isHi ? 'बुकिंग रद्द करने और रिफंड का नियम क्या है?' : 'What is the cancellation and refund policy?',
+                a: isHi
+                  ? 'यदि देवरिया में कोई मददगार असाइन नहीं हो पाता या असाइन किया गया मददगार समय पर नहीं पहुंचता, तो आप ₹29–₹199 बुकिंग शुल्क का पूरा रिफंड या निःशुल्क री-शेड्यूल ले सकते हैं। मददगार के घर पहुंचने और OTP से काम शुरू होने के बाद बुकिंग शुल्क रिफंड नहीं होता।'
+                  : 'If no verified helper can be assigned in your Deoria colony or the assigned helper fails to arrive, you may request a full refund of the paid booking fee or free rescheduling via WhatsApp Support. Once the helper arrives and starts work with OTP verification, the booking fee is non-refundable.',
+              },
+            ].map((faq, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <div key={faq.q} className="bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full px-4 sm:px-6 py-4 text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="font-display font-bold text-slate-900 text-xs sm:text-sm leading-snug">
+                      {faq.q}
+                    </span>
+                    {isOpen ? (
+                      <ChevronUp className="h-4 w-4 text-brand-600 shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                    )}
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 sm:px-6 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
