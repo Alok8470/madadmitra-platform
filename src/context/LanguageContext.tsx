@@ -34,7 +34,7 @@ const DICTIONARY: Record<Language, Translations> = {
   en: {
     appName: 'MadadMitra',
     tagline: 'Find Trusted Helpers for Your Household Needs',
-    subtagline: 'Verified cooks, cleaners, electricians, and more at just ₹10 platform fee.',
+    subtagline: 'Verified cooks, cleaners, electricians, and more — Starting at ₹29 Suraksha Fee • 0% Helper Commission.',
     findHelpers: 'Find Helpers',
     searchPlaceholder: 'Search for cook, cleaner, electrician...',
     searchBtn: 'Search',
@@ -55,13 +55,13 @@ const DICTIONARY: Record<Language, Translations> = {
     adminPortal: 'Admin',
     logout: 'Logout',
     loginSignUp: 'Sign In / Register',
-    feeNotice: 'Flat ₹10 platform fee • No expensive subscriptions',
+    feeNotice: 'Starting at ₹29 Suraksha Fee • 0% Helper Commission',
     languageName: 'English',
   },
   hi: {
     appName: 'मददमित्र',
     tagline: 'घर के कामों के लिए भरोसेमंद मददगार पाएं',
-    subtagline: 'सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन - केवल ₹10 प्लेटफॉर्म शुल्क पर।',
+    subtagline: 'सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — ₹29 से मदद सुरक्षा शुल्क शुरू • 0% हेल्पर कमीशन।',
     findHelpers: 'मददगार खोजें',
     searchPlaceholder: 'रसोइया, सफाईकर्मी या इलेक्ट्रीशियन खोजें...',
     searchBtn: 'खोजें',
@@ -82,7 +82,7 @@ const DICTIONARY: Record<Language, Translations> = {
     adminPortal: 'एडमिन',
     logout: 'लॉगआउट',
     loginSignUp: 'लॉगिन / पंजीकरण',
-    feeNotice: 'मात्र ₹10 सुविधा शुल्क • कोई महंगी सदस्यता नहीं',
+    feeNotice: '₹29 से मदद सुरक्षा शुल्क शुरू • 0% हेल्पर कमीशन',
     languageName: 'हिंदी',
   },
 };

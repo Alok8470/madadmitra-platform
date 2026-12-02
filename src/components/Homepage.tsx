@@ -102,10 +102,10 @@ const CATEGORY_GRID = [
 
 // ─── Trust Stats Strip ────────────────────────────────────────────────────────
 const TRUST_STATS = [
-  { icon: ShieldCheck, value: '100%',   label: 'Aadhaar Verified', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { icon: Star,        value: '4.85★',  label: 'Avg Rating',       color: 'text-amber-600',   bg: 'bg-amber-50' },
-  { icon: Clock,       value: '<30min', label: 'Avg Response',     color: 'text-sky-600',     bg: 'bg-sky-50' },
-  { icon: Tag,         value: '₹10',    label: 'Flat Fee Only',    color: 'text-brand-600',   bg: 'bg-brand-50' },
+  { icon: ShieldCheck, value: '100%',   label: 'Aadhaar Verified',      color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  { icon: Star,        value: '4.85★',  label: 'Avg Rating',            color: 'text-amber-600',   bg: 'bg-amber-50' },
+  { icon: Clock,       value: '<30min', label: 'Avg Response',          color: 'text-sky-600',     bg: 'bg-sky-50' },
+  { icon: Tag,         value: '₹29+',   label: 'Suraksha • 0% Cut',     color: 'text-brand-600',   bg: 'bg-brand-50' },
 ];
 
 export default function Homepage() {
@@ -312,8 +312,8 @@ export default function Homepage() {
               </h1>
               <p className="mt-2.5 text-sm sm:text-base text-white/75 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
                 {isHi
-                  ? 'सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — केवल ₹10 शुल्क'
-                  : 'Verified cooks, cleaners, electricians & more — just ₹10 fee, 0% helper commission'}
+                  ? 'सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — ₹29 से मदद सुरक्षा शुल्क शुरू • 0% हेल्पर कमीशन'
+                  : 'Starting at ₹29 Suraksha Fee • 0% Helper Commission — verified cooks, cleaners, electricians & more'}
               </p>
 
               {/* Search Card */}
@@ -398,7 +398,7 @@ export default function Homepage() {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold text-white/70">
                   <span className="flex items-center gap-1 shrink-0"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
                   <span className="flex items-center gap-1 shrink-0"><Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400 shrink-0" />{isHi ? '4.85★ रेटिंग' : '4.85★ Rated'}</span>
-                  <span className="flex items-center gap-1 shrink-0"><Zap className="h-3.5 w-3.5 text-sky-400 shrink-0" />{isHi ? '₹10 शुल्क' : '₹10 Fee'}</span>
+                  <span className="flex items-center gap-1 shrink-0"><Zap className="h-3.5 w-3.5 text-sky-400 shrink-0" />{isHi ? '₹29+ सुरक्षा शुल्क' : 'Starting at ₹29 Suraksha Fee'}</span>
                 </div>
               </div>
             </div>
@@ -472,8 +472,8 @@ export default function Homepage() {
 
               {/* Floating accent cards */}
               <div className="absolute -top-4 -right-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-3 py-2 shadow-lg">
-                <p className="text-[10px] font-black text-white/90">₹10 Platform Fee</p>
-                <p className="text-[9px] text-white/50">0% commission to helpers</p>
+                <p className="text-[10px] font-black text-white/90">Starting at ₹29 Suraksha Fee</p>
+                <p className="text-[9px] text-white/50">0% Helper Commission</p>
               </div>
               <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-3 py-2 shadow-lg">
                 <p className="text-[10px] font-black text-white/90">⚡ &lt;30-Min Response</p>
@@ -734,7 +734,7 @@ export default function Homepage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'सत्यापित पृष्ठभूमि' : 'Verified Background', desc: isHi ? 'सरकारी ID + पड़ोस रेफरेंस' : 'Govt ID + locality refs checked' },
-            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? 'सिर्फ ₹10 शुल्क' : 'Flat ₹10 Fee',        desc: isHi ? 'कोई मंहगी सदस्यता नहीं' : 'No expensive subscriptions ever' },
+            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से सुरक्षा शुल्क' : 'Starting at ₹29 Suraksha Fee', desc: isHi ? '0% हेल्पर कमीशन • 48-घंटे गारंटी' : '0% Helper Commission • 48-Hr Re-work' },
             { icon: AlertCircle,color: 'text-emerald-600',bg:'bg-emerald-50',title: isHi ? 'अनुपस्थिति गारंटी' : 'Absence Guarantee',  desc: isHi ? 'बदल या रिफंड — तुरंत' : 'Instant backup or full refund' },
             { icon: ShieldCheck,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? 'OTP के बाद भुगतान' : 'Pay After Service',   desc: isHi ? 'OTP सत्यापन पर ही भुगतान' : 'Pay only after OTP verification' },
           ].map((g) => {
@@ -763,7 +763,9 @@ export default function Homepage() {
               {isHi ? 'पूरी सेवा सूची' : 'Complete Service Catalog'}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              {isHi ? `${city} में सेवा उपलब्ध` : `Live in ${city}`}
+              {isHi
+                ? `${city} में सेवा उपलब्ध • ₹29 से सुरक्षा शुल्क`
+                : `Live in ${city} • Starting at ₹29 Suraksha Fee • 0% Helper Commission`}
             </p>
           </div>
           {filter !== 'all' && (

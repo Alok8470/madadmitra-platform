@@ -4,6 +4,7 @@ import Modal from './Modal';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
 import { logServiceDemand } from '../services/availabilityService';
+import { getPlatformFee } from '../services/pricingService';
 
 interface SOSBookingModalProps {
   open: boolean;
@@ -32,6 +33,9 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
     const candidate = availableHelpers[0];
     setMatchedWorker(candidate.name);
 
+    const serviceAmount = candidate.pricePerVisit || 200;
+    const platformFee = getPlatformFee(serviceAmount, true, false); // Tier fee + ₹30 Priority Emergency Dispatch Fee
+
     addBooking({
       id: `SOS-${Date.now().toString().slice(-4)}`,
       workerName: candidate.name,
@@ -39,8 +43,10 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       date: 'Today (Within 30 Mins)',
       time: 'Immediate Express Dispatch',
       status: 'upcoming',
-      fee: 10,
-      totalAmount: candidate.pricePerVisit + 30 + 10, // +₹30 express priority fee
+      fee: platformFee,
+      platform_fee: platformFee,
+      amount: serviceAmount,
+      totalAmount: serviceAmount + platformFee,
       area: candidate.area,
       address: `Immediate residential call in ${city}`,
       isUrgentSOS: true,

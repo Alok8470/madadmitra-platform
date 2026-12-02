@@ -119,8 +119,8 @@ export const UrbanCompanyComparison: React.FC = () => {
         ? '100% पारदर्शी: नकद या यूपीआई सीधे कारीगर को'
         : 'Direct Cash or UPI to worker with zero penalty',
       explanation: isHi
-        ? 'मदद मित्र पर केवल ₹10 का लीड टोकन लगता है, जिससे ग्राहक व कारीगर के बीच कोई विवाद नहीं होता।'
-        : 'Low ₹10 lead tokens eliminate platform leakage, fostering happy, honest long-term relationships.',
+        ? 'मदद मित्र पर 0% कमीशन मॉडल होने से ग्राहक व कारीगर के बीच कोई विवाद नहीं होता।'
+        : 'Our 0% helper commission model eliminates platform leakage, fostering happy, honest long-term relationships.',
     },
   ];
 
@@ -203,8 +203,8 @@ export const UrbanCompanyComparison: React.FC = () => {
               </h3>
               <p className="text-xs text-brand-800/90 mt-0.5 leading-relaxed">
                 {isHi
-                  ? 'मेहनत की पूरी 100% कमाई सीधे आपकी। कोई भारी कटौती या लोन का झंझट नहीं; केवल ₹10 का सरल लीड टोकन।'
-                  : 'Keep 100% of customer payments directly in cash or UPI. No 30% commission cuts or debt traps; just ₹10 per lead.'}
+                  ? 'मेहनत की पूरी 100% कमाई सीधे आपकी। कोई भारी कटौती या लोन का झंझट नहीं; 0% कमीशन पार्टनर पास।'
+                  : 'Keep 100% of customer payments directly in cash or UPI. No 30% commission cuts or debt traps — Launch Free Trial Active.'}
               </p>
             </div>
           </div>

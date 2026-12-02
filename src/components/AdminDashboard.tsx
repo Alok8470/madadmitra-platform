@@ -31,6 +31,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
+import { getPlatformFee } from '../services/pricingService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
@@ -323,9 +324,15 @@ export default function AdminDashboard() {
   const completedBookings = bookings.filter((b) => b.status === 'completed');
   const cancelledBookings = bookings.filter((b) => b.status === 'cancelled');
 
-  const totalConvenienceFee =
-    completedBookings.length * 10 +
-    assignedBookings.length * 10 || bookings.length * 10;
+  const totalConvenienceFee = bookings.reduce((sum, b) => {
+    const isMonthly = b.time?.toUpperCase().includes('MONTHLY') || b.notes?.toLowerCase().includes('monthly');
+    const bookingFee =
+      b.platform_fee ??
+      (b.fee && b.fee >= 29
+        ? b.fee
+        : getPlatformFee(b.amount ?? b.totalAmount ?? 250, Boolean(b.isUrgentSOS), Boolean(isMonthly)));
+    return sum + Number(bookingFee || 0);
+  }, 0);
   const verifiedHelpersCount = workers.filter(
     (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
   ).length;
@@ -973,7 +980,7 @@ export default function AdminDashboard() {
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-emerald-600">
                 ₹{totalConvenienceFee}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">₹10 platform fee / booking</p>
+              <p className="mt-1 text-[11px] text-slate-500">Tiered ₹29–₹199 Suraksha fee / booking</p>
             </div>
           </div>
 

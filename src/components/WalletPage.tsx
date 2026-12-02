@@ -20,6 +20,7 @@ import { useApp } from '../context/AppContext';
 import { saveUserUpiIdToSupabase, saveSession } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
+import { getPlatformFee } from '../services/pricingService';
 import Modal from './Modal';
 
 function formatReceiptDate(dateStr?: string): string {
@@ -302,7 +303,9 @@ export default function WalletPage() {
               <span className="text-emerald-400 text-3xl font-black">✓</span>
             </h2>
             <p className="text-slate-300 text-xs sm:text-sm mt-2 max-w-lg leading-relaxed">
-              Every booking made via MadadMitra includes our <strong>Flat ₹10 Platform & Suraksha Fee</strong>, unlocking a <strong>48-Hour Re-work Guarantee</strong> and priority dispute resolution.
+              Every booking made via MadadMitra is protected with{' '}
+              <strong>Starting at ₹29 Suraksha Fee • 0% Helper Commission</strong>, unlocking a{' '}
+              <strong>48-Hour Re-work Guarantee</strong> and Aadhaar-verified dispatch.
             </p>
           </div>
 
@@ -311,7 +314,7 @@ export default function WalletPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-bold text-slate-900">Fast UPI & Cards</h3>
-                <p className="text-xs text-slate-500">Your preferred payment method for instant 1-click ₹10 checkout</p>
+                <p className="text-xs text-slate-500">Your preferred payment method for instant 1-click Suraksha checkout</p>
               </div>
               <button
                 onClick={openUpiModal}
@@ -372,7 +375,7 @@ export default function WalletPage() {
                 </div>
                 <h4 className="text-sm font-bold text-slate-800">No UPI ID saved yet</h4>
                 <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                  Add your UPI ID for 1-click ₹10 convenience checkout and direct guarantee claim payouts.
+                  Add your UPI ID for 1-click Suraksha checkout and direct guarantee claim payouts.
                 </p>
                 <button
                   onClick={openUpiModal}
@@ -390,7 +393,7 @@ export default function WalletPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-bold text-slate-900">Recent In-App Protection Receipts</h3>
-                <p className="text-xs text-slate-500">Official ₹10 Madad Suraksha & platform convenience receipts</p>
+                <p className="text-xs text-slate-500">Official Madad Suraksha &amp; platform convenience receipts</p>
               </div>
               <span className="text-xs font-bold text-slate-400">
                 {receipts.length} {receipts.length === 1 ? 'Receipt' : 'Receipts'}
@@ -411,6 +414,9 @@ export default function WalletPage() {
                     b.service ||
                     'Household Helper';
                   const bookingDate = formatReceiptDate(b.created_at || b.date);
+                  const receiptFee =
+                    b.platform_fee ??
+                    (b.fee && b.fee >= 29 ? b.fee : getPlatformFee(b.amount ?? b.totalAmount ?? 250, Boolean(b.isUrgentSOS)));
 
                   return (
                     <div key={b.id} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
@@ -435,8 +441,8 @@ export default function WalletPage() {
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="font-black text-slate-900 text-base">₹10</span>
-                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Paid Online</p>
+                        <span className="font-black text-slate-900 text-base">₹{receiptFee}</span>
+                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Suraksha Fee</p>
                       </div>
                     </div>
                   );
@@ -473,7 +479,7 @@ export default function WalletPage() {
             </div>
             <h3 className="font-display font-extrabold text-slate-900 text-lg">Save Your UPI ID</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Used for 1-click ₹10 checkout and direct 7-day guarantee settlements.
+              Used for 1-click Suraksha checkout and direct 48-Hour guarantee settlements.
             </p>
           </div>
 

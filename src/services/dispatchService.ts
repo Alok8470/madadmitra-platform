@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { getPlatformFee } from './pricingService';
 import type { Worker, Booking, BookingStatus, ServiceId } from '../types';
 
 // Approximate coordinates for Deoria main localities and tehsils
@@ -427,7 +428,11 @@ export interface InitiateDispatchParams {
   customerName?: string;
   customerPhone?: string;
   address?: string;
+  amount?: number;
+  platformFee?: number;
   totalAmount?: number;
+  isEmergency?: boolean;
+  isMonthlyPackage?: boolean;
   bookingDate?: string;
   bookingTime?: string;
   startJobOtp?: string;
@@ -535,6 +540,9 @@ export async function initiateAutoDispatch(
 
   if (bestMatch) {
     const candidate = bestMatch.worker;
+    const serviceAmount = params.amount ?? (params.totalAmount ? Math.max(0, params.totalAmount - (params.platformFee ?? getPlatformFee(params.totalAmount, params.isEmergency, params.isMonthlyPackage))) : (candidate.pricePerVisit || 200));
+    const platformFee = params.platformFee ?? getPlatformFee(serviceAmount, params.isEmergency, params.isMonthlyPackage);
+    const totalPayable = params.totalAmount ?? (serviceAmount + platformFee);
 
     // Persist in Supabase bookings table if configured
     if (isSupabaseConfigured && supabase) {
@@ -558,7 +566,9 @@ export async function initiateAutoDispatch(
           attempt_count: attemptCount,
           rejected_helper_ids: rejectedHelperIds,
           assigned_helper_id: null,
-          total_amount: params.totalAmount || candidate.pricePerVisit || 200,
+          amount: serviceAmount,
+          platform_fee: platformFee,
+          total_amount: totalPayable,
           booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
           booking_time: params.bookingTime || 'Immediate Express Dispatch',
           created_at: new Date().toISOString(),
@@ -636,6 +646,10 @@ export async function initiateAutoDispatch(
   }
 
   // If no helper available, set status to manual_needed
+  const fallbackServiceAmount = params.amount ?? 200;
+  const fallbackPlatformFee = params.platformFee ?? getPlatformFee(fallbackServiceAmount, params.isEmergency, params.isMonthlyPackage);
+  const fallbackTotal = params.totalAmount ?? (fallbackServiceAmount + fallbackPlatformFee);
+
   if (isSupabaseConfigured && supabase) {
     try {
       await supabase.from('bookings').upsert({
@@ -649,7 +663,9 @@ export async function initiateAutoDispatch(
         customer_name: params.customerName || 'Valued Customer',
         customer_phone: params.customerPhone || '',
         preferred_helper_id: params.preferredHelperId || null,
-        total_amount: params.totalAmount || 200,
+        amount: fallbackServiceAmount,
+        platform_fee: fallbackPlatformFee,
+        total_amount: fallbackTotal,
         booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
         booking_time: params.bookingTime || 'Immediate Express Dispatch',
         status: 'manual_needed',
@@ -714,6 +730,8 @@ export async function handleHelperDeclineOrTimeout(
     address?: string;
     landmark?: string;
     city?: string;
+    amount?: number;
+    platformFee?: number;
     totalAmount?: number;
     bookingDate?: string;
     bookingTime?: string;
@@ -725,7 +743,7 @@ export async function handleHelperDeclineOrTimeout(
     try {
       const { data: b } = await supabase
         .from('bookings')
-        .select('service, area, city, landmark, address, customer_id, customer_name, customer_phone, total_amount, booking_date, booking_time, preferred_helper_id, rejected_helper_ids, attempt_count')
+        .select('service, area, city, landmark, address, customer_id, customer_name, customer_phone, amount, platform_fee, total_amount, booking_date, booking_time, preferred_helper_id, rejected_helper_ids, attempt_count')
         .eq('id', bookingId)
         .maybeSingle();
 
@@ -742,6 +760,8 @@ export async function handleHelperDeclineOrTimeout(
           address: b.address || undefined,
           landmark: b.landmark || undefined,
           city: b.city || undefined,
+          amount: b.amount !== null && b.amount !== undefined ? Number(b.amount) : undefined,
+          platformFee: b.platform_fee !== null && b.platform_fee !== undefined ? Number(b.platform_fee) : undefined,
           totalAmount: b.total_amount ? Number(b.total_amount) : undefined,
           bookingDate: b.booking_date || undefined,
           bookingTime: b.booking_time || undefined,

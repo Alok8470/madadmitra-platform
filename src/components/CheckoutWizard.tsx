@@ -16,9 +16,9 @@ import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiatePayment } from '../services/paymentService';
 import { initiateAutoDispatch } from '../services/dispatchService';
+import { getPlatformFee } from '../services/pricingService';
 import type { MealPlanConfig, Worker, ServiceId } from '../types';
 
-const PLATFORM_FEE = 15; // ₹15 Madad Suraksha Fee
 const TIME_SLOTS = ['08:00 AM', '10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM'];
 
 interface Props {
@@ -54,7 +54,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const [selectedHours, setSelectedHours] = useState(1);
     const [extraGuests, setExtraGuests] = useState(false);
     const [extraUtensils, setExtraUtensils] = useState(false);
-    const [extraNonVeg, setExtraNonVeg] = useState(false);
+    const [isEmergency, setIsEmergency] = useState(false);
     const [mealPlan] = useState<MealPlanConfig | undefined>(undefined);
 
     // Schedule
@@ -78,7 +78,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const [generatedOtps, setGeneratedOtps] = useState<{ start: string; end: string }>({ start: '4821', end: '9134' });
     const [dispatchStatus, setDispatchStatus] = useState<'searching_helper' | 'manual_needed'>('searching_helper');
 
-    // Dynamic Price calculation
+    // Dynamic Price calculation (Split-Payment Tiered Model)
     const basePrice = plan === 'daily'
         ? (worker.pricePerVisit * selectedHours)
         : plan === 'weekly'
@@ -88,9 +88,11 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     let addonsCost = 0;
     if (extraGuests) addonsCost += 100;
     if (extraUtensils) addonsCost += 50;
-    if (extraNonVeg) addonsCost += 150;
 
-    const totalFee = Math.round(basePrice + addonsCost + PLATFORM_FEE);
+    const serviceAmount = Math.round(basePrice + addonsCost);
+    const isMonthlyPackage = plan === 'monthly';
+    const platformFee = getPlatformFee(serviceAmount, isEmergency, isMonthlyPackage);
+    const totalFee = serviceAmount + platformFee;
 
     const finalizeConfirmedBooking = async (startOtp: string, endOtp: string) => {
         const bookingId = `b${Date.now()}`;
@@ -116,8 +118,11 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             time: bookingTimeLabel,
             status: 'searching_helper' as const,
             paymentStatus: (paymentMethod === 'upi' ? 'paid_online' : 'paid_cash_cod') as 'paid_online' | 'paid_cash_cod',
-            fee: PLATFORM_FEE,
+            fee: platformFee,
+            platform_fee: platformFee,
+            amount: serviceAmount,
             totalAmount: totalFee,
+            isUrgentSOS: isEmergency,
             city: 'Deoria',
             area: bookingArea,
             landmark: landmark.trim(),
@@ -130,7 +135,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         addBooking(baseBooking);
 
         try {
-            // Insert into public.bookings with preferred_helper_id and dispatch Attempt #1 (2-min window)
+            // Insert into public.bookings with preferred_helper_id, amount, platform_fee and dispatch Attempt #1 (2-min window)
             const dispatchRes = await initiateAutoDispatch({
                 bookingId,
                 serviceCategory: worker.service,
@@ -141,7 +146,11 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 customerName: currentUser?.fullName,
                 customerPhone: currentUser?.phone,
                 address: fullAddress,
+                amount: serviceAmount,
+                platformFee,
                 totalAmount: totalFee,
+                isEmergency,
+                isMonthlyPackage,
                 bookingDate: selectedDate,
                 bookingTime: bookingTimeLabel,
                 startJobOtp: startOtp,
@@ -257,13 +266,26 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
                 </div>
 
-                <div className="card p-5 bg-slate-50 border border-slate-200 text-left space-y-2 mb-6 text-xs sm:text-sm">
-                    <p><strong>Date & Time:</strong> {selectedDate} at {selectedTime}</p>
+                <div className="card p-5 bg-slate-50 border border-slate-200 text-left space-y-2.5 mb-6 text-xs sm:text-sm">
+                    <p><strong>Date &amp; Time:</strong> {selectedDate} at {selectedTime}</p>
                     <p><strong>Address:</strong> {fullAddress}</p>
-                    <p><strong>Total Bill:</strong> ₹{totalFee}</p>
+                    <div className="border-t border-slate-200 pt-2.5 space-y-1.5 text-xs">
+                        <div className="flex justify-between">
+                            <span className="text-slate-600">Service Charge (Pay Helper After Work — 0% cut):</span>
+                            <span className="font-bold text-slate-900">₹{serviceAmount}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-brand-700">MadadMitra Platform &amp; Suraksha Fee:</span>
+                            <span className="font-bold text-brand-700">₹{platformFee}</span>
+                        </div>
+                        <div className="flex justify-between font-black text-sm text-slate-950 pt-1 border-t border-slate-200">
+                            <span>Total Estimated Payable:</span>
+                            <span>₹{totalFee}</span>
+                        </div>
+                    </div>
                     <div className="p-3 bg-emerald-50 rounded-xl text-emerald-800 text-xs border border-emerald-200 flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4 shrink-0" />
-                        <span>Protected by <strong>₹1,500 Madad Suraksha Guarantee</strong> + 7-Day Re-work Warranty.</span>
+                        <span>Protected by <strong>48-Hour Re-work Guarantee</strong> + Aadhaar-verified dispatch.</span>
                     </div>
                 </div>
 
@@ -490,46 +512,60 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 <PlusCircle className="h-4 w-4 text-slate-400 shrink-0" />
                             </label>
 
-                            <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <label className="flex items-center justify-between p-2.5 rounded-xl border border-amber-200 bg-amber-50/40 hover:bg-amber-50 cursor-pointer">
                                 <div className="flex items-center gap-2.5">
                                     <input
                                         type="checkbox"
-                                        checked={extraNonVeg}
-                                        onChange={(e) => setExtraNonVeg(e.target.checked)}
-                                        className="rounded text-brand-600 focus:ring-brand-500 h-4 w-4"
+                                        checked={isEmergency}
+                                        onChange={(e) => setIsEmergency(e.target.checked)}
+                                        className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
                                     />
                                     <div>
-                                        <p className="text-xs font-bold text-slate-800">Express Priority Dispatch (+₹150)</p>
-                                        <p className="text-[10px] text-slate-400">Priority arrival within 45 minutes</p>
+                                        <p className="text-xs font-bold text-amber-950">🚨 30-Min Emergency Booking (+₹30 Priority Fee)</p>
+                                        <p className="text-[10px] text-amber-800">Immediate high-priority helper dispatch in 30 mins</p>
                                     </div>
                                 </div>
-                                <PlusCircle className="h-4 w-4 text-slate-400 shrink-0" />
+                                <PlusCircle className="h-4 w-4 text-amber-600 shrink-0" />
                             </label>
                         </div>
                     </div>
                 </div>
 
-                {/* 3. PRICE BREAKDOWN & PAYMENT METHOD */}
+                {/* 3. TRANSPARENT SPLIT-PAYMENT BILL BREAKDOWN & PAYMENT METHOD */}
                 <div className="card p-4 sm:p-5 border border-slate-200/80 space-y-4 bg-white">
-                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 space-y-2 text-xs">
-                        <div className="flex justify-between text-slate-600">
-                            <span>Service Fee ({worker.name})</span>
-                            <span className="font-semibold">₹{basePrice}</span>
-                        </div>
-                        {addonsCost > 0 && (
-                            <div className="flex justify-between text-slate-600">
-                                <span>Selected Add-ons</span>
-                                <span className="font-semibold">₹{addonsCost}</span>
+                    <div>
+                        <h3 className="font-display text-sm font-extrabold text-slate-900">Transparent Split-Payment Breakdown</h3>
+                        <p className="text-[11px] text-slate-500">100% of the helper&apos;s service charge goes directly to them — 0% commission.</p>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3 text-xs">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="font-bold text-slate-900">
+                                    Service Charge (Pay Directly to Helper After Work via Cash/UPI)
+                                </p>
+                                <p className="text-[11px] text-emerald-700 font-semibold italic mt-0.5">
+                                    100% goes to helper — 0% commission
+                                </p>
                             </div>
-                        )}
-                        <div className="flex justify-between text-brand-700 font-medium">
-                            <span className="flex items-center gap-1">
-                                <ShieldCheck className="h-3.5 w-3.5" /> Madad Suraksha Fee (7-Day Warranty)
-                            </span>
-                            <span>₹{PLATFORM_FEE}</span>
+                            <span className="font-extrabold text-slate-950 text-sm shrink-0">₹{serviceAmount}</span>
                         </div>
-                        <div className="border-t border-slate-200 pt-2 flex justify-between text-sm font-extrabold text-slate-900">
-                            <span>Total Payable</span>
+
+                        <div className="flex items-start justify-between gap-3 pt-2 border-t border-slate-200/70">
+                            <div>
+                                <p className="font-bold text-brand-800 flex items-center gap-1">
+                                    <ShieldCheck className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                                    <span>MadadMitra Platform &amp; Suraksha Fee</span>
+                                </p>
+                                <p className="text-[11px] text-slate-500 italic mt-0.5">
+                                    Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch{isEmergency ? ' (incl. +₹30 Emergency Dispatch)' : ''}
+                                </p>
+                            </div>
+                            <span className="font-extrabold text-brand-700 text-sm shrink-0">₹{platformFee}</span>
+                        </div>
+
+                        <div className="border-t-2 border-slate-200 pt-2.5 flex items-center justify-between text-sm font-black text-slate-950">
+                            <span>Total Estimated Payable</span>
                             <span className="text-brand-600 text-lg">₹{totalFee}</span>
                         </div>
                     </div>

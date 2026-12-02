@@ -22,6 +22,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
 import { getLocalityDistanceInfo } from '../services/dispatchService';
+import { getPlatformFee } from '../services/pricingService';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import NotifyDemandModal from './NotifyDemandModal';
@@ -238,7 +239,10 @@ export default function CategoryPage() {
     Object.values(selectedSkus).reduce((a, b) => a + b, 0) +
     Object.values(selectedParts).reduce((a, b) => a + b, 0);
 
-  const grandTotal = skuTotal + partsTotal + (totalCartCount > 0 ? 15 : 0); // ₹15 Madad Suraksha Fee
+  const serviceCartSubtotal = skuTotal + partsTotal;
+  const isMonthlyPlan = isSubscriptionCategory && planFrequency === 'monthly';
+  const cartPlatformFee = totalCartCount > 0 ? getPlatformFee(serviceCartSubtotal, false, isMonthlyPlan) : 0;
+  const grandTotal = serviceCartSubtotal + cartPlatformFee;
 
   const handleAddSku = (id: string) => {
     setSelectedSkus((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
@@ -877,7 +881,7 @@ export default function CategoryPage() {
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 truncate">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span className="truncate">
-                    {totalCartCount} Item(s) • ₹{grandTotal} (Incl. ₹15 Cover)
+                    {totalCartCount} Item(s) • ₹{grandTotal} (Incl. ₹{cartPlatformFee} Suraksha Fee)
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
@@ -912,7 +916,9 @@ export default function CategoryPage() {
           serviceName={categoryData.title}
           serviceCategory={selectedCategory || undefined}
           areaName={preferredWorker?.area || city}
-          totalBill={grandTotal > 0 ? grandTotal : (preferredWorker?.pricePerVisit || 199)}
+          serviceAmount={serviceCartSubtotal > 0 ? serviceCartSubtotal : (preferredWorker?.pricePerVisit || 199)}
+          platformFee={cartPlatformFee > 0 ? cartPlatformFee : getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan)}
+          totalBill={grandTotal > 0 ? grandTotal : ((preferredWorker?.pricePerVisit || 199) + getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan))}
           preferredHelper={preferredWorker}
         />
       )}

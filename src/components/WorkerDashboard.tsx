@@ -29,6 +29,7 @@ import {
   handleHelperAccept,
   handleHelperDeclineOrTimeout,
 } from '../services/dispatchService';
+import { getPlatformFee } from '../services/pricingService';
 
 interface IncomingJobOffer {
   bookingId: string;
@@ -92,9 +93,9 @@ export default function WorkerDashboard() {
             </span>
             <h1 className="mt-4 font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
               {isHi ? (
-                <>अपनी मेहनत की पूरी कमाई खुद रखें।<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% कमीशन। मात्र ₹10 का लीड सिक्का।</span></>
+                <>अपनी मेहनत की पूरी कमाई खुद रखें।<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% कमीशन। लॉन्च फ्री ट्रायल सक्रिय।</span></>
               ) : (
-                <>Keep 100% of Your Earnings.<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% Commission. Flat ₹10 Lead Token.</span></>
+                <>Keep 100% of Your Earnings.<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% Commission. Launch Free Trial Active.</span></>
               )}
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
@@ -389,6 +390,7 @@ export default function WorkerDashboard() {
     const bookingId = incomingOffer?.bookingId || `b_live_${Date.now()}`;
     const srv = incomingOffer?.serviceCategory || me.service;
     const fee = incomingOffer?.totalAmount || me.pricePerVisit || 250;
+    const platformFee = getPlatformFee(fee);
     const area = incomingOffer?.customerArea || me.area;
     const addr = incomingOffer?.address || `Customer location in ${area}`;
 
@@ -411,8 +413,10 @@ export default function WorkerDashboard() {
       time: 'Immediate Dispatch',
       status: 'accepted',
       paymentStatus: 'paid_cash_cod',
-      fee: 15,
-      totalAmount: fee,
+      fee: platformFee,
+      platform_fee: platformFee,
+      amount: fee,
+      totalAmount: fee + platformFee,
       area: area,
       address: addr,
       startJobOtp: '4821',
@@ -492,6 +496,30 @@ export default function WorkerDashboard() {
 
   return (
     <div className="mx-auto max-w-4xl px-3 sm:px-6 py-6 sm:py-10 space-y-6 animate-fade-in w-full max-w-full overflow-x-hidden">
+      {/* PARTNER PASS STATUS CARD (0% COMMISSION MODEL) */}
+      <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white p-5 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white px-3 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-2xs">
+              <BadgeCheck className="h-3.5 w-3.5" />
+              <span>Partner Pass Status</span>
+            </div>
+            <h2 className="font-display text-lg sm:text-xl font-black text-slate-950">
+              Plan: Launch Free Trial Active (0% Commission)
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+              Keep 100% of every customer payment. Standard Partner Pass: <strong>₹499/month</strong> after launch trial.
+            </p>
+          </div>
+          <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
+            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Active • ₹0/mo Trial</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* SIKKA LEAD WALLET CARD */}
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 h-48 w-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
@@ -918,14 +946,14 @@ export default function WorkerDashboard() {
 
           <div className="rounded-xl bg-white p-3 border border-emerald-200">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'प्लेटफ़ॉर्म टेक-रेट' : 'Platform Take-Rate'}
+              {isHi ? 'पार्टनर पास प्लान' : 'Partner Pass Plan'}
             </span>
             <p className="mt-1 font-bold text-emerald-700 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               0% Commission
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'केवल ₹10 प्रति लीड' : 'Flat ₹10 per accepted lead'}
+              {isHi ? 'लॉन्च ट्रायल सक्रिय • बाद में ₹499/माह' : 'Launch Free Trial • ₹499/mo after'}
             </p>
           </div>
         </div>

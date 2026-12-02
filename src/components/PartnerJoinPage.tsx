@@ -42,8 +42,8 @@ export default function PartnerJoinPage() {
           </h1>
           <p className="mt-3 text-sm sm:text-base text-slate-200 leading-relaxed">
             {isHi
-              ? 'आपके सेवा शुल्क से कोई कमीशन कटौती नहीं। ग्राहक केवल ₹10 सुविधा शुल्क देता है। वास्तविक मासिक कमाई आपके क्षेत्र में सक्रिय बुकिंग पर निर्भर करती है।'
-              : 'Zero commission cut from your service charge. Customers pay only a ₹10 convenience fee. Actual monthly earnings depend on active bookings in your area.'}
+              ? 'आपके सेवा शुल्क से कोई कमीशन कटौती नहीं। ग्राहक मदद सुरक्षा शुल्क देता है और आप 100% कमाई रखते हैं। वास्तविक मासिक कमाई आपके क्षेत्र में सक्रिय बुकिंग पर निर्भर करती है।'
+              : 'Zero commission cut from your service charge. You keep 100% of every customer payment (Launch Free Trial Active). Actual monthly earnings depend on active bookings in your area.'}
           </p>
 
           <div className="mt-6 flex flex-wrap gap-4 text-xs font-bold text-slate-300">

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS } from '../data/mockData';
+import { getPlatformFee } from '../services/pricingService';
 import type { Booking } from '../types';
 import Modal from './Modal';
 
@@ -144,7 +145,7 @@ export default function BookingsView() {
             </div>
             <h3 className="mt-4 font-bold text-slate-800 text-lg">No {tab} bookings found</h3>
             <p className="mt-1 text-xs text-slate-500 max-w-xs mx-auto">
-              Book a verified cook, cleaner, or electrician in your area with flat ₹10 fee.
+              Book a verified cook, cleaner, or electrician in your area — starting at ₹29 Suraksha Fee • 0% Helper Commission.
             </p>
             <button onClick={() => setView('home')} className="btn-primary mt-5 text-xs py-2.5 px-6">
               Find a Helper
@@ -153,6 +154,11 @@ export default function BookingsView() {
         ) : (
           filtered.map((b) => {
             const mockOtp = (Math.abs(b.id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 1000)) % 9000 + 1000).toString();
+            const isMonthly = b.time?.toUpperCase().includes('MONTHLY') || b.notes?.toLowerCase().includes('monthly');
+            const rawFee = b.platform_fee ?? (b.fee && b.fee >= 29 ? b.fee : undefined);
+            const serviceAmount = b.amount ?? (b.totalAmount ? Math.max(0, b.totalAmount - (rawFee ?? getPlatformFee(b.totalAmount, Boolean(b.isUrgentSOS), isMonthly))) : 250);
+            const platformFee = rawFee ?? getPlatformFee(serviceAmount, Boolean(b.isUrgentSOS), isMonthly);
+            const totalPayable = b.totalAmount ?? (serviceAmount + platformFee);
             return (
               <div key={b.id} className="card p-5 sm:p-6 border border-slate-200 hover:border-slate-300 transition-all">
                 {/* Header row */}
@@ -261,11 +267,41 @@ export default function BookingsView() {
                   )}
 
                   {/* Actions for upcoming */}
-                  <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                  <div className="flex sm:flex-col items-center sm:items-end gap-1 shrink-0">
                     <p className="font-display text-lg font-extrabold text-slate-900">
-                      ₹{b.totalAmount || 260 + b.fee}
+                      ₹{totalPayable}
                     </p>
-                    <p className="text-[11px] text-slate-400">₹10 platform fee paid</p>
+                    <p className="text-[11px] text-brand-700 font-semibold">₹{platformFee} Suraksha fee</p>
+                  </div>
+                </div>
+
+                {/* Transparent Split-Payment Summary */}
+                <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-slate-800">
+                        Service Charge (Pay Directly to Helper After Work via Cash/UPI)
+                      </span>
+                      <span className="block text-[10px] text-emerald-700 font-semibold italic">
+                        100% goes to helper — 0% commission
+                      </span>
+                    </div>
+                    <span className="font-extrabold text-slate-900 shrink-0">₹{serviceAmount}</span>
+                  </div>
+                  <div className="flex items-start justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                    <div>
+                      <span className="font-bold text-brand-800">
+                        MadadMitra Platform &amp; Suraksha Fee
+                      </span>
+                      <span className="block text-[10px] text-slate-500 italic">
+                        Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch
+                      </span>
+                    </div>
+                    <span className="font-extrabold text-brand-700 shrink-0">₹{platformFee}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 font-extrabold text-slate-950">
+                    <span>Total Estimated Payable</span>
+                    <span className="text-brand-700">₹{totalPayable}</span>
                   </div>
                 </div>
 
@@ -428,38 +464,50 @@ export default function BookingsView() {
       )}
 
       {/* INVOICE BREAKDOWN MODAL */}
-      {activeInvoiceModal && (
-        <Modal open={true} onClose={() => setActiveInvoiceModal(null)} title="Official Tax Invoice">
+      {activeInvoiceModal && (() => {
+        const invMonthly = activeInvoiceModal.time?.toUpperCase().includes('MONTHLY') || activeInvoiceModal.notes?.toLowerCase().includes('monthly');
+        const invRawFee = activeInvoiceModal.platform_fee ?? (activeInvoiceModal.fee && activeInvoiceModal.fee >= 29 ? activeInvoiceModal.fee : undefined);
+        const invServiceAmt = activeInvoiceModal.amount ?? (activeInvoiceModal.totalAmount ? Math.max(0, activeInvoiceModal.totalAmount - (invRawFee ?? getPlatformFee(activeInvoiceModal.totalAmount, Boolean(activeInvoiceModal.isUrgentSOS), invMonthly))) : 250);
+        const invPlatformFee = invRawFee ?? getPlatformFee(invServiceAmt, Boolean(activeInvoiceModal.isUrgentSOS), invMonthly);
+        const invTotal = activeInvoiceModal.totalAmount ?? (invServiceAmt + invPlatformFee);
+        return (
+        <Modal open={true} onClose={() => setActiveInvoiceModal(null)} title="Official Bill & Suraksha Receipt">
           <div className="space-y-4 py-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <p className="font-display font-bold text-slate-900">MadadMitra Household Services</p>
                 <p className="text-[11px] text-slate-400">Order ID: {activeInvoiceModal.id}</p>
               </div>
-              <span className="badge bg-emerald-100 text-emerald-800">Paid Online</span>
+              <span className="badge bg-emerald-100 text-emerald-800">0% Helper Commission</span>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600">
-                <span>Partner Base Payout ({activeInvoiceModal.workerName})</span>
-                <span className="font-bold text-slate-900">₹{activeInvoiceModal.totalAmount ? activeInvoiceModal.totalAmount - 10 : 250}</span>
+            <div className="space-y-2.5 text-xs">
+              <div className="flex justify-between text-slate-700 gap-2">
+                <div>
+                  <span className="font-semibold">Service Charge (Pay Directly to Helper After Work via Cash/UPI)</span>
+                  <span className="block text-[10px] text-emerald-700">100% goes to {activeInvoiceModal.workerName} — 0% commission</span>
+                </div>
+                <span className="font-bold text-slate-900 shrink-0">₹{invServiceAmt}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Platform Convenience Fee</span>
-                <span className="font-bold text-slate-900">₹10</span>
+              <div className="flex justify-between text-brand-800 gap-2">
+                <div>
+                  <span className="font-semibold">MadadMitra Platform &amp; Suraksha Fee</span>
+                  <span className="block text-[10px] text-slate-500">Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch</span>
+                </div>
+                <span className="font-bold text-brand-700 shrink-0">₹{invPlatformFee}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>GST / Taxes (18% on ₹10 platform fee)</span>
-                <span className="font-bold text-slate-900">₹1.80 (Included)</span>
+              <div className="flex justify-between text-slate-500">
+                <span>GST / Taxes (18% included in Platform Fee)</span>
+                <span className="font-semibold text-slate-700">₹{(invPlatformFee * 0.18).toFixed(2)} (Included)</span>
               </div>
               <div className="border-t border-slate-200 pt-2 flex justify-between font-display text-base font-extrabold text-slate-900">
-                <span>Total Amount Paid</span>
-                <span>₹{activeInvoiceModal.totalAmount || 260}</span>
+                <span>Total Estimated Payable</span>
+                <span>₹{invTotal}</span>
               </div>
             </div>
 
             <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">
-              💡 Zero hidden charges. MadadMitra operates on a fixed ₹10 convenience fee per booking.
+              💡 Zero hidden charges. Your Suraksha fee unlocks Aadhaar-verified dispatch and our 48-Hour Re-work Guarantee.
             </div>
 
             <button onClick={() => setActiveInvoiceModal(null)} className="btn-primary w-full text-xs py-3">
@@ -467,7 +515,8 @@ export default function BookingsView() {
             </button>
           </div>
         </Modal>
-      )}
+        );
+      })()}
 
       {/* RATE HELPER MODAL */}
       {ratingTarget && (
@@ -530,7 +579,7 @@ export default function BookingsView() {
               <span className="font-semibold">{cancelTarget.time}</span>?
             </p>
             <div className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-800">
-              Free cancellation available up to 2 hours before scheduled slot. Your ₹10 platform fee
+              Free cancellation available up to 2 hours before scheduled slot. Your ₹{cancelTarget.platform_fee ?? cancelTarget.fee ?? 29} Suraksha fee
               will be credited to your account.
             </div>
             <div className="flex gap-2 pt-2">

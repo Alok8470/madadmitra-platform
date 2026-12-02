@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Sparkles, TrendingUp, CheckCircle2, XCircle } from 'lucide-react';
+import { getPlatformFee } from '../services/pricingService';
 
 export default function SavingsCalculator() {
   const [visitsPerMonth, setVisitsPerMonth] = useState(25); // Default: Daily monthly worker (25 days)
 
-  // Calculations:
-  // MadadMitra: visits * ₹260 + (monthly single ₹10 platform fee or per booking ₹10) = ~₹6,510
-  // Corporate apps: visits * ₹340 (25-30% platform markup) + ₹499 subscription fee = ~₹9,000
-  // Offline Broker: ₹1,500 commission + visits * ₹280 = ~₹8,500
   const baseCost = visitsPerMonth * 260;
-  const madadMitraCost = baseCost + 10;
+  const isMonthly = visitsPerMonth >= 20;
+  const surakshaFee = getPlatformFee(baseCost, false, isMonthly);
+  const madadMitraCost = baseCost + surakshaFee;
   const aggregatorAppCost = Math.round(visitsPerMonth * 330 + (visitsPerMonth > 5 ? 499 : 150));
   const brokerCost = baseCost + 1500;
 
@@ -27,7 +26,7 @@ export default function SavingsCalculator() {
             How Much Do You Save With MadadMitra?
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 max-w-xl">
-            See the exact difference between our flat ₹10 convenience fee vs high agency commissions
+            See the exact difference between Starting at ₹29 Suraksha Fee • 0% Helper Commission vs high agency commissions
             and premium app markups.
           </p>
         </div>
@@ -82,7 +81,7 @@ export default function SavingsCalculator() {
             Best Value
           </span>
           <p className="font-display font-extrabold text-slate-900 text-base">MadadMitra</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Flat ₹10 platform fee</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Starting at ₹29 Suraksha Fee</p>
           <div className="mt-4 font-display text-2xl font-black text-emerald-800">
             ₹{madadMitraCost.toLocaleString('en-IN')}{' '}
             <span className="text-xs font-normal text-slate-500">/mo</span>
@@ -90,7 +89,7 @@ export default function SavingsCalculator() {
           <ul className="mt-4 space-y-2 text-xs font-medium text-slate-700">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Just ₹10 platform fee</span>
+              <span>₹{surakshaFee} tiered Suraksha fee</span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />

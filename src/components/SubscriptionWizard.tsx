@@ -16,6 +16,7 @@ import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICE_LABELS } from '../data/mockData';
 import { initiatePayment } from '../services/paymentService';
+import { getPlatformFee } from '../services/pricingService';
 import type { Worker } from '../types';
 
 interface Props {
@@ -39,7 +40,7 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
   const regularTotal = perVisitBase * totalDays;
   const discountPercent = isMonthly ? 0.20 : 0.10;
   const discountedWorkerFee = Math.round(regularTotal * (1 - discountPercent));
-  const platformGuaranteeFee = isMonthly ? 49 : 15;
+  const platformGuaranteeFee = getPlatformFee(discountedWorkerFee, false, isMonthly);
   const totalContractCost = discountedWorkerFee + platformGuaranteeFee;
   const savings = regularTotal - discountedWorkerFee;
 
@@ -124,6 +125,8 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
           status: 'accepted',
           paymentStatus: 'paid_online',
           fee: platformGuaranteeFee,
+          platform_fee: platformGuaranteeFee,
+          amount: Math.round(discountedWorkerFee * shiftMultiplier),
           totalAmount: finalTotalAmount,
           area: worker.area,
           address: `${address} (Society: ${societyName})`,

@@ -20,6 +20,7 @@ import {
   handleHelperDeclineOrTimeout,
   type DispatchInitiationResult,
 } from '../services/dispatchService';
+import { getPlatformFee } from '../services/pricingService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Booking, ServiceId, Worker } from '../types';
 
@@ -29,6 +30,8 @@ interface Props {
   serviceName: string;
   serviceCategory?: string;
   areaName: string;
+  serviceAmount?: number;
+  platformFee?: number;
   totalBill: number;
   preferredHelper?: Worker | null;
 }
@@ -39,12 +42,17 @@ export const DispatchRadarModal: React.FC<Props> = ({
   serviceName,
   serviceCategory,
   areaName,
+  serviceAmount,
+  platformFee,
   totalBill,
   preferredHelper,
 }) => {
   const { language } = useLanguage();
   const { workers, currentUser, addBooking, setView } = useApp();
   const isHi = language === 'hi';
+
+  const resolvedPlatformFee = platformFee ?? getPlatformFee(serviceAmount ?? totalBill);
+  const resolvedServiceAmount = serviceAmount ?? Math.max(0, totalBill - resolvedPlatformFee);
 
   const [phase, setPhase] = useState<'pending_assignment' | 'assigned' | 'manual_needed'>('pending_assignment');
   const [dispatchResult, setDispatchResult] = useState<DispatchInitiationResult | null>(null);
@@ -73,6 +81,8 @@ export const DispatchRadarModal: React.FC<Props> = ({
     initiateAutoDispatch({
       serviceCategory: srvCat,
       customerArea: cleanArea,
+      amount: resolvedServiceAmount,
+      platformFee: resolvedPlatformFee,
       totalAmount: totalBill,
       customerName: currentUser?.fullName,
       customerPhone: currentUser?.phone,
@@ -100,7 +110,9 @@ export const DispatchRadarModal: React.FC<Props> = ({
           time: 'Immediate Express Dispatch',
           status: 'searching_helper',
           paymentStatus: 'paid_cash_cod',
-          fee: 10,
+          fee: resolvedPlatformFee,
+          platform_fee: resolvedPlatformFee,
+          amount: resolvedServiceAmount,
           totalAmount: totalBill,
           city: 'Deoria',
           area: cleanArea,
@@ -342,7 +354,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
                 <div className="text-right">
                   <span className="text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>₹10 Suraksha Protection Active</span>
+                    <span>₹{resolvedPlatformFee} Suraksha Protection Active</span>
                   </span>
                 </div>
               </div>

@@ -171,7 +171,7 @@ export const TESTIMONIALS: Testimonial[] = [
     city: 'Deoria',
     rating: 5,
     serviceType: 'Cook Service',
-    text: 'Our cook arrived right on time and prepared soft rotis and fresh dal-sabzi for our family. Just ₹10 booking fee vs paying ₹2,000 broker commission was unbelievable!',
+    text: 'Our cook arrived right on time and prepared soft rotis and fresh dal-sabzi for our family. Just ₹29 Suraksha fee with 0% commission vs paying ₹2,000 broker commission was unbelievable!',
     date: '2 days ago',
     verifiedCustomer: true,
   },

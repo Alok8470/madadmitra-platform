@@ -172,8 +172,10 @@ export interface Booking {
   durationHours?: number;
   status: BookingStatus;
   paymentStatus?: PaymentStatus;
-  fee: number; // Platform fee (₹15 Madad Suraksha Fee)
-  totalAmount?: number; // Total order amount
+  fee: number; // Tiered Madad Platform & Suraksha Fee (₹29–₹199)
+  platform_fee?: number; // Persisted platform_fee column in public.bookings
+  amount?: number; // Direct helper service charge (100% goes to helper)
+  totalAmount?: number; // Total payable (amount + platform_fee)
   city?: string;
   area: string;
   landmark?: string;
