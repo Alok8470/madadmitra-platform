@@ -29,5 +29,5 @@ export function getPlatformFee(
   return baseTierFee + (isEmergency ? 30 : 0);
 }
 
-export const PLATFORM_FEE_TAGLINE = 'Starting at ₹29 Suraksha Fee • 0% Helper Commission';
-export const PLATFORM_FEE_TAGLINE_HI = '₹29 से मदद सुरक्षा शुल्क शुरू • 0% हेल्पर कमीशन';
+export const PLATFORM_FEE_TAGLINE = 'Booking fee from ₹29 (₹29–₹199 tiered) • Services starting from ₹119';
+export const PLATFORM_FEE_TAGLINE_HI = '₹29 से बुकिंग शुल्क (₹29–₹199 टियर) • ₹119 से सेवाएं शुरू';

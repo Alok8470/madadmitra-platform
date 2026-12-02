@@ -18,7 +18,7 @@ export const SERVICES: Service[] = [
     title: 'House Maid & Cleaning',
     description: 'Daily sweeping, mopping, dusting, utensil wash & kitchen degreasing',
     icon: Sparkles,
-    startingPrice: 200,
+    startingPrice: 119,
     accent: 'from-sky-500 to-blue-600',
     popularItems: ['Floor Scrubbing', 'Kitchen Slab Clean', 'Dusting & Cobweb', 'Bartan Wash'],
   },

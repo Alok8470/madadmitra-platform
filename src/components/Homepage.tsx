@@ -17,7 +17,6 @@ import {
   Hammer,
   Paintbrush,
   MapPin,
-  AlertCircle,
   ArrowRight,
   Tag,
   Bell,
@@ -78,25 +77,13 @@ const OFFER_BANNERS = [
     icon: '🛡️',
     label: 'FAIR PAY PROMISE',
     title: 'Your helper keeps 100% of the service charge',
-    subtitle: 'Your booking fee starts at ₹29 while the full service charge goes directly to your helper — 0% commission.',
+    subtitle: 'Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered); pay helper directly.',
     cta: 'Explore Services',
     accent: 'bg-white/20',
     textAccent: 'text-white',
     blob1: 'bg-brand-400/20',
     blob2: 'bg-sky-400/10',
   },
-];
-
-// ─── Service Category Data (icon-first grid cards) ────────────────────────────
-const CATEGORY_GRID = [
-  { id: 'cook',        icon: ChefHat,     label: 'Cook / Chef',       price: '₹250',  bg: 'bg-orange-50',    iconBg: 'from-orange-400 to-amber-500',   glow: 'rgba(249,115,22,0.30)' },
-  { id: 'cleaner',     icon: Sparkles,    label: 'Maid & Cleaning',   price: '₹200',  bg: 'bg-sky-50',       iconBg: 'from-sky-400 to-blue-500',       glow: 'rgba(14,165,233,0.30)' },
-  { id: 'electrician', icon: Zap,         label: 'Electrician',       price: '₹150',  bg: 'bg-yellow-50',    iconBg: 'from-amber-400 to-yellow-500',   glow: 'rgba(245,158,11,0.30)' },
-  { id: 'plumber',     icon: Wrench,      label: 'Plumber',           price: '₹180',  bg: 'bg-blue-50',      iconBg: 'from-blue-500 to-indigo-600',    glow: 'rgba(59,130,246,0.30)' },
-  { id: 'carpenter',   icon: Hammer,      label: 'Carpenter',         price: '₹180',  bg: 'bg-amber-50',     iconBg: 'from-amber-700 to-yellow-800',   glow: 'rgba(180,83,9,0.25)' },
-  { id: 'painter',     icon: Paintbrush,  label: 'Painter',           price: '₹200',  bg: 'bg-rose-50',      iconBg: 'from-rose-400 to-red-500',       glow: 'rgba(239,68,68,0.25)' },
-  { id: 'all-rounder', icon: Users,       label: 'All-Rounder',       price: '₹400',  bg: 'bg-emerald-50',   iconBg: 'from-emerald-500 to-teal-600',   glow: 'rgba(16,185,129,0.30)' },
-  { id: 'tag-team',    icon: UserPlus,    label: 'Tag-Team Combo',    price: '₹650',  bg: 'bg-violet-50',    iconBg: 'from-violet-500 to-purple-600',  glow: 'rgba(139,92,246,0.30)' },
 ];
 
 export default function Homepage() {
@@ -292,8 +279,8 @@ export default function Homepage() {
       },
       {
         icon: Tag,
-        value: '₹29+',
-        label: isHi ? 'बुकिंग शुल्क • 0% कटौती' : 'Booking fee • 0% cut',
+        value: '₹119+',
+        label: isHi ? '₹29+ बुकिंग • ₹119+ सेवाएं' : 'Services from ₹119 • ₹29+ fee',
         color: 'text-brand-700',
         bg: 'bg-brand-50 border border-brand-200/70',
       },
@@ -358,8 +345,8 @@ export default function Homepage() {
               </h1>
               <p className="mt-2.5 text-sm sm:text-base text-white/90 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
                 {isHi
-                  ? 'आधार-सत्यापित रसोइया, सफाईकर्मी, इलेक्ट्रीशियन — बुकिंग शुल्क ₹29 से शुरू; सेवा शुल्क सीधे मददगार को दें।'
-                  : 'Book Aadhaar-verified cooks, cleaners, electricians & more — booking fee from ₹29; pay service charge directly to the helper.'}
+                  ? 'आधार-सत्यापित मददगार — ₹119 से सेवाएं शुरू; बुकिंग शुल्क ₹29 से (₹29–₹199 टियर) और सेवा शुल्क सीधे मददगार को दें।'
+                  : 'Book Aadhaar-verified helpers in Deoria — services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered, pay helper directly).'}
               </p>
 
               {/* Search Card */}
@@ -531,8 +518,8 @@ export default function Homepage() {
 
               {/* Floating accent cards (High-contrast frosted cards) */}
               <div className="absolute -top-4 -right-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
-                <p className="text-xs font-black text-slate-950">Booking fee from ₹29</p>
-                <p className="text-[11px] font-semibold text-emerald-700">Helper keeps 100% of pay</p>
+                <p className="text-xs font-black text-slate-950">Services starting from ₹119</p>
+                <p className="text-[11px] font-semibold text-emerald-700">Booking fee from ₹29 (₹29–₹199)</p>
               </div>
               <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
                 <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
@@ -545,37 +532,37 @@ export default function Homepage() {
       </section>
 
       {/* ════════════════ OFFER BANNER CAROUSEL ════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0 overflow-hidden">
-        <div className="relative min-w-0">
+      <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
+        <div className="relative w-full min-w-0">
 
           {/* ── Slides track ── overflow:hidden clips slides cleanly */}
           <div
             ref={carouselRef}
-            className="flex overflow-x-hidden no-scrollbar rounded-2xl relative z-10"
+            className="flex w-full min-w-0 overflow-x-hidden no-scrollbar rounded-2xl relative z-10"
             style={{ scrollSnapType: 'x mandatory', scrollBehavior: 'smooth' }}
           >
             {OFFER_BANNERS.map((b) => (
               <div
                 key={b.id}
                 style={{ scrollSnapAlign: 'start', minWidth: '100%', maxWidth: '100%' }}
-                className={`relative flex-shrink-0 w-full rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none`}
+                className={`relative flex-shrink-0 w-full min-w-full max-w-full rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none`}
                 onClick={() => handleBannerAction(b.id)}
               >
                 {/* Decorative blobs inside slide */}
                 <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
                 <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
 
-                {/* Inner content — px-10 gives room so arrows never overlap text */}
-                <div className="relative z-10 flex items-center justify-between gap-4 px-10 py-5 sm:py-6 min-w-0">
+                {/* Inner content — px-10/sm:px-14 leaves room for arrow controls without clipping on narrow phones */}
+                <div className="relative z-10 flex items-center justify-between gap-3 px-10 sm:px-14 py-4 sm:py-6 min-w-0 w-full">
                   <div className="min-w-0 flex-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-black tracking-widest text-white uppercase mb-2">
-                      <span>{b.icon}</span>
-                      <span>{b.label}</span>
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
+                      <span className="shrink-0">{b.icon}</span>
+                      <span className="truncate">{b.label}</span>
                     </div>
-                    <h3 className="font-display font-black text-white text-sm sm:text-lg leading-tight">
+                    <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
                       {b.title}
                     </h3>
-                    <p className="mt-1 text-[11px] sm:text-xs text-white/80 leading-relaxed max-w-xs">
+                    <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
                       {b.subtitle}
                     </p>
                     <button
@@ -584,26 +571,26 @@ export default function Homepage() {
                         e.stopPropagation();
                         handleBannerAction(b.id);
                       }}
-                      className="mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-4 py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all"
+                      className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
                     >
-                      {b.cta} <ArrowRight className="h-3.5 w-3.5" />
+                      {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </button>
                   </div>
-                  <div className="text-4xl sm:text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
+                  <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
                 </div>
               </div>
             ))}
           </div>
 
           {/* ── Nav arrows container — pointer-events-none so it never blocks slide content, arrows have pointer-events-auto ── */}
-          <div className="absolute inset-y-0 inset-x-1 flex items-center justify-between pointer-events-none z-30">
+          <div className="absolute inset-y-0 left-1.5 right-1.5 flex items-center justify-between pointer-events-none z-30">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 scrollTo(bannerIdx - 1);
               }}
-              className="pointer-events-auto h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
+              className="pointer-events-auto h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
               aria-label="Previous slide"
             >
               <ChevronLeft className="h-4 w-4 text-slate-700" />
@@ -614,7 +601,7 @@ export default function Homepage() {
                 e.stopPropagation();
                 scrollTo(bannerIdx + 1);
               }}
-              className="pointer-events-auto h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
+              className="pointer-events-auto h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
               aria-label="Next slide"
             >
               <ChevronRight className="h-4 w-4 text-slate-700" />
@@ -652,86 +639,243 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ SERVICE CATEGORIES GRID ════════════════ */}
-      <section id="services" className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-brand-600">
-              {isHi ? 'सेवाएं' : 'Our Services'}
-            </span>
-            <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
-              {isHi ? 'घरेलू सेवाएं चुनें' : 'What do you need today?'}
-            </h2>
-          </div>
-          <button
-            onClick={() => { setFilter('all'); handleSearch(); }}
-            className="text-xs font-bold text-brand-600 hover:text-brand-700 inline-flex items-center gap-0.5 shrink-0"
-          >
-            {isHi ? 'सभी देखें' : 'See all'} <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      {/* ════════════════ LIVE SERVICE + LAUNCHING SOON CATALOG ════════════════ */}
+      {(() => {
+        const dynamicLiveIds = new Set<string>(
+          areaAvailability.isComingSoonArea
+            ? []
+            : ['cleaner', ...areaAvailability.availableCategories.map((c) => c.toLowerCase())]
+        );
+        const liveServices = SERVICES.filter((s) => dynamicLiveIds.has(s.id)).sort((a, b) =>
+          a.id === 'cleaner' ? -1 : b.id === 'cleaner' ? 1 : 0
+        );
+        const upcomingServices = SERVICES.filter((s) => !dynamicLiveIds.has(s.id));
+        const featuredLive = liveServices.find((s) => s.id === 'cleaner') || liveServices[0] || null;
+        const extraLiveServices = featuredLive ? liveServices.filter((s) => s.id !== featuredLive.id) : [];
 
-        <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3.5 w-full">
-          {CATEGORY_GRID.map((cat) => {
-            const Icon = cat.icon;
-            const isActive = filter === cat.id || selectedCategory === cat.id;
-            const isCategoryLive =
-              areaAvailability.isAvailable &&
-              (areaAvailability.availableCategories.length === 0 ||
-                areaAvailability.availableCategories.includes(cat.id));
+        return (
+          <section id="services" className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0 space-y-8">
+            <div id="results" className="scroll-mt-20" />
 
-            return (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  if (isCategoryLive) {
-                    setFilter(cat.id as ServiceId);
-                    if (setSelectedCategory) setSelectedCategory(cat.id as ServiceId);
-                    setView('category');
-                  } else {
-                    setNotifyTargetService(cat.id);
-                    setNotifyModalOpen(true);
-                  }
-                }}
-                className={`group flex flex-col items-center gap-2 p-3 sm:p-4 rounded-2xl border transition-all duration-200 active:scale-95 text-center w-full ${
-                  isActive
-                    ? 'border-brand-400 bg-brand-50 ring-2 ring-brand-200 shadow-md'
-                    : isCategoryLive
-                    ? 'border-slate-200/80 bg-white hover:border-brand-200 hover:shadow-md hover:-translate-y-0.5'
-                    : 'border-amber-200 bg-amber-50/40 hover:border-amber-300 hover:shadow-sm'
-                }`}
-              >
-                {/* Icon */}
-                <div
-                  className={`grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-2xl bg-gradient-to-br ${cat.iconBg} text-white transition-transform group-hover:scale-110 group-active:scale-95 shadow-md`}
-                  style={{ boxShadow: `0 8px 20px -4px ${cat.glow}` }}
-                >
-                  <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
-                </div>
-
-                {/* Label */}
-                <div className="min-w-0 w-full">
-                  <p className={`text-[10px] sm:text-xs font-extrabold leading-snug break-words ${isActive ? 'text-brand-700' : 'text-slate-800 group-hover:text-brand-700'} transition-colors`}>
-                    {cat.label}
-                  </p>
-                  {isCategoryLive ? (
-                    <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 mt-0.5">
-                      from {cat.price}
-                    </p>
-                  ) : (
-                    <span className="text-[8px] sm:text-[9px] font-black text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded-full inline-block mt-0.5">
-                      Coming Soon
+            {/* ── 1. FEATURED LIVE SERVICE IN DEORIA ── */}
+            {featuredLive && (
+              <div>
+                <div className="flex flex-wrap items-end justify-between gap-2 mb-3.5">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                      {isHi ? 'देवरिया में अभी लाइव' : 'Live Now in Deoria'}
                     </span>
-                  )}
+                    <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                      {isHi ? 'आज बुक करने के लिए उपलब्ध सेवा' : 'Book Today in Deoria'}
+                    </h2>
+                  </div>
+                  <span className="text-xs font-bold text-slate-500">
+                    {isHi ? '₹119 से सेवाएं • ₹29 से बुकिंग शुल्क' : 'Services starting from ₹119 • Booking fee from ₹29'}
+                  </span>
                 </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
 
-      {/* ════════════════ COMING SOON BANNER & DEMAND GATE ════════════════ */}
-      {!areaAvailability.isAvailable && (
+                {(() => {
+                  const FeaturedIcon = featuredLive.icon;
+                  return (
+                    <div className="rounded-3xl border-2 border-emerald-500 bg-gradient-to-br from-emerald-50/90 via-white to-brand-50/60 p-5 sm:p-7 shadow-soft">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                        <div className="flex items-start gap-4 min-w-0 flex-1">
+                          <div className={`grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-2xl bg-gradient-to-br ${featuredLive.accent} text-white shadow-soft shrink-0`}>
+                            <FeaturedIcon className="h-7 w-7 sm:h-8 sm:w-8" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                                {isHi ? 'लाइव सेवा' : 'LIVE IN DEORIA'}
+                              </span>
+                              <span className="rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                {isHi ? `₹${featuredLive.startingPrice} से शुरू` : `Services starting from ₹${featuredLive.startingPrice}`}
+                              </span>
+                            </div>
+
+                            <h3 className="font-display text-lg sm:text-2xl font-black text-slate-950 leading-snug">
+                              {featuredLive.title}
+                            </h3>
+                            <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                              {featuredLive.description}
+                            </p>
+
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {featuredLive.popularItems.map((item) => (
+                                <span
+                                  key={item}
+                                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                                >
+                                  ✓ {item}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-emerald-200/70 lg:pl-6 shrink-0">
+                          <div className="lg:text-right">
+                            <p className="text-[11px] uppercase font-bold text-slate-500">
+                              {isHi ? 'शुरुआती दर' : 'Services starting from'}
+                            </p>
+                            <p className="font-display text-2xl sm:text-3xl font-black text-emerald-800 leading-tight">
+                              ₹{featuredLive.startingPrice}
+                            </p>
+                            <p className="text-[11px] font-medium text-slate-600 mt-0.5 max-w-[240px]">
+                              {isHi
+                                ? 'बुकिंग शुल्क ₹29 से (₹29–₹199); सेवा शुल्क सीधे मददगार को'
+                                : 'Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilter(featuredLive.id);
+                              if (setSelectedCategory) setSelectedCategory(featuredLive.id);
+                              setView('category');
+                            }}
+                            className="btn-primary py-3.5 px-6 text-xs sm:text-sm font-black rounded-2xl shadow-soft inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-95"
+                          >
+                            <span>{isHi ? `${featuredLive.title} बुक करें` : `Book ${featuredLive.title}`}</span>
+                            <ArrowRight className="h-4 w-4 shrink-0" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {extraLiveServices.length > 0 && (
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                    {extraLiveServices.map((s) => {
+                      const ExtraIcon = s.icon;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setFilter(s.id);
+                            if (setSelectedCategory) setSelectedCategory(s.id);
+                            setView('category');
+                          }}
+                          className="group card-hover p-4 sm:p-5 text-left flex flex-col justify-between rounded-2xl border border-emerald-200 bg-white hover:border-emerald-400 transition-all"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between">
+                              <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                                <ExtraIcon className="h-5 w-5" />
+                              </div>
+                              <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] px-2 font-bold">
+                                Live
+                              </span>
+                            </div>
+                            <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700">
+                              {s.title}
+                            </h3>
+                            <p className="mt-1 text-xs text-slate-500 line-clamp-2">{s.description}</p>
+                          </div>
+                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                            <div>
+                              <span className="text-[10px] uppercase font-bold text-slate-400 block">From</span>
+                              <span className="font-extrabold text-brand-700 text-sm">₹{s.startingPrice}</span>
+                            </div>
+                            <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5">
+                              Book →
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── 2. LAUNCHING SOON IN DEORIA (NOTIFY ME) ── */}
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
+                    <Bell className="h-3 w-3 text-amber-600" />
+                    {isHi ? 'देवरिया में जल्द शुरू हो रहा है' : 'Launching Soon in Deoria (Notify Me)'}
+                  </span>
+                  <h2 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                    {isHi ? 'आने वाली सेवा श्रेणियां' : 'Upcoming Categories in Deoria'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {isHi
+                      ? 'इन सेवाओं के लाइव होते ही SMS पाने के लिए किसी भी कार्ड पर टैप करें।'
+                      : 'Onboarding Aadhaar-verified partners now — tap any category to get notified as soon as it goes live.'}
+                  </p>
+                </div>
+                {filter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter('all')}
+                    className="text-xs font-bold text-rose-500 hover:text-rose-600 inline-flex items-center gap-0.5 shrink-0"
+                  >
+                    Clear filter
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+                {upcomingServices.map((s) => {
+                  const Icon = s.icon;
+                  const isActive = filter === s.id || selectedCategory === s.id;
+
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setNotifyTargetService(s.id);
+                        setNotifyModalOpen(true);
+                      }}
+                      className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border ${
+                        isActive
+                          ? 'border-amber-500 ring-2 ring-amber-200 bg-amber-50/70 shadow-soft'
+                          : 'border-amber-200/80 bg-white hover:border-amber-300 hover:bg-amber-50/30 hover:shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className={`grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2 shrink-0 opacity-90`}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <span className="badge bg-amber-100 text-amber-800 border border-amber-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
+                            Launching Soon
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-amber-900 transition-colors leading-snug break-words">
+                          {s.title}
+                        </h3>
+                        <p className="mt-1 text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                          {s.description}
+                        </p>
+                      </div>
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 block">From</span>
+                          <span className="font-extrabold text-slate-700 text-xs sm:text-sm">₹{s.startingPrice}</span>
+                        </div>
+                        <span className="text-[11px] sm:text-xs font-bold text-amber-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+                          Notify Me 🔔
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* ════════════════ COMING SOON CITY BANNER (OUTSIDE DEORIA ONLY) ════════════════ */}
+      {areaAvailability.isComingSoonArea && (
         <section className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
           <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
             <div className="flex items-start gap-4">
@@ -750,8 +894,8 @@ export default function Homepage() {
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-slate-700 leading-relaxed max-w-2xl">
                   {isHi
-                    ? `वर्तमान में ${cleanLocation} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। हम आपके इलाके में आधार-सत्यापित स्थानीय साथियों को जोड़ रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको सूचना मिल सके।`
-                    : `No verified helpers are currently online in ${cleanLocation}. We are actively onboarding Aadhaar-verified local partners. Request your area below to speed up the launch!`}
+                    ? `हम ${cleanLocation} में आधार-सत्यापित स्थानीय साथियों को जोड़ रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको सूचना मिल सके।`
+                    : `We are onboarding Aadhaar-verified helpers in ${cleanLocation}. Request your area below to get notified at launch!`}
                 </p>
               </div>
             </div>
@@ -783,19 +927,19 @@ export default function Homepage() {
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
         <div className="text-center mb-5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-brand-700 mb-2">
-            <ShieldCheck className="h-3.5 w-3.5" /> {isHi ? 'मदद मित्र गारंटी' : 'The MadadMitra Guarantee'}
+            <ShieldCheck className="h-3.5 w-3.5" /> {isHi ? 'मदद मित्र गारंटी' : 'The MadadMitra Promise'}
           </span>
           <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-            {isHi ? 'हर बार सेवा में बेहतरीन' : 'Quality Guaranteed on Every Visit'}
+            {isHi ? 'हर बुकिंग में स्पष्ट और ईमानदार भरोसा' : 'Honest, Transparent Home Services'}
           </h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-Verified Helpers', desc: isHi ? 'हर मददगार आधार केवाईसी से सत्यापित है' : 'Every helper is Aadhaar-verified before onboarding' },
-            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से बुकिंग शुल्क' : 'Booking fee from ₹29', desc: isHi ? 'मददगार को सेवा शुल्क का 100% मिलता है' : 'Your helper keeps 100% of the service charge' },
+            { icon: Zap,        color: 'text-amber-600', bg: 'bg-amber-50',  title: isHi ? '₹29 से बुकिंग शुल्क' : 'Booking fee from ₹29', desc: isHi ? '₹29–₹199 टियर शुल्क; सेवा शुल्क सीधे मददगार को' : 'Tier-based ₹29–₹199 fee; service charge paid to helper' },
             { icon: ShieldCheck,color: 'text-emerald-600',bg:'bg-emerald-50',title: isHi ? '48-घंटे री-वर्क गारंटी' : '48-Hour Re-work Guarantee',  desc: isHi ? '48 घंटे के भीतर समस्या पर री-वर्क सहायता' : 'Re-work coordination if an issue recurs within 48 hrs' },
-            { icon: CheckCircle2,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? 'काम के बाद भुगतान' : 'Pay After Work',   desc: isHi ? 'नकद या सीधे मददगार के UPI पर भुगतान' : 'Pay service charge via Cash or direct UPI to helper' },
+            { icon: CheckCircle2,color: 'text-sky-600',  bg: 'bg-sky-50',    title: isHi ? '₹119 से सेवाएं शुरू' : 'Services from ₹119',   desc: isHi ? 'काम के बाद नकद या सीधे मददगार के UPI पर भुगतान' : 'Pay helper via Cash or UPI directly after work' },
           ].map((g) => {
             const Icon = g.icon;
             return (
@@ -806,104 +950,6 @@ export default function Homepage() {
                 <h3 className="font-bold text-slate-900 text-xs sm:text-sm leading-snug">{g.title}</h3>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-500 leading-relaxed">{g.desc}</p>
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ════════════════ FULL SERVICE CATALOG (original card grid) ════════════════ */}
-      <section id="results" className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-brand-600">
-              {isHi ? 'सभी सेवाएं' : 'All Services'}
-            </span>
-            <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-              {isHi ? 'पूरी सेवा सूची' : 'Complete Service Catalog'}
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {isHi
-                ? `${city} में सेवा उपलब्ध • ₹29 से सुरक्षा शुल्क`
-                : `Live in ${city} • Starting at ₹29 Suraksha Fee • 0% Helper Commission`}
-            </p>
-          </div>
-          {filter !== 'all' && (
-            <button
-              onClick={() => setFilter('all')}
-              className="text-xs font-bold text-rose-500 hover:text-rose-600 inline-flex items-center gap-0.5 shrink-0"
-            >
-              Clear filter
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
-          {SERVICES.map((s) => {
-            const Icon = s.icon;
-            const isActive = selectedCategory === s.id;
-            const isServiceLive =
-              areaAvailability.isAvailable &&
-              (areaAvailability.availableCategories.length === 0 ||
-                areaAvailability.availableCategories.includes(s.id));
-
-            return (
-              <button
-                key={s.id}
-                onClick={() => {
-                  if (isServiceLive) {
-                    if (setSelectedCategory) setSelectedCategory(s.id);
-                    setView('category');
-                  } else {
-                    setNotifyTargetService(s.id);
-                    setNotifyModalOpen(true);
-                  }
-                }}
-                className={`group card-hover p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border ${
-                  isActive
-                    ? 'border-brand-500 ring-2 ring-brand-200 bg-brand-50/30 shadow-soft'
-                    : isServiceLive
-                    ? 'border-slate-200/80 bg-white hover:border-brand-300'
-                    : 'border-amber-200 bg-amber-50/30 hover:border-amber-300'
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between">
-                    <div className={`grid h-11 w-11 sm:h-13 sm:w-13 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft transition-transform group-hover:scale-105 group-hover:-rotate-2 p-2.5 shrink-0`}>
-                      <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
-                    </div>
-                    {isServiceLive ? (
-                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] sm:text-[10px] px-2">
-                        Live
-                      </span>
-                    ) : (
-                      <span className="badge bg-amber-100 text-amber-800 border border-amber-300 text-[9px] sm:text-[10px] px-2 font-bold">
-                        Coming Soon
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition-colors leading-snug">
-                    {s.title}
-                  </h3>
-                  <p className="mt-1 text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                    {s.description}
-                  </p>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <span className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 block">From</span>
-                    <span className="font-extrabold text-brand-700 text-xs sm:text-sm">₹{s.startingPrice}</span>
-                  </div>
-                  {isServiceLive ? (
-                    <span className="text-[11px] sm:text-xs font-bold text-brand-600 group-hover:translate-x-1 transition-transform inline-flex items-center gap-0.5">
-                      Book →
-                    </span>
-                  ) : (
-                    <span className="text-[11px] sm:text-xs font-bold text-amber-700 group-hover:underline inline-flex items-center gap-1">
-                      Notify Me 🔔
-                    </span>
-                  )}
-                </div>
-              </button>
             );
           })}
         </div>

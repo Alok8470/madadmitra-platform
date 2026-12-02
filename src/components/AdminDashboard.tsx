@@ -176,7 +176,7 @@ export default function AdminDashboard() {
   // Services & Pricing State
   const [servicePricing, setServicePricing] = useState<Record<string, number>>({
     cook: 250,
-    cleaner: 200,
+    cleaner: 119,
     electrician: 150,
     plumber: 180,
     carpenter: 180,

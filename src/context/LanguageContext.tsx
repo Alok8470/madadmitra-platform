@@ -34,7 +34,7 @@ const DICTIONARY: Record<Language, Translations> = {
   en: {
     appName: 'MadadMitra',
     tagline: 'Find Trusted Helpers for Your Household Needs',
-    subtagline: 'Verified cooks, cleaners, electricians, and more — Starting at ₹29 Suraksha Fee • 0% Helper Commission.',
+    subtagline: 'Aadhaar-verified helpers in Deoria — Services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper).',
     findHelpers: 'Find Helpers',
     searchPlaceholder: 'Search for cook, cleaner, electrician...',
     searchBtn: 'Search',
@@ -55,7 +55,7 @@ const DICTIONARY: Record<Language, Translations> = {
     adminPortal: 'Admin',
     logout: 'Logout',
     loginSignUp: 'Sign In / Register',
-    feeNotice: 'Starting at ₹29 Suraksha Fee • 0% Helper Commission',
+    feeNotice: 'Booking fee from ₹29 (₹29–₹199 tiered) • Services starting from ₹119',
     languageName: 'English',
   },
   hi: {

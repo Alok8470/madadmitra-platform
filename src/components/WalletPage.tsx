@@ -303,8 +303,8 @@ export default function WalletPage() {
               <span className="text-emerald-400 text-3xl font-black">✓</span>
             </h2>
             <p className="text-slate-300 text-xs sm:text-sm mt-2 max-w-lg leading-relaxed">
-              Every booking made via MadadMitra is protected with{' '}
-              <strong>Starting at ₹29 Suraksha Fee • 0% Helper Commission</strong>, unlocking a{' '}
+              Every booking made via MadadMitra comes with{' '}
+              <strong>Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)</strong>, unlocking our{' '}
               <strong>48-Hour Re-work Guarantee</strong> and Aadhaar-verified dispatch.
             </p>
           </div>

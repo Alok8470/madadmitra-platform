@@ -132,9 +132,9 @@ function Shell() {
 
       <footer className="border-t border-slate-100 bg-white mt-12 mb-6 sm:mb-0 w-full max-w-full overflow-hidden">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 text-center">
-          <p className="font-display text-sm font-bold text-slate-700">MadadMitra</p>
-          <p className="mt-1 text-xs text-slate-400">
-            Trusted helpers for your household needs • Flat ₹10 platform fee • No expensive subscriptions
+          <p className="font-display text-sm font-bold text-slate-700">MadadMitra • Deoria</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
           </p>
         </div>
       </footer>

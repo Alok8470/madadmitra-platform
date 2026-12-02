@@ -145,7 +145,7 @@ export default function BookingsView() {
             </div>
             <h3 className="mt-4 font-bold text-slate-800 text-lg">No {tab} bookings found</h3>
             <p className="mt-1 text-xs text-slate-500 max-w-xs mx-auto">
-              Book a verified cook, cleaner, or electrician in your area — starting at ₹29 Suraksha Fee • 0% Helper Commission.
+              Book a verified helper in Deoria — services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered, service charge paid directly to helper).
             </p>
             <button onClick={() => setView('home')} className="btn-primary mt-5 text-xs py-2.5 px-6">
               Find a Helper

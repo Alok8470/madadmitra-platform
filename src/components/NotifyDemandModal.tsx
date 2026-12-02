@@ -104,7 +104,7 @@ export default function NotifyDemandModal({
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
                 {isHi
                   ? `हम ${cleanArea} में सत्यापित स्थानीय कारीगरों को जोड़ रहे हैं। सेवा शुरू होते ही हम आपको SMS भेजेंगे।`
-                  : `We are onboarding verified local partners in ${cleanArea}. Starting at ₹29 Suraksha Fee • 0% Helper Commission.`}
+                  : `We are onboarding Aadhaar-verified helpers in ${cleanArea}. Services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered; pay service charge directly to helper).`}
               </p>
             </div>
 
