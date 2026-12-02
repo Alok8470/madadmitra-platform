@@ -687,7 +687,7 @@ export default function CategoryPage() {
                 No individual helper profiles in {city} yet.
               </h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                You can still book any task from our Standard Rate Card with 30-min fast-track dispatch!
+                You can still book any task from our Standard Rate Card with fast local Aadhaar-verified dispatch!
               </p>
               <button
                 onClick={() => setActiveTab('rate_card')}
@@ -913,10 +913,10 @@ export default function CategoryPage() {
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
                   {isHi
-                    ? '30-मिनट तत्काल डिस्पैच उपलब्ध'
+                    ? 'तेज़ स्थानीय डिस्पैच उपलब्ध'
                     : isRepairCategory
-                    ? 'Instant 30-min technician dispatch to your door'
-                    : 'Instant 30-min verified helper dispatch to your door'}
+                    ? 'Fast local technician dispatch to your door'
+                    : 'Fast local Aadhaar-verified helper dispatch to your door'}
                 </p>
               </div>
 

@@ -64,10 +64,10 @@ const OFFER_BANNERS = [
     id: 'b3',
     bg: 'from-amber-500 via-orange-500 to-rose-500',
     icon: '⚡',
-    label: 'EMERGENCY',
-    title: '30-Min Urgent Helper Dispatch',
-    subtitle: 'Electrician · Plumber · Maid — All within 30 minutes. 24 × 7 in Deoria',
-    cta: 'Call Now',
+    label: 'PRIORITY',
+    title: 'Priority Urgent Helper Dispatch',
+    subtitle: 'Electrician · Plumber · Maid — Fast local response across Deoria during service hours',
+    cta: 'Request Now',
     accent: 'bg-white/20',
     textAccent: 'text-white',
     blob1: 'bg-amber-400/20',
@@ -438,7 +438,7 @@ export default function Homepage() {
                   className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black px-4 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] max-w-full"
                 >
                   <Zap className="h-4 w-4 fill-slate-950 animate-bounce shrink-0" />
-                  <span className="leading-tight">{isHi ? '🚨 30 मिनट — अर्जेंट बुकिंग' : '🚨 30-Min Emergency Booking'}</span>
+                  <span className="leading-tight">{isHi ? '🚨 प्राथमिकता बुकिंग' : '🚨 Priority Emergency Booking'}</span>
                 </button>
 
                 {/* Trust micro-badges */}

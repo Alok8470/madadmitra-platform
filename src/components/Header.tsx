@@ -53,12 +53,14 @@ export default function Header() {
     ).length;
   }, [bookings]);
 
-  // Default to logged-in customer's saved area (or 'Deoria (All Areas)')
+  // Default to logged-in customer's saved area, or neutral 'Deoria (All Areas)' when logged out
   useEffect(() => {
     if (currentUser?.area) {
       setCity(currentUser.area);
+    } else {
+      setCity('Deoria (All Areas)');
     }
-  }, [currentUser?.area, setCity]);
+  }, [currentUser, setCity]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {

@@ -96,7 +96,7 @@ export default function WorkerProfilePage({ worker, onBack }: Props) {
                                 <ShieldCheck className="h-4 w-4 text-emerald-600" /> Aadhaar Verified
                             </button>
                             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
-                                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Police Clearance
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Local Reference Vouched
                             </span>
                         </>
                     ) : (
@@ -186,7 +186,7 @@ export default function WorkerProfilePage({ worker, onBack }: Props) {
                             <ul className="mt-4 space-y-2 text-xs font-medium text-slate-600">
                                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Dedicated monthly worker (Same person)</li>
                                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Morning & Night food prep (Full family)</li>
-                                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Priority replacement in 30 mins</li>
+                                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Fast priority replacement</li>
                             </ul>
                         </div>
 

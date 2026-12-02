@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     MapPin,
     ArrowLeft,
     CheckCircle2,
     PlusCircle,
     Calendar,
-    CreditCard,
-    Smartphone,
     ShieldCheck,
     Lock,
     Sparkles,
     Clock,
+    LogIn,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiateAutoDispatch } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
-import type { MealPlanConfig, Worker, ServiceId } from '../types';
+import type { MealPlanConfig, Worker, ServiceId, UserProfile } from '../types';
 
 const TIME_SLOTS = ['08:00 AM', '10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM'];
+const NEUTRAL_AREA = 'Deoria (All Areas)';
 
 interface Props {
     worker: Worker;
@@ -27,28 +27,20 @@ interface Props {
     onClose: () => void;
 }
 
-function resolveInitialArea(
-    profileArea?: string,
-    selectedFilterArea?: string,
-    workerArea?: string
-): string {
-    const candidates = [profileArea, selectedFilterArea, workerArea];
-    for (const c of candidates) {
-        if (!c) continue;
-        const clean = c.trim();
-        if (!clean || clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
-            continue;
-        }
-        const matched = DEORIA_CUSTOMER_AREAS.find(
-            (a) => a.toLowerCase() === clean.toLowerCase() || clean.toLowerCase().includes(a.toLowerCase())
-        );
-        if (matched) return matched;
+function resolveProfileArea(user: UserProfile | null): string {
+    if (!user || !user.area) return NEUTRAL_AREA;
+    const clean = user.area.trim();
+    if (!clean || clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
+        return NEUTRAL_AREA;
     }
-    return DEORIA_CUSTOMER_AREAS[0];
+    const matched = DEORIA_CUSTOMER_AREAS.find(
+        (a) => a.toLowerCase() === clean.toLowerCase() || clean.toLowerCase().includes(a.toLowerCase())
+    );
+    return matched || NEUTRAL_AREA;
 }
 
 export default function CheckoutWizard({ worker, plan, onClose }: Props) {
-    const { addBooking, updateBooking, decrementFreeBooking, currentUser, city, workers, setView } = useApp();
+    const { addBooking, updateBooking, decrementFreeBooking, currentUser, workers, setView, openAuthModal, showToast } = useApp();
 
     // Customization
     const [selectedHours, setSelectedHours] = useState(1);
@@ -61,17 +53,27 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
     const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
 
-    // Location (Auto-Filled from Profile/Filter + Mandatory Landmark)
-    const initialArea = resolveInitialArea(currentUser?.area, city, worker.primary_area || worker.area);
+    // Location (Auto-filled from profile.area ONLY when signed in; neutral otherwise)
     const [bookingCity] = useState('Deoria');
-    const [bookingArea, setBookingArea] = useState(initialArea);
+    const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
+    const [areaError, setAreaError] = useState('');
     const [landmark, setLandmark] = useState('');
     const [locationError, setLocationError] = useState('');
+
+    useEffect(() => {
+        if (currentUser) {
+            const pArea = resolveProfileArea(currentUser);
+            if (pArea !== NEUTRAL_AREA) {
+                setBookingArea((prev) => (prev === NEUTRAL_AREA ? pArea : prev));
+            }
+        } else {
+            setBookingArea(NEUTRAL_AREA);
+        }
+    }, [currentUser?.id, currentUser?.area]);
 
     const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
     // Payment & Booking Submission
-    const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cod'>('cod');
     const [showBookingFeeGate, setShowBookingFeeGate] = useState(false);
     const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
     const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -180,10 +182,20 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     };
 
     const handleConfirmBooking = () => {
-        if (!bookingArea.trim() || !landmark.trim()) {
+        if (!currentUser) {
+            showToast('Please sign in or register to confirm your booking.', 'info');
+            openAuthModal('customer', 'login');
+            return;
+        }
+        if (!bookingArea.trim() || bookingArea === NEUTRAL_AREA) {
+            setAreaError('Please select your Deoria colony / locality.');
+            return;
+        }
+        if (!landmark.trim()) {
             setLocationError('Please enter your House No., Gali & Nearby Landmark to confirm booking.');
             return;
         }
+        setAreaError('');
         setLocationError('');
         // Open Online Booking Fee Payment Modal before creating booking or dispatching
         setShowBookingFeeGate(true);
@@ -328,7 +340,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
 
             {/* Preferred Helper Banner at Top */}
             {worker && (
-                <div className="mb-5 flex items-center gap-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm text-emerald-950 font-bold shadow-xs">
+                <div className="mb-4 flex items-center gap-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm text-emerald-950 font-bold shadow-xs">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     <span>
                         ✓ Preferred Helper Request Submitted: <strong className="font-black">{worker.name}</strong>
@@ -336,8 +348,30 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 </div>
             )}
 
+            {/* Login Gate Notice when signed out */}
+            {!currentUser && (
+                <div className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                        <LogIn className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                        <div>
+                            <p className="font-extrabold">Sign in required before confirming booking</p>
+                            <p className="text-[11px] text-amber-800 mt-0.5">
+                                Sign in or register so your booking and OTP security codes are linked to your account.
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => openAuthModal('customer', 'login')}
+                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl shrink-0 cursor-pointer"
+                    >
+                        Sign In / Register
+                    </button>
+                </div>
+            )}
+
             <div className="space-y-5">
-                {/* 1. SERVICE LOCATION IN DEORIA (AUTO-FILLED + MANDATORY LANDMARK) */}
+                {/* 1. SERVICE LOCATION IN DEORIA (PROFILE-ONLY AUTO-FILL + MANDATORY LANDMARK) */}
                 <div className="card p-4 sm:p-5 border border-slate-200/80 space-y-4 bg-white">
                     <div>
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
@@ -345,7 +379,9 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                             <span>Service Address in Deoria</span>
                         </h3>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                            Auto-filled from your profile. Confirm your locality and enter your exact landmark.
+                            {currentUser?.area
+                                ? 'Auto-filled from your profile. Confirm your locality and enter your exact landmark.'
+                                : 'Select your Deoria colony and enter your exact landmark.'}
                         </p>
                     </div>
 
@@ -368,15 +404,24 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                             <label className="text-xs font-bold text-slate-700">Area / Locality *</label>
                             <select
                                 value={bookingArea}
-                                onChange={(e) => setBookingArea(e.target.value)}
-                                className="input mt-1 text-xs bg-white font-semibold cursor-pointer"
+                                onChange={(e) => {
+                                    setBookingArea(e.target.value);
+                                    if (areaError) setAreaError('');
+                                }}
+                                className={`input mt-1 text-xs bg-white font-semibold cursor-pointer ${
+                                    areaError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''
+                                }`}
                             >
+                                <option value={NEUTRAL_AREA}>Deoria (All Areas) — Select Colony</option>
                                 {DEORIA_CUSTOMER_AREAS.map((a) => (
                                     <option key={a} value={a}>
                                         {a}
                                     </option>
                                 ))}
                             </select>
+                            {areaError && (
+                                <p className="text-xs text-rose-600 font-bold mt-1">{areaError}</p>
+                            )}
                         </div>
                     </div>
 
@@ -507,8 +552,8 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                         className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
                                     />
                                     <div>
-                                        <p className="text-xs font-bold text-amber-950">🚨 30-Min Emergency Booking (+₹30 Priority Fee)</p>
-                                        <p className="text-[10px] text-amber-800">Immediate high-priority helper dispatch in 30 mins</p>
+                                        <p className="text-xs font-bold text-amber-950">🚨 Priority Emergency Dispatch (+₹30 Fee)</p>
+                                        <p className="text-[10px] text-amber-800">Priority matching with nearby available helpers</p>
                                     </div>
                                 </div>
                                 <PlusCircle className="h-4 w-4 text-amber-600 shrink-0" />
@@ -517,107 +562,79 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
                 </div>
 
-                {/* 3. TRANSPARENT SPLIT-PAYMENT BILL BREAKDOWN & PAYMENT METHOD */}
-                <div className="card p-4 sm:p-5 border border-slate-200/80 space-y-4 bg-white">
-                    <div>
-                        <h3 className="font-display text-sm font-extrabold text-slate-900">Transparent Split-Payment Breakdown</h3>
-                        <p className="text-[11px] text-slate-500">100% of the helper&apos;s service charge goes directly to them — 0% commission.</p>
-                    </div>
+                {/* 3. SINGLE CLEAR SPLIT-PAYMENT SUMMARY */}
+                <div className="card p-4 sm:p-5 border border-slate-200/80 space-y-3 bg-slate-50">
+                    <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                        <span>Split-Payment Summary</span>
+                    </h3>
 
-                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3 text-xs">
-                        <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-3 text-xs">
+                        <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-brand-200 p-3">
                             <div>
-                                <p className="font-bold text-slate-900">
-                                    Service Charge (Pay Directly to Helper After Work via Cash/UPI)
+                                <p className="font-extrabold text-brand-900">
+                                    Pay now (Suraksha &amp; Platform Fee)
                                 </p>
-                                <p className="text-[11px] text-emerald-700 font-semibold italic mt-0.5">
-                                    100% goes to helper — 0% commission
+                                <p className="text-[11px] text-slate-600 mt-0.5">
+                                    via UPI / QR{isEmergency ? ' • incl. +₹30 Priority Emergency' : ''} • 48-Hr Re-work Guarantee
                                 </p>
                             </div>
-                            <span className="font-extrabold text-slate-950 text-sm shrink-0">₹{serviceAmount}</span>
+                            <span className="font-black text-brand-700 text-base shrink-0">₹{platformFee}</span>
                         </div>
 
-                        <div className="flex items-start justify-between gap-3 pt-2 border-t border-slate-200/70">
+                        <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-emerald-200 p-3">
                             <div>
-                                <p className="font-bold text-brand-800 flex items-center gap-1">
-                                    <ShieldCheck className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-                                    <span>MadadMitra Platform &amp; Suraksha Fee</span>
+                                <p className="font-extrabold text-slate-900">
+                                    Pay after work (Direct to Helper — 0% commission)
                                 </p>
-                                <p className="text-[11px] text-slate-500 italic mt-0.5">
-                                    Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch{isEmergency ? ' (incl. +₹30 Emergency Dispatch)' : ''}
+                                <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                                    Cash or Helper UPI after service completion
                                 </p>
                             </div>
-                            <span className="font-extrabold text-brand-700 text-sm shrink-0">₹{platformFee}</span>
+                            <span className="font-black text-slate-950 text-base shrink-0">₹{serviceAmount}</span>
                         </div>
 
-                        <div className="border-t-2 border-slate-200 pt-2.5 flex items-center justify-between text-sm font-black text-slate-950">
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-sm font-black text-slate-950 px-1">
                             <span>Total Estimated Payable</span>
-                            <span className="text-brand-600 text-lg">₹{totalFee}</span>
+                            <span className="text-brand-700 text-lg">₹{totalFee}</span>
                         </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-700">Payment Option</label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setPaymentMethod('cod')}
-                                className={`p-3 rounded-xl border flex items-start gap-2.5 text-left transition-all cursor-pointer ${
-                                    paymentMethod === 'cod'
-                                        ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
-                                        : 'border-slate-200 hover:border-slate-300'
-                                }`}
-                            >
-                                <CreditCard className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
-                                <div>
-                                    <p className="text-xs font-extrabold text-slate-900">UPI for Suraksha Fee + Cash / Helper UPI After Work</p>
-                                    <p className="text-[10px] text-slate-500 mt-0.5">₹{platformFee} Suraksha Fee + ₹{serviceAmount} to helper after work</p>
-                                </div>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => setPaymentMethod('upi')}
-                                className={`p-3 rounded-xl border flex items-start gap-2.5 text-left transition-all cursor-pointer ${
-                                    paymentMethod === 'upi'
-                                        ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
-                                        : 'border-slate-200 hover:border-slate-300'
-                                }`}
-                            >
-                                <Smartphone className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                                <div>
-                                    <p className="text-xs font-extrabold text-slate-900">Pay Full via UPI</p>
-                                    <p className="text-[10px] text-slate-500 mt-0.5">Direct UPI / QR total ₹{totalFee}</p>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="pt-2 flex items-center justify-between gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="btn-secondary py-3 px-5 text-xs font-bold"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleConfirmBooking}
-                            disabled={isPaymentProcessing}
-                            className="btn-primary flex-1 py-3.5 px-6 text-sm font-extrabold shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform"
-                        >
-                            {isPaymentProcessing ? (
-                                <span>Confirming &amp; Dispatching...</span>
-                            ) : (
-                                <>
-                                    <Lock className="h-4 w-4" />
-                                    <span>Dispatch Now (Pay ₹{platformFee} Booking Fee)</span>
-                                </>
-                            )}
-                        </button>
                     </div>
                 </div>
+            </div>
+
+            {/* Sticky Mobile-Safe Footer CTA */}
+            <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 mt-6 px-4 sm:px-6 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-between gap-3">
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="btn-secondary py-3 px-4 sm:px-5 text-xs font-bold shrink-0"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    onClick={handleConfirmBooking}
+                    disabled={isPaymentProcessing}
+                    className={`btn flex-1 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-extrabold shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform rounded-xl ${
+                        currentUser
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                            : 'bg-brand-600 hover:bg-brand-500 text-white'
+                    }`}
+                >
+                    {isPaymentProcessing ? (
+                        <span>Confirming &amp; Dispatching...</span>
+                    ) : currentUser ? (
+                        <>
+                            <Lock className="h-4 w-4 shrink-0" />
+                            <span>Dispatch Now (Pay ₹{platformFee} Fee)</span>
+                        </>
+                    ) : (
+                        <>
+                            <LogIn className="h-4 w-4 shrink-0" />
+                            <span>Sign In / Register to Dispatch</span>
+                        </>
+                    )}
+                </button>
             </div>
 
             <BookingFeePaymentModal

@@ -9,9 +9,7 @@ import {
   Lock,
   ExternalLink,
   CheckCircle2,
-  CreditCard,
 } from 'lucide-react';
-import { initiatePayment, isRazorpayLive } from '../services/paymentService';
 
 interface BookingFeePaymentModalProps {
   open: boolean;
@@ -32,8 +30,6 @@ export default function BookingFeePaymentModal({
   platformFee,
   servicesTotal,
   serviceTitle,
-  customerName = 'Valued Customer',
-  customerPhone = '',
   onPaymentSuccess,
 }: BookingFeePaymentModalProps) {
   const [activeMethod, setActiveMethod] = useState<'qr' | 'upi_intent'>('qr');
@@ -62,7 +58,7 @@ export default function BookingFeePaymentModal({
 
   const handleCompletePayment = async () => {
     if (!paymentConfirmed) {
-      setErrorMsg('Please confirm the online booking fee payment checkbox to proceed.');
+      setErrorMsg('Please confirm that you have completed the booking fee UPI payment to proceed.');
       return;
     }
     setErrorMsg('');
@@ -76,30 +72,6 @@ export default function BookingFeePaymentModal({
       setErrorMsg('Could not verify payment. Please try again.');
       setProcessing(false);
     }
-  };
-
-  const handleRazorpayCheckout = () => {
-    setErrorMsg('');
-    setProcessing(true);
-    initiatePayment({
-      amountRupees: platformFee,
-      customerName,
-      customerPhone,
-      description: `MadadMitra Online Booking & Suraksha Fee (${serviceTitle})`,
-      notes: { type: 'online_booking_fee', serviceTitle, servicesTotal: String(servicesTotal) },
-      onSuccess: async (paymentId) => {
-        try {
-          await onPaymentSuccess(paymentId);
-        } catch {
-          setErrorMsg('Dispatch failed after payment. Please retry.');
-          setProcessing(false);
-        }
-      },
-      onError: (err) => {
-        setProcessing(false);
-        setErrorMsg(err);
-      },
-    });
   };
 
   return (
@@ -120,13 +92,13 @@ export default function BookingFeePaymentModal({
         <div className="pr-10">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-800">
             <Lock className="h-3 w-3 text-emerald-600" />
-            <span>Step 2 • Online Booking Fee Gate</span>
+            <span>Step 2 • Pay Suraksha &amp; Platform Fee</span>
           </span>
           <h2 className="font-display text-xl sm:text-2xl font-black text-slate-950 mt-1.5">
-            Pay Online Booking &amp; Suraksha Fee
+            Pay Online Booking Fee
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pay only the booking &amp; Suraksha fee online to start Aadhaar-verified helper dispatch.
+            Complete your ₹{platformFee} UPI / QR payment to start Aadhaar-verified helper dispatch.
           </p>
         </div>
 
@@ -135,14 +107,14 @@ export default function BookingFeePaymentModal({
           <div className="flex items-center justify-between gap-3">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-brand-200">
-                Online Booking &amp; Suraksha Fee
+                Pay now (Suraksha &amp; Platform Fee)
               </span>
               <p className="font-display text-3xl sm:text-4xl font-black text-white mt-0.5">
                 ₹{platformFee}
               </p>
               <p className="text-[11px] text-emerald-300 font-semibold mt-1 flex items-center gap-1">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span>48-Hour Re-work Guarantee + Verified Dispatch</span>
+                <span>48-Hour Re-work Guarantee + Aadhaar Verified Dispatch</span>
               </p>
             </div>
             <div className="h-14 w-14 rounded-2xl bg-white/10 border border-white/15 grid place-items-center shrink-0">
@@ -153,8 +125,8 @@ export default function BookingFeePaymentModal({
 
         {/* Clear Reminder About Remaining Service Charge */}
         <div className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-950 leading-relaxed">
-          <span className="font-bold">💡 Payment Split Reminder: </span>
-          Remaining Service Charge (<strong>₹{servicesTotal}</strong>) is paid directly to the helper after work via Cash or Helper UPI (<strong>0% commission</strong>).
+          <span className="font-bold">Pay after work (Direct to Helper — 0% commission): </span>
+          <strong>₹{servicesTotal}</strong> paid directly to your helper via Cash or Helper UPI after service completion.
         </div>
 
         {/* Payment Tabs: UPI QR vs UPI ID / Intent */}
@@ -182,7 +154,7 @@ export default function BookingFeePaymentModal({
               }`}
             >
               <Smartphone className="h-4 w-4 text-emerald-600" />
-              <span>UPI ID / App Intent</span>
+              <span>UPI App Intent</span>
             </button>
           </div>
 
@@ -254,7 +226,7 @@ export default function BookingFeePaymentModal({
 
               <div>
                 <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                  Or Enter Your UPI ID (Optional)
+                  Your UPI ID (Optional Reference)
                 </label>
                 <input
                   type="text"
@@ -268,7 +240,7 @@ export default function BookingFeePaymentModal({
           )}
         </div>
 
-        {/* Test / Demo / Manual UPI Confirmation Checkbox */}
+        {/* Clean UPI Confirmation Checkbox */}
         <label className="mt-4 flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 cursor-pointer">
           <input
             type="checkbox"
@@ -280,8 +252,7 @@ export default function BookingFeePaymentModal({
             className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 shrink-0"
           />
           <span className="text-xs text-slate-700 leading-snug">
-            I confirm payment of <strong>₹{platformFee}</strong> Online Booking &amp; Suraksha Fee{' '}
-            <span className="text-slate-400">(Test/Demo Mode &amp; Direct UPI)</span>.
+            I have completed the <strong>₹{platformFee}</strong> Direct UPI / QR payment for the Suraksha &amp; Platform Fee.
           </span>
         </label>
 
@@ -291,8 +262,8 @@ export default function BookingFeePaymentModal({
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div className="mt-5 space-y-2.5">
+        {/* Sticky Bottom Action Bar */}
+        <div className="sticky bottom-0 z-10 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 mt-5 px-5 sm:px-7 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 space-y-2">
           <button
             type="button"
             onClick={handleCompletePayment}
@@ -306,18 +277,6 @@ export default function BookingFeePaymentModal({
                 : `Complete Online Booking Fee Payment (₹${platformFee})`}
             </span>
           </button>
-
-          {isRazorpayLive && (
-            <button
-              type="button"
-              onClick={handleRazorpayCheckout}
-              disabled={processing}
-              className="btn bg-brand-600 hover:bg-brand-500 text-white w-full py-2.5 px-4 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <CreditCard className="h-4 w-4" />
-              <span>Pay via Razorpay Gateway (₹{platformFee})</span>
-            </button>
-          )}
 
           <button
             type="button"

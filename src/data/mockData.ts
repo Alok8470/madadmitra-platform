@@ -240,7 +240,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 35,
     included: ['Fan unmounting & motor diagnosis', 'Capacitor replacement & speed test', 'Bearing lubrication check'],
     excluded: ['Full motor re-winding'],
-    badge: 'Fast 30-Min Dispatch',
+    badge: 'Priority Local Dispatch',
   },
   {
     id: 'sku_elec_mcb',

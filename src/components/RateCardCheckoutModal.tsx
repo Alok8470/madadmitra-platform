@@ -1,23 +1,22 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   X,
   Plus,
   Minus,
   MapPin,
   ShieldCheck,
-  Smartphone,
-  CreditCard,
   Zap,
   Sparkles,
   Store,
   Lock,
+  LogIn,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DEORIA_CUSTOMER_AREAS, type ServiceSku } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
-import type { Booking, HardwarePartItem, ServiceId } from '../types';
+import type { Booking, HardwarePartItem, ServiceId, UserProfile } from '../types';
 
 export type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
@@ -35,7 +34,6 @@ export interface ConfirmedRateCardDispatch {
   areaName: string;
   landmark: string;
   address: string;
-  paymentChoice: 'split_upi_cash' | 'full_upi';
 }
 
 interface Props {
@@ -57,19 +55,18 @@ interface Props {
   onDispatchConfirmed: (result: ConfirmedRateCardDispatch) => void;
 }
 
-function resolveInitialArea(profileArea?: string, activeCityFilter?: string): string {
-  for (const raw of [profileArea, activeCityFilter]) {
-    if (!raw) continue;
-    const clean = raw.trim();
-    if (!clean || clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
-      continue;
-    }
-    const found = DEORIA_CUSTOMER_AREAS.find(
-      (a) => a.toLowerCase() === clean.toLowerCase() || clean.toLowerCase().includes(a.toLowerCase())
-    );
-    if (found) return found;
+const NEUTRAL_AREA = 'Deoria (All Areas)';
+
+function resolveProfileArea(user: UserProfile | null): string {
+  if (!user || !user.area) return NEUTRAL_AREA;
+  const clean = user.area.trim();
+  if (!clean || clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
+    return NEUTRAL_AREA;
   }
-  return DEORIA_CUSTOMER_AREAS[0];
+  const found = DEORIA_CUSTOMER_AREAS.find(
+    (a) => a.toLowerCase() === clean.toLowerCase() || clean.toLowerCase().includes(a.toLowerCase())
+  );
+  return found || NEUTRAL_AREA;
 }
 
 const FREQUENCY_LABELS: Record<PlanFrequency, string> = {
@@ -96,17 +93,27 @@ export default function RateCardCheckoutModal({
   onRemovePart,
   onDispatchConfirmed,
 }: Props) {
-  const { currentUser, city, workers, addBooking } = useApp();
+  const { currentUser, workers, addBooking, openAuthModal, showToast } = useApp();
 
-  const [bookingArea, setBookingArea] = useState<string>(() =>
-    resolveInitialArea(currentUser?.area, city)
-  );
+  const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
   const [landmark, setLandmark] = useState('');
+  const [areaError, setAreaError] = useState('');
   const [landmarkError, setLandmarkError] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
-  const [paymentChoice, setPaymentChoice] = useState<'split_upi_cash' | 'full_upi'>('split_upi_cash');
   const [showBookingFeeGate, setShowBookingFeeGate] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  // Auto-fill from profile.area ONLY when signed in; reset to neutral when logged out
+  useEffect(() => {
+    if (currentUser) {
+      const profileArea = resolveProfileArea(currentUser);
+      if (profileArea !== NEUTRAL_AREA) {
+        setBookingArea((prev) => (prev === NEUTRAL_AREA ? profileArea : prev));
+      }
+    } else {
+      setBookingArea(NEUTRAL_AREA);
+    }
+  }, [currentUser?.id, currentUser?.area]);
 
   if (!open) return null;
 
@@ -137,21 +144,30 @@ export default function RateCardCheckoutModal({
 
   const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
-  // Step 1: Validate area & landmark, then open Online Booking Fee Payment Modal (do NOT create booking yet)
+  // Step 1: Enforce sign-in gate, validate area & landmark, then open BookingFeePaymentModal
   const handleProceedToBookingFeePayment = () => {
+    if (!currentUser) {
+      showToast('Please sign in or register to confirm your booking.', 'info');
+      openAuthModal('customer', 'login');
+      return;
+    }
+
     if (totalItems === 0) {
       setSubmitError('Please keep at least one service or part in your cart.');
       return;
     }
-    if (!bookingArea.trim()) {
-      setSubmitError('Please select your Area / Locality in Deoria.');
+
+    if (!bookingArea.trim() || bookingArea === NEUTRAL_AREA) {
+      setAreaError('Please select your Deoria colony / locality to dispatch a nearby helper.');
       return;
     }
+
     if (!landmark.trim()) {
       setLandmarkError('Please enter your House No., Gali & Nearby Landmark before dispatching.');
       return;
     }
 
+    setAreaError('');
     setLandmarkError('');
     setSubmitError('');
     setShowBookingFeeGate(true);
@@ -159,6 +175,8 @@ export default function RateCardCheckoutModal({
 
   // Step 2: Only after Online Booking Fee Payment completes -> insert into public.bookings and dispatch
   const handleBookingFeePaymentSuccess = async (paymentRef: string) => {
+    if (!currentUser?.id) return;
+
     const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const bookingId = `b${Date.now()}`;
@@ -176,9 +194,9 @@ export default function RateCardCheckoutModal({
       customerArea: bookingArea,
       city: 'Deoria',
       landmark: landmark.trim(),
-      customerId: currentUser?.id,
-      customerName: currentUser?.fullName,
-      customerPhone: currentUser?.phone,
+      customerId: currentUser.id,
+      customerName: currentUser.fullName,
+      customerPhone: currentUser.phone,
       address: fullAddress,
       amount: servicesTotal,
       platformFee,
@@ -187,7 +205,7 @@ export default function RateCardCheckoutModal({
       isEmergency,
       isMonthlyPackage,
       bookingDate: new Date().toISOString().slice(0, 10),
-      bookingTime: isEmergency ? '30-Min Emergency Dispatch' : 'Immediate Express Dispatch',
+      bookingTime: isEmergency ? 'Priority Emergency Dispatch' : 'Standard Local Dispatch',
       startJobOtp: startOtp,
       endJobOtp: endOtp,
       localWorkers: workers,
@@ -196,15 +214,15 @@ export default function RateCardCheckoutModal({
     const newBooking: Booking = {
       id: dispatchRes.bookingId,
       bookingCode,
-      customerId: currentUser?.id,
-      customerName: currentUser?.fullName || 'Valued Customer',
-      customerPhone: currentUser?.phone || '',
+      customerId: currentUser.id,
+      customerName: currentUser.fullName || 'Valued Customer',
+      customerPhone: currentUser.phone || '',
       workerName: 'Assigning Helper...',
       workerId: '',
       workerPhone: '',
       service: serviceId,
       date: 'Today',
-      time: isEmergency ? '30-Min Emergency Dispatch' : 'Immediate Express Dispatch',
+      time: isEmergency ? 'Priority Emergency Dispatch' : 'Standard Local Dispatch',
       status: dispatchRes.status,
       paymentStatus: 'booking_fee_paid',
       fee: platformFee,
@@ -237,375 +255,375 @@ export default function RateCardCheckoutModal({
       areaName: bookingArea,
       landmark: landmark.trim(),
       address: fullAddress,
-      paymentChoice,
     });
   };
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-        <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-elevated p-5 sm:p-7 text-slate-900 my-4 max-h-[92vh] overflow-y-auto">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-brand-700">
-                <Sparkles className="h-3 w-3 text-brand-600" />
-                <span>Step 1 • Checkout &amp; Bill Breakup</span>
-              </span>
-              <h2 className="font-display text-xl sm:text-2xl font-black text-slate-950 mt-1">
-                {serviceTitle} — Review &amp; Confirm
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Confirm your items, service area &amp; landmark, then pay only the ₹{platformFee} Suraksha fee online to dispatch.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors shrink-0 cursor-pointer"
-              aria-label="Close checkout"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {totalItems === 0 ? (
-            <div className="py-12 text-center space-y-3">
-              <p className="text-sm font-bold text-slate-700">Your service cart is empty.</p>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+        <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[92vh] flex flex-col overflow-hidden">
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-brand-700">
+                  <Sparkles className="h-3 w-3 text-brand-600" />
+                  <span>Step 1 • Checkout &amp; Bill Breakup</span>
+                </span>
+                <h2 className="font-display text-xl sm:text-2xl font-black text-slate-950 mt-1">
+                  {serviceTitle} — Review &amp; Confirm
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Confirm your items and Deoria address, then pay only ₹{platformFee} online to dispatch.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-primary py-2.5 px-6 text-xs font-bold rounded-xl"
+                className="h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors shrink-0 cursor-pointer"
+                aria-label="Close checkout"
               >
-                Back to Rate Card
+                <X className="h-5 w-5" />
               </button>
             </div>
-          ) : (
-            <div className="mt-5 space-y-5">
-              {/* Frequency Selector (if Cook/Cleaner) or Badge */}
-              {isSubscriptionCategory ? (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+
+            {/* Login Gate Notice when signed out */}
+            {!currentUser && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                  <LogIn className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
                   <div>
-                    <span className="text-xs font-bold text-slate-700 block">Service Plan Frequency:</span>
-                    <span className="text-[11px] text-slate-500">
-                      {isMonthlyPackage
-                        ? 'Monthly Package locks in 25 days coverage (1 package per service)'
-                        : 'Select 1 to 10 visits or switch to Monthly Package'}
+                    <p className="font-extrabold">Sign in required before confirming booking</p>
+                    <p className="text-[11px] text-amber-800 mt-0.5">
+                      Sign in or register so your booking is linked to your account and OTP security codes are saved.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('customer', 'login')}
+                  className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl shrink-0 cursor-pointer"
+                >
+                  Sign In / Register
+                </button>
+              </div>
+            )}
+
+            {totalItems === 0 ? (
+              <div className="py-12 text-center space-y-3">
+                <p className="text-sm font-bold text-slate-700">Your service cart is empty.</p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-primary py-2.5 px-6 text-xs font-bold rounded-xl"
+                >
+                  Back to Rate Card
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Frequency Selector (if Cook/Cleaner) or Badge */}
+                {isSubscriptionCategory ? (
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div>
+                      <span className="text-xs font-bold text-slate-700 block">Service Plan Frequency:</span>
+                      <span className="text-[11px] text-slate-500">
+                        {isMonthlyPackage
+                          ? 'Monthly Package covers 25 days (1 package per service)'
+                          : 'Select 1 to 10 visits or switch to Monthly Package'}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5 shrink-0">
+                      {(['one_time', 'weekly', 'monthly'] as PlanFrequency[]).map((freq) => (
+                        <button
+                          key={freq}
+                          type="button"
+                          onClick={() => onChangeFrequency(freq)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            planFrequency === freq
+                              ? 'bg-brand-600 text-white shadow-xs'
+                              : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+                          }`}
+                        >
+                          {freq === 'one_time' ? 'One-Time' : freq === 'weekly' ? 'Weekly' : 'Monthly'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between text-xs px-1">
+                    <span className="font-bold text-slate-500 uppercase tracking-wider">Selected Services</span>
+                    <span className="badge bg-slate-100 text-slate-700 font-bold">
+                      {FREQUENCY_LABELS[planFrequency]} (Max 10 visits)
                     </span>
                   </div>
-                  <div className="flex gap-1.5 shrink-0">
-                    {(['one_time', 'weekly', 'monthly'] as PlanFrequency[]).map((freq) => (
-                      <button
-                        key={freq}
-                        type="button"
-                        onClick={() => onChangeFrequency(freq)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          planFrequency === freq
-                            ? 'bg-brand-600 text-white shadow-xs'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
-                        }`}
-                      >
-                        {freq === 'one_time' ? 'One-Time' : freq === 'weekly' ? 'Weekly' : 'Monthly'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between text-xs px-1">
-                  <span className="font-bold text-slate-500 uppercase tracking-wider">Selected Services</span>
-                  <span className="badge bg-slate-100 text-slate-700 font-bold">
-                    {FREQUENCY_LABELS[planFrequency]} (Max 10 visits)
-                  </span>
-                </div>
-              )}
+                )}
 
-              {/* 1. SELECTED ITEMS WITH QUANTITY CONTROLS */}
-              <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 bg-white overflow-hidden">
-                {addedSkuItems.map(({ sku, qty }) => (
-                  <div key={sku.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-slate-900 text-xs sm:text-sm truncate">{sku.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        ₹{sku.displayPrice} {sku.unitSuffix || '/ visit'} • {FREQUENCY_LABELS[planFrequency]}
-                      </p>
+                {/* 1. SELECTED ITEMS WITH QUANTITY CONTROLS */}
+                <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 bg-white overflow-hidden">
+                  {addedSkuItems.map(({ sku, qty }) => (
+                    <div key={sku.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate">{sku.title}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          ₹{sku.displayPrice} {sku.unitSuffix || '/ visit'} • {FREQUENCY_LABELS[planFrequency]}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {isMonthlyPackage ? (
+                          <div className="flex items-center gap-2">
+                            <span className="badge bg-brand-50 text-brand-800 border border-brand-200 text-[11px] font-bold px-2.5 py-1">
+                              1 Monthly Pkg
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveSku(sku.id)}
+                              className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 bg-brand-50 border border-brand-200 p-1 rounded-xl">
+                            <button
+                              type="button"
+                              onClick={() => onRemoveSku(sku.id)}
+                              className="h-7 w-7 rounded-lg bg-white text-brand-700 font-bold flex items-center justify-center hover:bg-brand-100 shadow-2xs cursor-pointer"
+                              aria-label={`Decrease ${sku.title}`}
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="font-extrabold text-brand-900 text-xs px-1.5 select-none">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onAddSku(sku.id)}
+                              disabled={qty >= 10}
+                              className="h-7 w-7 rounded-lg bg-brand-600 text-white font-bold flex items-center justify-center hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
+                              aria-label={`Increase ${sku.title}`}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                        <span className="font-extrabold text-slate-900 text-sm w-16 text-right">
+                          ₹{sku.displayPrice * qty}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      {isMonthlyPackage ? (
-                        <div className="flex items-center gap-2">
-                          <span className="badge bg-brand-50 text-brand-800 border border-brand-200 text-[11px] font-bold px-2.5 py-1">
-                            1 Monthly Pkg
-                          </span>
+                  ))}
+
+                  {addedPartItems.map(({ part, qty }) => (
+                    <div key={part.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-amber-50/20">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate flex items-center gap-1.5">
+                          <Store className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <span className="truncate">{part.name}</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          ₹{part.mrp} Store MRP • {part.hardwareStoreShop}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-300 p-1 rounded-xl">
                           <button
                             type="button"
-                            onClick={() => onRemoveSku(sku.id)}
-                            className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 bg-brand-50 border border-brand-200 p-1 rounded-xl">
-                          <button
-                            type="button"
-                            onClick={() => onRemoveSku(sku.id)}
-                            className="h-7 w-7 rounded-lg bg-white text-brand-700 font-bold flex items-center justify-center hover:bg-brand-100 shadow-2xs cursor-pointer"
-                            aria-label={`Decrease ${sku.title}`}
+                            onClick={() => onRemovePart(part.id)}
+                            className="h-7 w-7 rounded-lg bg-white text-slate-900 font-bold flex items-center justify-center hover:bg-amber-100 shadow-2xs cursor-pointer"
+                            aria-label={`Decrease ${part.name}`}
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="font-extrabold text-brand-900 text-xs px-1.5 select-none">
-                            {qty}
-                          </span>
+                          <span className="font-extrabold text-slate-900 text-xs px-1.5 select-none">{qty}</span>
                           <button
                             type="button"
-                            onClick={() => onAddSku(sku.id)}
+                            onClick={() => onAddPart(part.id)}
                             disabled={qty >= 10}
-                            className="h-7 w-7 rounded-lg bg-brand-600 text-white font-bold flex items-center justify-center hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
-                            aria-label={`Increase ${sku.title}`}
+                            className="h-7 w-7 rounded-lg bg-amber-400 text-slate-950 font-bold flex items-center justify-center hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
+                            aria-label={`Increase ${part.name}`}
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      )}
-                      <span className="font-extrabold text-slate-900 text-sm w-16 text-right">
-                        ₹{sku.displayPrice * qty}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-
-                {addedPartItems.map(({ part, qty }) => (
-                  <div key={part.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-amber-50/20">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-slate-900 text-xs sm:text-sm truncate flex items-center gap-1.5">
-                        <Store className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span className="truncate">{part.name}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        ₹{part.mrp} Store MRP • {part.hardwareStoreShop}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-300 p-1 rounded-xl">
-                        <button
-                          type="button"
-                          onClick={() => onRemovePart(part.id)}
-                          className="h-7 w-7 rounded-lg bg-white text-slate-900 font-bold flex items-center justify-center hover:bg-amber-100 shadow-2xs cursor-pointer"
-                          aria-label={`Decrease ${part.name}`}
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="font-extrabold text-slate-900 text-xs px-1.5 select-none">{qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => onAddPart(part.id)}
-                          disabled={qty >= 10}
-                          className="h-7 w-7 rounded-lg bg-amber-400 text-slate-950 font-bold flex items-center justify-center hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs cursor-pointer"
-                          aria-label={`Increase ${part.name}`}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
+                        <span className="font-extrabold text-slate-900 text-sm w-16 text-right">
+                          ₹{part.mrp * qty}
+                        </span>
                       </div>
-                      <span className="font-extrabold text-slate-900 text-sm w-16 text-right">
-                        ₹{part.mrp * qty}
-                      </span>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Optional 30-Min Emergency Toggle */}
-              <label className="flex items-center justify-between p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 cursor-pointer">
-                <div className="flex items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={isEmergency}
-                    onChange={(e) => setIsEmergency(e.target.checked)}
-                    className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
-                  />
-                  <div>
-                    <p className="text-xs font-extrabold text-amber-950">
-                      🚨 30-Min Emergency Dispatch (+₹30 Priority Fee)
-                    </p>
-                    <p className="text-[11px] text-amber-800">
-                      High-priority immediate dispatch to nearest verified partner
-                    </p>
-                  </div>
+                  ))}
                 </div>
-                <Zap className="h-4 w-4 text-amber-600 shrink-0" />
-              </label>
 
-              {/* 2. PAYMENT SUMMARY CARD */}
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
-                <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <span>Payment Summary</span>
-                </h3>
-
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-start justify-between gap-3">
+                {/* Optional Priority Emergency Toggle */}
+                <label className="flex items-center justify-between p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 cursor-pointer">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isEmergency}
+                      onChange={(e) => setIsEmergency(e.target.checked)}
+                      className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
+                    />
                     <div>
-                      <p className="font-bold text-slate-900">
-                        Services Subtotal (Pay to Helper After Work — Cash / Helper UPI)
+                      <p className="text-xs font-extrabold text-amber-950">
+                        🚨 Priority Emergency Dispatch (+₹30 Fee)
                       </p>
-                      <p className="text-[11px] text-emerald-700 font-semibold italic mt-0.5">
-                        0% helper commission
+                      <p className="text-[11px] text-amber-800">
+                        Priority matching with nearby available Aadhaar-verified helpers
                       </p>
                     </div>
-                    <span className="font-extrabold text-slate-950 text-sm shrink-0">₹{servicesTotal}</span>
                   </div>
-
-                  <div className="flex items-start justify-between gap-3 pt-2 border-t border-slate-200/70">
-                    <div>
-                      <p className="font-bold text-brand-800">
-                        MadadMitra Suraksha &amp; Platform Fee (Pay Online Now)
-                      </p>
-                      <p className="text-[11px] text-slate-500 italic mt-0.5">
-                        Tiered ₹29–₹199 fee{isEmergency ? ' (+₹30 Emergency Dispatch)' : ''} • 48-Hr Re-work Guarantee
-                      </p>
-                    </div>
-                    <span className="font-extrabold text-brand-700 text-sm shrink-0">₹{platformFee}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2.5 border-t-2 border-slate-200 text-sm font-black text-slate-950">
-                    <span>Total Estimated Amount</span>
-                    <span className="text-brand-600 text-lg">₹{totalAmount}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. PAYMENT OPTION PREFERENCE */}
-              <div className="space-y-2">
-                <label className="text-xs font-extrabold text-slate-800 block">
-                  Payment Option
+                  <Zap className="h-4 w-4 text-amber-600 shrink-0" />
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentChoice('split_upi_cash')}
-                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
-                      paymentChoice === 'split_upi_cash'
-                        ? 'border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <CreditCard className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-extrabold text-slate-900">
-                        Pay ₹{platformFee} Suraksha Fee Online + ₹{servicesTotal} to Helper After Work
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Recommended • Direct Cash / Helper UPI after work
-                      </p>
-                    </div>
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentChoice('full_upi')}
-                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
-                      paymentChoice === 'full_upi'
-                        ? 'border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <Smartphone className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-extrabold text-slate-900">
-                        Pay ₹{platformFee} Booking Fee Now • Pay Helper via UPI
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        0% commission • Instant UPI settle with helper on completion
-                      </p>
+                {/* 2. SINGLE CLEAR SPLIT-PAYMENT BREAKDOWN */}
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
+                  <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    <span>Split-Payment Summary</span>
+                  </h3>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-brand-200 p-3">
+                      <div>
+                        <p className="font-extrabold text-brand-900">
+                          Pay now (Suraksha &amp; Platform Fee)
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          via UPI / QR{isEmergency ? ' • incl. +₹30 Priority Emergency' : ''} • 48-Hr Re-work Guarantee
+                        </p>
+                      </div>
+                      <span className="font-black text-brand-700 text-base shrink-0">₹{platformFee}</span>
                     </div>
-                  </button>
+
+                    <div className="flex items-start justify-between gap-3 rounded-xl bg-white border border-emerald-200 p-3">
+                      <div>
+                        <p className="font-extrabold text-slate-900">
+                          Pay after work (Direct to Helper — 0% commission)
+                        </p>
+                        <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                          Cash or Helper UPI after service completion
+                        </p>
+                      </div>
+                      <span className="font-black text-slate-950 text-base shrink-0">₹{servicesTotal}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-sm font-black text-slate-950 px-1">
+                      <span>Total Estimated Payable</span>
+                      <span className="text-brand-700 text-lg">₹{totalAmount}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {/* 4. ADDRESS, AREA & MANDATORY LANDMARK */}
-              <div className="rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 bg-white">
-                <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-brand-600" />
-                  <span>Service Location in Deoria</span>
-                </h3>
+                {/* 3. ADDRESS, AREA & MANDATORY LANDMARK */}
+                <div className="rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 bg-white">
+                  <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <MapPin className="h-4 w-4 text-brand-600" />
+                    <span>Service Location in Deoria</span>
+                  </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                      <span>City</span>
-                      <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
-                        Fixed Hub
-                      </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                        <span>City</span>
+                        <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                          Fixed Hub
+                        </span>
+                      </label>
+                      <input
+                        type="text"
+                        readOnly
+                        value="Deoria"
+                        className="input mt-1 text-xs bg-slate-100 text-slate-700 font-bold cursor-not-allowed border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">Area / Locality *</label>
+                      <select
+                        value={bookingArea}
+                        onChange={(e) => {
+                          setBookingArea(e.target.value);
+                          if (areaError) setAreaError('');
+                        }}
+                        className={`input mt-1 text-xs bg-white font-semibold cursor-pointer ${
+                          areaError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''
+                        }`}
+                      >
+                        <option value={NEUTRAL_AREA}>Deoria (All Areas) — Select Colony</option>
+                        {DEORIA_CUSTOMER_AREAS.map((area) => (
+                          <option key={area} value={area}>
+                            {area}
+                          </option>
+                        ))}
+                      </select>
+                      {areaError && (
+                        <p className="text-xs text-rose-600 font-bold mt-1">{areaError}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-brand-600" />
+                      <span>House No., Gali &amp; Nearby Landmark *</span>
                     </label>
                     <input
                       type="text"
-                      readOnly
-                      value="Deoria"
-                      className="input mt-1 text-xs bg-slate-100 text-slate-700 font-bold cursor-not-allowed border-slate-200"
+                      required
+                      value={landmark}
+                      onChange={(e) => {
+                        setLandmark(e.target.value);
+                        if (landmarkError) setLandmarkError('');
+                      }}
+                      className={`input text-sm p-3 ${landmarkError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
+                      placeholder="e.g., Near Hanuman Mandir, Gali No. 2, House #45"
                     />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Area / Locality *</label>
-                    <select
-                      value={bookingArea}
-                      onChange={(e) => setBookingArea(e.target.value)}
-                      className="input mt-1 text-xs bg-white font-semibold cursor-pointer"
-                    >
-                      {DEORIA_CUSTOMER_AREAS.map((area) => (
-                        <option key={area} value={area}>
-                          {area}
-                        </option>
-                      ))}
-                    </select>
+                    {landmarkError && (
+                      <p className="text-xs text-rose-600 font-bold">{landmarkError}</p>
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-brand-600" />
-                    <span>House No., Gali &amp; Nearby Landmark *</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={landmark}
-                    onChange={(e) => {
-                      setLandmark(e.target.value);
-                      if (landmarkError) setLandmarkError('');
-                    }}
-                    className={`input text-sm p-3 ${landmarkError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''}`}
-                    placeholder="e.g., Near Hanuman Mandir, Gali No. 2, House #45"
-                  />
-                  {landmarkError && (
-                    <p className="text-xs text-rose-600 font-bold">{landmarkError}</p>
-                  )}
-                </div>
-              </div>
+                {submitError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                    {submitError}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
-              {submitError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
-                  {submitError}
-                </div>
-              )}
-
-              {/* 5. DISPATCH NOW -> OPENS ONLINE BOOKING FEE PAYMENT GATE */}
-              <div className="flex items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="btn-secondary py-3 px-5 text-xs font-bold"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProceedToBookingFeePayment}
-                  className="btn bg-emerald-600 hover:bg-emerald-500 text-white flex-1 py-3.5 px-6 text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform"
-                >
-                  <Lock className="h-4 w-4" />
-                  <span>Dispatch Now (Pay ₹{platformFee} Booking Fee)</span>
-                </button>
-              </div>
+          {/* Sticky Mobile-Safe Footer CTA */}
+          {totalItems > 0 && (
+            <div className="sticky bottom-0 z-20 px-5 sm:px-7 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-secondary py-3 px-4 sm:px-5 text-xs font-bold shrink-0"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToBookingFeePayment}
+                className={`btn flex-1 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform ${
+                  currentUser
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-brand-600 hover:bg-brand-500 text-white'
+                }`}
+              >
+                {currentUser ? (
+                  <>
+                    <Lock className="h-4 w-4 shrink-0" />
+                    <span>Dispatch Now (Pay ₹{platformFee} Fee)</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn className="h-4 w-4 shrink-0" />
+                    <span>Sign In / Register to Dispatch</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>

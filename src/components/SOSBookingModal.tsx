@@ -40,8 +40,8 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       id: `SOS-${Date.now().toString().slice(-4)}`,
       workerName: candidate.name,
       service: selectedService,
-      date: 'Today (Within 30 Mins)',
-      time: 'Immediate Express Dispatch',
+      date: 'Today (Priority Dispatch)',
+      time: 'Priority Express Dispatch',
       status: 'upcoming',
       fee: platformFee,
       platform_fee: platformFee,
@@ -50,7 +50,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       area: candidate.area,
       address: `Immediate residential call in ${city}`,
       isUrgentSOS: true,
-      notes: '🚨 URGENT 30-MIN DISPATCH: Helper summoned with high priority.',
+      notes: '🚨 PRIORITY DISPATCH: Helper summoned with express priority.',
     });
 
     setStep('dispatched');
@@ -87,7 +87,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                 Emergency Rapid Response
               </span>
               <h3 className="mt-1 font-display text-2xl font-black text-slate-900">
-                Summon Helper in 30 Minutes
+                Priority Urgent Helper Dispatch
               </h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
                 Maid absent or urgent guests arriving in {cleanLocation}? We ping nearby available
@@ -144,9 +144,9 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                 {/* Pricing note */}
                 <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 flex items-center justify-between border border-slate-200">
                   <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <Clock className="h-4 w-4 text-amber-600" /> Guaranteed arrival in 30-45 mins
+                    <Clock className="h-4 w-4 text-amber-600" /> Fast local priority dispatch
                   </span>
-                  <span className="font-bold text-slate-900">+₹30 Express Fee</span>
+                  <span className="font-bold text-slate-900">+₹30 Priority Fee</span>
                 </div>
 
                 <button
@@ -171,7 +171,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
               emergency request and is en route to your location in {city}.
             </p>
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 font-bold">
-              ⏱️ Estimated Arrival: 25 - 35 Minutes
+              ⚡ Priority Dispatch Initiated — Helper Notified
             </div>
             <button
               onClick={handleViewBookings}
