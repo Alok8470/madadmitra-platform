@@ -34,6 +34,7 @@ interface Props {
   platformFee?: number;
   totalBill: number;
   preferredHelper?: Worker | null;
+  initialDispatchResult?: DispatchInitiationResult | null;
 }
 
 export const DispatchRadarModal: React.FC<Props> = ({
@@ -46,6 +47,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
   platformFee,
   totalBill,
   preferredHelper,
+  initialDispatchResult,
 }) => {
   const { language } = useLanguage();
   const { workers, currentUser, addBooking, setView } = useApp();
@@ -64,13 +66,25 @@ export const DispatchRadarModal: React.FC<Props> = ({
   const matchedHelperRef = useRef<Worker | null>(null);
   matchedHelperRef.current = matchedHelper;
 
-  // 1. Silent Background Auto-Dispatch Cascade
+  // 1. Silent Background Auto-Dispatch Cascade (reuses pre-dispatched result if already created by checkout)
   useEffect(() => {
     if (!open) {
       setPhase('pending_assignment');
       setDispatchResult(null);
       setMatchedHelper(null);
       activeBookingIdRef.current = null;
+      return;
+    }
+
+    if (initialDispatchResult) {
+      setDispatchResult(initialDispatchResult);
+      activeBookingIdRef.current = initialDispatchResult.bookingId;
+      if (initialDispatchResult.status === 'searching_helper' && initialDispatchResult.assigned_helper) {
+        setMatchedHelper(initialDispatchResult.assigned_helper);
+        setPhase('pending_assignment');
+      } else if (initialDispatchResult.status === 'manual_needed') {
+        setPhase('manual_needed');
+      }
       return;
     }
 
@@ -135,7 +149,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
     return () => {
       active = false;
     };
-  }, [open, cleanArea, serviceCategory, serviceName, totalBill, workers, currentUser]);
+  }, [open, cleanArea, serviceCategory, serviceName, totalBill, workers, currentUser, initialDispatchResult]);
 
   // 2. Real-time background listener for helper acceptance or status updates
   useEffect(() => {

@@ -21,13 +21,14 @@ import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
-import { getLocalityDistanceInfo } from '../services/dispatchService';
+import { getLocalityDistanceInfo, type DispatchInitiationResult } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import NotifyDemandModal from './NotifyDemandModal';
 import CheckoutWizard from './CheckoutWizard';
-import type { AreaAvailabilityResult } from '../types';
+import RateCardCheckoutModal, { type ConfirmedRateCardDispatch } from './RateCardCheckoutModal';
+import type { AreaAvailabilityResult, ServiceId } from '../types';
 
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
@@ -44,6 +45,8 @@ export default function CategoryPage() {
   const [selectedSkus, setSelectedSkus] = useState<Record<string, number>>({});
   const [selectedParts, setSelectedParts] = useState<Record<string, number>>({});
   const [expandedSku, setExpandedSku] = useState<string | null>(null);
+  const [showCartCheckout, setShowCartCheckout] = useState(false);
+  const [confirmedDispatchData, setConfirmedDispatchData] = useState<ConfirmedRateCardDispatch | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
   const [showSurakshaModal, setShowSurakshaModal] = useState(false);
   const [preferredWorker, setPreferredWorker] = useState<Worker | null>(null);
@@ -894,7 +897,7 @@ export default function CategoryPage() {
               </div>
 
               <button
-                onClick={() => setShowRadarModal(true)}
+                onClick={() => setShowCartCheckout(true)}
                 className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 sm:py-3 px-3.5 sm:px-5 text-xs rounded-xl shadow-soft flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px]"
               >
                 <Zap className="h-4 w-4 fill-slate-950" />
@@ -905,21 +908,58 @@ export default function CategoryPage() {
         </div>
       )}
 
-      {/* DISPATCH RADAR SIMULATION MODAL */}
+      {/* RATE CARD CHECKOUT & BILL BREAKUP MODAL (STEP BEFORE DISPATCH) */}
+      <RateCardCheckoutModal
+        open={showCartCheckout}
+        onClose={() => setShowCartCheckout(false)}
+        serviceId={(selectedCategory || 'cook') as ServiceId}
+        serviceTitle={categoryData.title}
+        isSubscriptionCategory={isSubscriptionCategory}
+        planFrequency={planFrequency}
+        onChangeFrequency={setPlanFrequency}
+        skus={categorySkus.map((s) => getAdjustedSku(s, planFrequency))}
+        selectedSkus={selectedSkus}
+        onAddSku={handleAddSku}
+        onRemoveSku={handleRemoveSku}
+        parts={categoryParts}
+        selectedParts={selectedParts}
+        onAddPart={handleAddPart}
+        onRemovePart={handleRemovePart}
+        onDispatchConfirmed={(result) => {
+          setShowCartCheckout(false);
+          setConfirmedDispatchData(result);
+          setSelectedSkus({});
+          setSelectedParts({});
+          setShowRadarModal(true);
+        }}
+      />
+
+      {/* DISPATCH RADAR SIMULATION MODAL (CONFIRMATION AFTER CHECKOUT) */}
       {showRadarModal && (
         <DispatchRadarModal
           open={showRadarModal}
           onClose={() => {
             setShowRadarModal(false);
             setPreferredWorker(null);
+            setConfirmedDispatchData(null);
           }}
           serviceName={categoryData.title}
           serviceCategory={selectedCategory || undefined}
-          areaName={preferredWorker?.area || city}
-          serviceAmount={serviceCartSubtotal > 0 ? serviceCartSubtotal : (preferredWorker?.pricePerVisit || 199)}
-          platformFee={cartPlatformFee > 0 ? cartPlatformFee : getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan)}
-          totalBill={grandTotal > 0 ? grandTotal : ((preferredWorker?.pricePerVisit || 199) + getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan))}
+          areaName={confirmedDispatchData?.areaName || preferredWorker?.area || city}
+          serviceAmount={
+            confirmedDispatchData?.servicesTotal ??
+            (serviceCartSubtotal > 0 ? serviceCartSubtotal : (preferredWorker?.pricePerVisit || 199))
+          }
+          platformFee={
+            confirmedDispatchData?.platformFee ??
+            (cartPlatformFee > 0 ? cartPlatformFee : getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan))
+          }
+          totalBill={
+            confirmedDispatchData?.totalAmount ??
+            (grandTotal > 0 ? grandTotal : ((preferredWorker?.pricePerVisit || 199) + getPlatformFee(preferredWorker?.pricePerVisit || 199, false, isMonthlyPlan)))
+          }
           preferredHelper={preferredWorker}
+          initialDispatchResult={confirmedDispatchData?.dispatchResult || null}
         />
       )}
 

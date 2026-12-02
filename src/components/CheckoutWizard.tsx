@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
-import { initiatePayment } from '../services/paymentService';
 import { initiateAutoDispatch } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import type { MealPlanConfig, Worker, ServiceId } from '../types';
@@ -74,7 +73,6 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cod'>('cod');
     const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
     const [paymentSuccess, setPaymentSuccess] = useState(false);
-    const [paymentError, setPaymentError] = useState('');
     const [generatedOtps, setGeneratedOtps] = useState<{ start: string; end: string }>({ start: '4821', end: '9134' });
     const [dispatchStatus, setDispatchStatus] = useState<'searching_helper' | 'manual_needed'>('searching_helper');
 
@@ -183,32 +181,13 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             return;
         }
         setLocationError('');
-        setPaymentError('');
         setIsPaymentProcessing(true);
 
         const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
         const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
         setGeneratedOtps({ start: startOtp, end: endOtp });
 
-        if (paymentMethod === 'cod') {
-            finalizeConfirmedBooking(startOtp, endOtp);
-            return;
-        }
-
-        initiatePayment({
-            amountRupees: totalFee,
-            customerName: currentUser?.fullName || 'Valued Customer',
-            customerPhone: currentUser?.phone || '',
-            description: `MadadMitra - ${worker.name} (${SERVICE_LABELS[worker.service]})`,
-            notes: { workerId: worker.id, date: selectedDate, time: selectedTime, method: paymentMethod },
-            onSuccess: () => {
-                finalizeConfirmedBooking(startOtp, endOtp);
-            },
-            onError: (errMsg) => {
-                setIsPaymentProcessing(false);
-                setPaymentError(errMsg);
-            },
-        });
+        finalizeConfirmedBooking(startOtp, endOtp);
     };
 
     if (paymentSuccess) {
@@ -571,47 +550,41 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-700">Payment Method</label>
-                        <div className="grid grid-cols-2 gap-3">
+                        <label className="text-xs font-bold text-slate-700">Payment Option</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <button
                                 type="button"
                                 onClick={() => setPaymentMethod('cod')}
-                                className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                                className={`p-3 rounded-xl border flex items-start gap-2.5 text-left transition-all cursor-pointer ${
                                     paymentMethod === 'cod'
                                         ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
                                         : 'border-slate-200 hover:border-slate-300'
                                 }`}
                             >
-                                <CreditCard className="h-5 w-5 text-brand-600 shrink-0" />
-                                <div className="text-left">
-                                    <p className="text-xs font-extrabold text-slate-900">Pay Helper (COD)</p>
-                                    <p className="text-[10px] text-slate-500">Cash / UPI after work</p>
+                                <CreditCard className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="text-xs font-extrabold text-slate-900">UPI for Suraksha Fee + Cash / Helper UPI After Work</p>
+                                    <p className="text-[10px] text-slate-500 mt-0.5">₹{platformFee} Suraksha Fee + ₹{serviceAmount} to helper after work</p>
                                 </div>
                             </button>
 
                             <button
                                 type="button"
                                 onClick={() => setPaymentMethod('upi')}
-                                className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                                className={`p-3 rounded-xl border flex items-start gap-2.5 text-left transition-all cursor-pointer ${
                                     paymentMethod === 'upi'
                                         ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
                                         : 'border-slate-200 hover:border-slate-300'
                                 }`}
                             >
-                                <Smartphone className="h-5 w-5 text-emerald-600 shrink-0" />
-                                <div className="text-left">
-                                    <p className="text-xs font-extrabold text-slate-900">Instant UPI</p>
-                                    <p className="text-[10px] text-slate-500">GPay, PhonePe, Paytm</p>
+                                <Smartphone className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="text-xs font-extrabold text-slate-900">Pay Full via UPI</p>
+                                    <p className="text-[10px] text-slate-500 mt-0.5">Direct UPI / QR total ₹{totalFee}</p>
                                 </div>
                             </button>
                         </div>
                     </div>
-
-                    {paymentError && (
-                        <div className="p-3 bg-rose-50 text-rose-700 text-xs rounded-xl border border-rose-200 font-medium">
-                            {paymentError}
-                        </div>
-                    )}
 
                     <div className="pt-2 flex items-center justify-between gap-3">
                         <button
