@@ -16,6 +16,7 @@ import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiateAutoDispatch } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import BookingFeePaymentModal from './BookingFeePaymentModal';
 import type { MealPlanConfig, Worker, ServiceId } from '../types';
 
 const TIME_SLOTS = ['08:00 AM', '10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM'];
@@ -71,6 +72,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
 
     // Payment & Booking Submission
     const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cod'>('cod');
+    const [showBookingFeeGate, setShowBookingFeeGate] = useState(false);
     const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
     const [paymentSuccess, setPaymentSuccess] = useState(false);
     const [generatedOtps, setGeneratedOtps] = useState<{ start: string; end: string }>({ start: '4821', end: '9134' });
@@ -115,7 +117,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             date: selectedDate,
             time: bookingTimeLabel,
             status: 'searching_helper' as const,
-            paymentStatus: (paymentMethod === 'upi' ? 'paid_online' : 'paid_cash_cod') as 'paid_online' | 'paid_cash_cod',
+            paymentStatus: 'booking_fee_paid' as const,
             fee: platformFee,
             platform_fee: platformFee,
             amount: serviceAmount,
@@ -133,7 +135,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         addBooking(baseBooking);
 
         try {
-            // Insert into public.bookings with preferred_helper_id, amount, platform_fee and dispatch Attempt #1 (2-min window)
+            // Insert into public.bookings with preferred_helper_id, amount, platform_fee, payment_status and dispatch Attempt #1 (2-min window)
             const dispatchRes = await initiateAutoDispatch({
                 bookingId,
                 serviceCategory: worker.service,
@@ -147,6 +149,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 amount: serviceAmount,
                 platformFee,
                 totalAmount: totalFee,
+                paymentStatus: 'booking_fee_paid',
                 isEmergency,
                 isMonthlyPackage,
                 bookingDate: selectedDate,
@@ -171,23 +174,27 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         }
 
         decrementFreeBooking();
+        setShowBookingFeeGate(false);
         setIsPaymentProcessing(false);
         setPaymentSuccess(true);
     };
 
     const handleConfirmBooking = () => {
-        if (!landmark.trim()) {
+        if (!bookingArea.trim() || !landmark.trim()) {
             setLocationError('Please enter your House No., Gali & Nearby Landmark to confirm booking.');
             return;
         }
         setLocationError('');
-        setIsPaymentProcessing(true);
+        // Open Online Booking Fee Payment Modal before creating booking or dispatching
+        setShowBookingFeeGate(true);
+    };
 
+    const handleOnlineFeePaymentSuccess = async () => {
+        setIsPaymentProcessing(true);
         const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
         const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
         setGeneratedOtps({ start: startOtp, end: endOtp });
-
-        finalizeConfirmedBooking(startOtp, endOtp);
+        await finalizeConfirmedBooking(startOtp, endOtp);
     };
 
     if (paymentSuccess) {
@@ -604,14 +611,25 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 <span>Confirming &amp; Dispatching...</span>
                             ) : (
                                 <>
-                                    <CheckCircle2 className="h-4 w-4" />
-                                    <span>Confirm Booking (₹{totalFee})</span>
+                                    <Lock className="h-4 w-4" />
+                                    <span>Dispatch Now (Pay ₹{platformFee} Booking Fee)</span>
                                 </>
                             )}
                         </button>
                     </div>
                 </div>
             </div>
+
+            <BookingFeePaymentModal
+                open={showBookingFeeGate}
+                onClose={() => setShowBookingFeeGate(false)}
+                platformFee={platformFee}
+                servicesTotal={serviceAmount}
+                serviceTitle={SERVICE_LABELS[worker.service]}
+                customerName={currentUser?.fullName}
+                customerPhone={currentUser?.phone}
+                onPaymentSuccess={handleOnlineFeePaymentSuccess}
+            />
         </div>
     );
 }

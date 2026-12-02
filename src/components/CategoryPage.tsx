@@ -247,8 +247,26 @@ export default function CategoryPage() {
   const cartPlatformFee = totalCartCount > 0 ? getPlatformFee(serviceCartSubtotal, false, isMonthlyPlan) : 0;
   const grandTotal = serviceCartSubtotal + cartPlatformFee;
 
+  const handlePlanFrequencyChange = (nextFreq: PlanFrequency) => {
+    setPlanFrequency(nextFreq);
+    if (nextFreq === 'monthly') {
+      // Clamp quantities to 1 package so switching to Monthly never stacks multiple single-visit quantities
+      setSelectedSkus((prev) => {
+        const clamped: Record<string, number> = {};
+        for (const [id, q] of Object.entries(prev)) {
+          if (q > 0) clamped[id] = 1;
+        }
+        return clamped;
+      });
+    }
+  };
+
   const handleAddSku = (id: string) => {
-    setSelectedSkus((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+    const maxQty = isSubscriptionCategory && planFrequency === 'monthly' ? 1 : 10;
+    setSelectedSkus((prev) => ({
+      ...prev,
+      [id]: Math.min(maxQty, (prev[id] || 0) + 1),
+    }));
   };
 
   const handleRemoveSku = (id: string) => {
@@ -457,7 +475,7 @@ export default function CategoryPage() {
               <div className="p-1 bg-slate-100 rounded-2xl flex items-center gap-1 border border-slate-200 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setPlanFrequency('one_time')}
+                  onClick={() => handlePlanFrequencyChange('one_time')}
                   className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
                     planFrequency === 'one_time'
                       ? 'bg-white text-slate-950 shadow-xs'
@@ -468,7 +486,7 @@ export default function CategoryPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlanFrequency('weekly')}
+                  onClick={() => handlePlanFrequencyChange('weekly')}
                   className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                     planFrequency === 'weekly'
                       ? 'bg-brand-600 text-white shadow-soft'
@@ -484,7 +502,7 @@ export default function CategoryPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlanFrequency('monthly')}
+                  onClick={() => handlePlanFrequencyChange('monthly')}
                   className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                     planFrequency === 'monthly'
                       ? 'bg-brand-600 text-white shadow-soft'
@@ -624,10 +642,16 @@ export default function CategoryPage() {
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="font-bold text-brand-900 text-sm px-2 select-none">{qty}</span>
+                        <span className="font-bold text-brand-900 text-sm px-2 select-none">
+                          {isSubscriptionCategory && planFrequency === 'monthly' ? '1 Pkg' : qty}
+                        </span>
                         <button
                           onClick={() => handleAddSku(sku.id)}
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg bg-brand-600 text-white font-bold flex items-center justify-center hover:bg-brand-700 shadow-xs active:scale-90 transition-transform"
+                          disabled={
+                            (isSubscriptionCategory && planFrequency === 'monthly' && qty >= 1) ||
+                            qty >= 10
+                          }
+                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg bg-brand-600 text-white font-bold flex items-center justify-center hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs active:scale-90 transition-transform"
                           aria-label="Increase quantity"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -901,14 +925,14 @@ export default function CategoryPage() {
                 className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 sm:py-3 px-3.5 sm:px-5 text-xs rounded-xl shadow-soft flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px]"
               >
                 <Zap className="h-4 w-4 fill-slate-950" />
-                <span>{isHi ? 'तत्काल बुक करें' : 'Dispatch Now'}</span>
+                <span>{isHi ? 'आगे बढ़ें' : 'Dispatch Now'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* RATE CARD CHECKOUT & BILL BREAKUP MODAL (STEP BEFORE DISPATCH) */}
+      {/* RATE CARD CHECKOUT & BILL BREAKUP MODAL (STEP BEFORE PAYMENT GATE) */}
       <RateCardCheckoutModal
         open={showCartCheckout}
         onClose={() => setShowCartCheckout(false)}
@@ -916,7 +940,7 @@ export default function CategoryPage() {
         serviceTitle={categoryData.title}
         isSubscriptionCategory={isSubscriptionCategory}
         planFrequency={planFrequency}
-        onChangeFrequency={setPlanFrequency}
+        onChangeFrequency={handlePlanFrequencyChange}
         skus={categorySkus.map((s) => getAdjustedSku(s, planFrequency))}
         selectedSkus={selectedSkus}
         onAddSku={handleAddSku}

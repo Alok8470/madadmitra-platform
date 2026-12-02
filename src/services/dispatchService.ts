@@ -431,6 +431,7 @@ export interface InitiateDispatchParams {
   amount?: number;
   platformFee?: number;
   totalAmount?: number;
+  paymentStatus?: string;
   isEmergency?: boolean;
   isMonthlyPackage?: boolean;
   bookingDate?: string;
@@ -569,6 +570,7 @@ export async function initiateAutoDispatch(
           amount: serviceAmount,
           platform_fee: platformFee,
           total_amount: totalPayable,
+          payment_status: params.paymentStatus || 'booking_fee_paid',
           booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
           booking_time: params.bookingTime || 'Immediate Express Dispatch',
           created_at: new Date().toISOString(),
@@ -666,6 +668,7 @@ export async function initiateAutoDispatch(
         amount: fallbackServiceAmount,
         platform_fee: fallbackPlatformFee,
         total_amount: fallbackTotal,
+        payment_status: params.paymentStatus || 'booking_fee_paid',
         booking_date: params.bookingDate || new Date().toISOString().split('T')[0],
         booking_time: params.bookingTime || 'Immediate Express Dispatch',
         status: 'manual_needed',
@@ -733,6 +736,7 @@ export async function handleHelperDeclineOrTimeout(
     amount?: number;
     platformFee?: number;
     totalAmount?: number;
+    paymentStatus?: string;
     bookingDate?: string;
     bookingTime?: string;
     preferredHelperId?: string;
@@ -743,7 +747,7 @@ export async function handleHelperDeclineOrTimeout(
     try {
       const { data: b } = await supabase
         .from('bookings')
-        .select('service, area, city, landmark, address, customer_id, customer_name, customer_phone, amount, platform_fee, total_amount, booking_date, booking_time, preferred_helper_id, rejected_helper_ids, attempt_count')
+        .select('service, area, city, landmark, address, customer_id, customer_name, customer_phone, amount, platform_fee, total_amount, payment_status, booking_date, booking_time, preferred_helper_id, rejected_helper_ids, attempt_count')
         .eq('id', bookingId)
         .maybeSingle();
 
@@ -763,6 +767,7 @@ export async function handleHelperDeclineOrTimeout(
           amount: b.amount !== null && b.amount !== undefined ? Number(b.amount) : undefined,
           platformFee: b.platform_fee !== null && b.platform_fee !== undefined ? Number(b.platform_fee) : undefined,
           totalAmount: b.total_amount ? Number(b.total_amount) : undefined,
+          paymentStatus: b.payment_status || undefined,
           bookingDate: b.booking_date || undefined,
           bookingTime: b.booking_time || undefined,
           preferredHelperId: b.preferred_helper_id || undefined,

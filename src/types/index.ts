@@ -108,6 +108,7 @@ export type PaymentStatus =
   | 'paid'
   | 'paid_online'
   | 'paid_cash_cod'
+  | 'booking_fee_paid'
   | 'refunded'
   | 'disputed';
 
