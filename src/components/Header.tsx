@@ -327,6 +327,14 @@ export default function Header() {
 
             {/* Navigation Buttons */}
             {navBtn(
+              'Home',
+              view === 'home',
+              () => setView('home'),
+              <Handshake className="h-4 w-4" />,
+              undefined,
+              'lg'
+            )}
+            {navBtn(
               t.myBookings,
               view === 'bookings',
               () => setView('bookings'),
@@ -334,6 +342,15 @@ export default function Header() {
               activeBookingsCount,
               'md'
             )}
+            {currentUser &&
+              navBtn(
+                'Profile',
+                view === 'profile',
+                () => setView('profile'),
+                <User className="h-4 w-4" />,
+                undefined,
+                'md'
+              )}
 
             {/* Partner / Worker Button (Only for Logged Out users on desktop lg+) */}
             {!currentUser &&
@@ -402,97 +419,70 @@ export default function Header() {
                       </div>
                     </div>
 
-                    {/* My Profile Option (Available to all users) */}
+                    {/* Unified Navigation inside Account Menu (No Mode Switching Wall) */}
+                    <button
+                      onClick={() => {
+                        setView('home');
+                        setUserMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 mt-1"
+                    >
+                      <Handshake className="h-3.5 w-3.5 text-brand-600" />
+                      <span>Home</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setView('bookings');
+                        setUserMenuOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <span className="flex items-center gap-2">
+                        <CalendarCheck className="h-3.5 w-3.5 text-brand-600" />
+                        <span>{t.myBookings}</span>
+                      </span>
+                      {activeBookingsCount > 0 && (
+                        <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {activeBookingsCount}
+                        </span>
+                      )}
+                    </button>
+
                     <button
                       onClick={() => {
                         setView('profile');
                         setUserMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 mt-1"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       <User className="h-3.5 w-3.5 text-brand-600" />
                       <span>My Profile</span>
                     </button>
 
-                    {/* Customer Mode Links */}
-                    {view !== 'worker' && (
-                      <>
-                        <button
-                          onClick={() => {
-                            setView('bookings');
-                            setUserMenuOpen(false);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <CalendarCheck className="h-3.5 w-3.5" />
-                          <span>{t.myBookings}</span>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setView('customer');
-                            setUserMenuOpen(false);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <Handshake className="h-3.5 w-3.5" />
-                          <span>{t.customerDashboard}</span>
-                        </button>
-                        
-                        <button
-                          onClick={() => {
-                            setView('wallet');
-                            setUserMenuOpen(false);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <Wallet className="h-3.5 w-3.5" />
-                          <span>My Wallet</span>
-                        </button>
-                      </>
+                    {(currentUser.role === 'worker' || (currentUser.role as string) === 'helper') && (
+                      <button
+                        onClick={() => {
+                          setView('worker');
+                          setUserMenuOpen(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                      >
+                        <Briefcase className="h-3.5 w-3.5" />
+                        <span>Helper Jobs &amp; OTPs</span>
+                      </button>
                     )}
 
-                    {/* Worker Mode Switcher */}
-                    {currentUser.role === 'worker' && (
-                      <div className="my-1">
-                        {view === 'worker' ? (
-                          <button
-                            onClick={() => {
-                              setView('home');
-                              setUserMenuOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100 border border-brand-100 transition-colors"
-                          >
-                            <Handshake className="h-3.5 w-3.5" />
-                            <span>Switch to Customer Mode</span>
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setView('worker');
-                              setUserMenuOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 border border-emerald-100 transition-colors"
-                          >
-                            <Briefcase className="h-3.5 w-3.5" />
-                            <span>Switch to Partner Mode</span>
-                          </button>
-                        )}
-                        
-                        {view === 'worker' && (
-                          <button
-                            onClick={() => {
-                              setView('wallet');
-                              setUserMenuOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 mt-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            <Wallet className="h-3.5 w-3.5" />
-                            <span>Payouts & Earnings</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <button
+                      onClick={() => {
+                        setView('wallet');
+                        setUserMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Wallet className="h-3.5 w-3.5 text-slate-500" />
+                      <span>Receipts &amp; Wallet</span>
+                    </button>
 
                     {(currentUser.role === 'admin' || currentUser.email?.toLowerCase() === 'admin@madadmitra.com' || currentUser.email?.toLowerCase().startsWith('admin@')) && (
                       <button

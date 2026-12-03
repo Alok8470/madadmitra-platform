@@ -16,6 +16,11 @@ import {
   Landmark,
   BadgeCheck,
   Clock,
+  Power,
+  Sparkles,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,22 +31,44 @@ import {
   updateUserProfileDetails,
   saveSession,
 } from '../services/authService';
-import { isValidHelperUpiId, saveHelperUpiId } from '../services/tokenLedgerService';
+import {
+  getTokenLedgerSummary,
+  isValidHelperUpiId,
+  saveHelperUpiId,
+  LEAD_TOKEN_COST_INR,
+  SIGNUP_FREE_LEADS,
+} from '../services/tokenLedgerService';
+import AadhaarVerificationCard from './AadhaarVerificationCard';
 
 export default function ProfilePage() {
-  const { currentUser, setCurrentUser, workers, updateWorker, setView, showToast, openAuthModal } = useApp();
+  const {
+    currentUser,
+    setCurrentUser,
+    workers,
+    addWorker,
+    updateWorker,
+    toggleWorkerOnline,
+    setView,
+    showToast,
+    openAuthModal,
+  } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
-  const isHelperMode = currentUser?.role === 'worker' || (currentUser?.role as string) === 'helper';
   const safeWorkers = Array.isArray(workers) ? workers : [];
-  const matchedHelper = isHelperMode
+  const matchedHelper = currentUser
     ? safeWorkers.find(
         (w) =>
-          (currentUser?.id && w?.user_id === currentUser.id) ||
-          (currentUser?.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
+          (currentUser.id && w?.user_id === currentUser.id) ||
+          (currentUser.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
       )
     : undefined;
+  const [hasDbHelperRecord, setHasDbHelperRecord] = useState(false);
+  const isHelperMode =
+    currentUser?.role === 'worker' ||
+    (currentUser?.role as string) === 'helper' ||
+    Boolean(matchedHelper) ||
+    hasDbHelperRecord;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -74,6 +101,11 @@ export default function ProfilePage() {
   const [aadhaarLast4, setAadhaarLast4] = useState<string>(
     matchedHelper?.aadhaar_last4 || currentUser?.kyc?.aadhaarLastFour || ''
   );
+  const [helperOnline, setHelperOnline] = useState<boolean>(matchedHelper?.online ?? true);
+  const [tokenBalance, setTokenBalance] = useState<number>(0);
+  const [showKycForm, setShowKycForm] = useState<boolean>(false);
+  const [onboardingService, setOnboardingService] = useState<string>('maid');
+  const [isActivatingHelper, setIsActivatingHelper] = useState<boolean>(false);
 
   // Loading states
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -105,20 +137,20 @@ export default function ProfilePage() {
             if (data.upi_id) setUpiId(data.upi_id);
 
             let helperRowData: any = null;
-            if (isHelperMode) {
-              const { data: hRow } = await supabase
-                .from('helpers')
-                .select('*')
-                .eq('user_id', currentUser.id)
-                .maybeSingle();
-              helperRowData = hRow;
-              if (hRow && isMounted) {
-                if (hRow.service_category) setHelperService(hRow.service_category);
-                if (hRow.primary_area) setArea(parseCleanArea(hRow.primary_area) || cleanLoc);
-                if (hRow.upi_id) setUpiId(hRow.upi_id);
-                if (hRow.verification_status) setKycStatus(hRow.verification_status);
-                if (hRow.aadhaar_last4) setAadhaarLast4(hRow.aadhaar_last4);
-              }
+            const { data: hRow } = await supabase
+              .from('helpers')
+              .select('*')
+              .eq('user_id', currentUser.id)
+              .maybeSingle();
+            helperRowData = hRow;
+            if (hRow && isMounted) {
+              setHasDbHelperRecord(true);
+              if (hRow.service_category) setHelperService(hRow.service_category);
+              if (hRow.primary_area) setArea(parseCleanArea(hRow.primary_area) || cleanLoc);
+              if (hRow.upi_id) setUpiId(hRow.upi_id);
+              if (hRow.verification_status) setKycStatus(hRow.verification_status);
+              if (hRow.aadhaar_last4) setAadhaarLast4(hRow.aadhaar_last4);
+              if (typeof hRow.is_online === 'boolean') setHelperOnline(hRow.is_online);
             }
 
             // Sync app context so navbar and other views have real data
@@ -157,6 +189,26 @@ export default function ProfilePage() {
       isMounted = false;
     };
   }, [currentUser?.id]);
+
+  // Keep helper online status and ledger-backed token balance synced inside unified Profile
+  useEffect(() => {
+    if (!currentUser?.id || !isHelperMode) return;
+    let active = true;
+    const helperKey = matchedHelper?.id || currentUser.id;
+    if (matchedHelper && typeof matchedHelper.online === 'boolean') {
+      setHelperOnline(matchedHelper.online);
+    }
+    getTokenLedgerSummary(helperKey, currentUser.id)
+      .then((summary) => {
+        if (active) setTokenBalance(Number(summary?.balance ?? 0));
+      })
+      .catch(() => {
+        if (active) setTokenBalance(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id, isHelperMode, matchedHelper?.id, matchedHelper?.online]);
 
   // Compute initials
   const userInitial = useMemo(() => {
@@ -378,10 +430,87 @@ export default function ProfilePage() {
   };
 
   const handleBack = () => {
-    if (isHelperMode) {
-      setView('worker');
-    } else {
-      setView('home');
+    setView('home');
+  };
+
+  const handleToggleHelperOnline = async () => {
+    const nextOnline = !helperOnline;
+    setHelperOnline(nextOnline);
+    if (matchedHelper?.id) {
+      toggleWorkerOnline(matchedHelper.id);
+    } else if (isSupabaseConfigured && supabase && currentUser?.id) {
+      await supabase
+        .from('helpers')
+        .update({ is_online: nextOnline, updated_at: new Date().toISOString() })
+        .eq('user_id', currentUser.id);
+    }
+    showToast(
+      nextOnline ? 'You are now Online for Deoria job alerts' : 'You are now Offline',
+      'info'
+    );
+  };
+
+  const handleActivateHelperFromProfile = async () => {
+    if (!currentUser) return;
+    const cleanPhoneDigits = phone.trim().replace(/\D/g, '');
+    const resolvedPhone = cleanPhoneDigits ? `+91 ${cleanPhoneDigits}` : currentUser.phone || '';
+    const resolvedArea = area.trim() || DEORIA_CUSTOMER_AREAS[0];
+
+    setIsActivatingHelper(true);
+    try {
+      if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(currentUser.id)) {
+        await supabase
+          .from('profiles')
+          .update({ role: 'worker', updated_at: new Date().toISOString() })
+          .eq('id', currentUser.id);
+      }
+
+      const newHelperId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `w_live_${Date.now()}`;
+
+      addWorker({
+        id: newHelperId,
+        user_id: currentUser.id,
+        name: fullName.trim() || currentUser.fullName || 'Service Partner',
+        phone: resolvedPhone,
+        upi_id: upiId.trim() || undefined,
+        service: onboardingService as any,
+        service_category: onboardingService,
+        city: 'Deoria',
+        area: resolvedArea,
+        primary_area: resolvedArea,
+        serviceable_areas: [resolvedArea, 'Deoria (All Areas)'],
+        pricePerVisit: 200,
+        online: true,
+        is_online: true,
+        verified: false,
+        is_verified: false,
+        verification_status: 'unsubmitted',
+        rating: 5.0,
+        jobs: 0,
+        avatarColor: 'bg-emerald-600',
+        isRealPartner: true,
+      });
+
+      const updatedUser = {
+        ...currentUser,
+        role: 'worker' as const,
+        service: onboardingService,
+        area: resolvedArea,
+        city: 'Deoria',
+      };
+      setCurrentUser(updatedUser);
+      saveSession(updatedUser);
+      setHelperService(onboardingService);
+      setHasDbHelperRecord(true);
+      setShowKycForm(true);
+      showToast('Helper workspace activated! Complete your Aadhaar KYC below.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not activate helper profile', 'error');
+    } finally {
+      setIsActivatingHelper(false);
     }
   };
 
@@ -790,6 +919,175 @@ export default function ProfilePage() {
             </form>
           </div>
         </div>
+
+        {/* SECTION 2: HELPER WORKSPACE SECTION (Shown automatically for helpers) */}
+        {isHelperMode ? (
+          <div className="mt-6 space-y-5">
+            <div className="rounded-3xl border border-emerald-200 bg-white p-5 sm:p-6 shadow-soft space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <span className="badge bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
+                    Helper Workspace
+                  </span>
+                  <h2 className="font-display text-lg sm:text-xl font-black text-slate-900 mt-1">
+                    Availability, Tokens, UPI &amp; KYC
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Manage your Deoria helper settings directly here — no mode switching needed.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setView('worker')}
+                  className="btn-secondary py-2 px-3.5 text-xs font-bold inline-flex items-center gap-1.5 self-start sm:self-center cursor-pointer"
+                >
+                  <span>Live Job Alerts &amp; OTPs</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* 4-Card Workspace Overview */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Online / Offline Availability */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Availability
+                    </span>
+                    <p className="font-bold text-slate-900 text-sm mt-0.5 flex items-center gap-1.5">
+                      <span
+                        className={`h-2 w-2 rounded-full ${helperOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}
+                      />
+                      <span>{helperOnline ? 'Online for Jobs' : 'Offline'}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleHelperOnline}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                      helperOnline
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+                    }`}
+                  >
+                    <Power className="h-3.5 w-3.5" />
+                    <span>{helperOnline ? 'Go Offline' : 'Go Online'}</span>
+                  </button>
+                </div>
+
+                {/* Lead Tokens Balance */}
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" /> Lead Tokens Balance
+                    </span>
+                    <p className="font-display text-xl font-black text-slate-950 mt-0.5">
+                      {tokenBalance} <span className="text-xs font-bold text-amber-800">Tokens (सिक्के)</span>
+                    </p>
+                    <p className="text-[11px] text-amber-900 mt-0.5">
+                      0% commission • ₹{LEAD_TOKEN_COST_INR}/accepted job • {SIGNUP_FREE_LEADS} free leads on signup
+                    </p>
+                  </div>
+                </div>
+
+                {/* Personal UPI Summary */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Personal UPI ID
+                  </span>
+                  <p className="font-mono text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">
+                    {upiId || 'Not set — enter UPI ID in form above'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Revealed to customers only after you accept a booking.
+                  </p>
+                </div>
+
+                {/* KYC Verification Status + Toggle */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      KYC Verification
+                    </span>
+                    <p className="font-bold text-sm mt-1 text-slate-900">
+                      {isHelperAadhaarVerified
+                        ? `Aadhaar Verified${aadhaarLast4 ? ` (••${aadhaarLast4})` : ''}`
+                        : kycStatus === 'pending'
+                        ? 'Under Deoria KYC Review'
+                        : kycStatus === 'rejected'
+                        ? 'KYC Rejected — Re-upload'
+                        : 'Not Submitted Yet'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowKycForm((v) => !v)}
+                    className="btn-ghost py-2 px-3 text-xs font-bold border border-slate-200 rounded-xl inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <span>{showKycForm ? 'Hide KYC' : isHelperAadhaarVerified ? 'View KYC' : 'Upload KYC'}</span>
+                    {showKycForm ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Inline Collapsible Aadhaar KYC Card inside Unified Profile */}
+              {showKycForm && (
+                <div className="pt-2">
+                  <AadhaarVerificationCard
+                    userId={currentUser.id}
+                    helperName={fullName || currentUser.fullName}
+                    helperPhone={phone ? `+91 ${phone}` : currentUser.phone || ''}
+                    language={language}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* SECTION 3: PARTNER / HELPER ONBOARDING CARD (Shown when user is not yet a helper) */
+          <div className="mt-6 rounded-3xl border border-brand-200 bg-white p-5 sm:p-6 shadow-soft space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 border border-brand-200">
+                <Briefcase className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="badge bg-amber-100 text-amber-900 text-[10px] font-black uppercase">
+                  Deoria Local Helper Network
+                </span>
+                <h2 className="font-display text-lg font-black text-slate-900 mt-1">
+                  Want to Earn on MadadMitra? Activate Your Helper Profile
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  0% commission. ₹10 per accepted job. Get 5 free leads on signup and receive direct household payouts in Deoria.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <select
+                value={onboardingService}
+                onChange={(e) => setOnboardingService(e.target.value)}
+                aria-label="Select helper service category"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-hidden"
+              >
+                {SERVICES.map((svc) => (
+                  <option key={svc.id} value={svc.id}>
+                    {svc.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={isActivatingHelper}
+                onClick={handleActivateHelperFromProfile}
+                className="btn-primary px-5 py-2.5 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>{isActivatingHelper ? 'Activating...' : 'Activate Helper & Complete KYC'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
