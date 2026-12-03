@@ -85,8 +85,8 @@ export default function BookingFeePaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[90dvh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[92dvh] flex flex-col overflow-hidden">
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 pb-28">
         {/* Close button */}
         <button

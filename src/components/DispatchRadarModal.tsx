@@ -290,8 +290,8 @@ export const DispatchRadarModal: React.FC<Props> = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-elevated p-6 sm:p-8 text-slate-900 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-elevated p-6 sm:p-8 text-slate-900 max-h-[92dvh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-5 right-5 h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors z-20 cursor-pointer"

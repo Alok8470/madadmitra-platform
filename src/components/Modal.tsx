@@ -62,7 +62,7 @@ export default function Modal({
       >
         {/* Modal card - stops propagation so clicking inside card does not close it */}
         <div
-          className={`relative w-full ${maxWidth} my-auto transform rounded-2xl sm:rounded-3xl bg-white text-left shadow-2xl transition-all overflow-hidden flex flex-col max-h-[90vh]`}
+          className={`relative w-full ${maxWidth} my-auto transform rounded-2xl sm:rounded-3xl bg-white text-left shadow-2xl transition-all overflow-hidden flex flex-col max-h-[92dvh]`}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"

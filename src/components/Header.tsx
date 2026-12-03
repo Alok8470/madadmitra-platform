@@ -206,7 +206,7 @@ export default function Header() {
           </button>
 
           {/* Right cluster */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink">
             {/* Language Switcher Pill */}
             <button
               onClick={toggleLanguage}
@@ -221,8 +221,8 @@ export default function Header() {
               </span>
             </button>
 
-            {/* Location selector */}
-            <div ref={cityRef} className="relative min-w-0 shrink">
+            {/* Location selector (hidden on narrow < 640px screens to prevent header pill overlap; location badge shows below header) */}
+            <div ref={cityRef} className="hidden sm:block relative min-w-0 shrink">
               <button
                 onClick={() => setCityOpen((o) => !o)}
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[116px] sm:max-w-[165px] lg:max-w-[190px]"

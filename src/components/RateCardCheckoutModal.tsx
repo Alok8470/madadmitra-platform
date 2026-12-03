@@ -26,6 +26,7 @@ import {
   hasUsedLaunchPromo,
 } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
+import { insertBookingToSupabase } from '../services/bookingService';
 import {
   CHECKOUT_TIME_SLOTS,
   getFirstAvailableTimeSlot,
@@ -116,7 +117,7 @@ export default function RateCardCheckoutModal({
   onClearPreferredHelper,
   onDispatchConfirmed,
 }: Props) {
-  const { currentUser, workers, bookings, addBooking, openAuthModal, showToast } = useApp();
+  const { currentUser, workers, bookings, addBooking, refreshBookings, openAuthModal, showToast } = useApp();
 
   const todayLocalDate = getLocalDateString();
   const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
@@ -298,14 +299,54 @@ export default function RateCardCheckoutModal({
   const handleBookingFeePaymentSuccess = async (paymentRef: string) => {
     if (!currentUser?.id) return;
 
-    const bookingId = `b${Date.now()}`;
     const resolvedPaymentStatus = isPromoApplied ? ('promo_waived' as const) : ('booking_fee_paid' as const);
+
+    if (isPromoApplied) {
+      const { redeemed } = await checkPromoRedemptionInDb(currentUser.id, LAUNCH_PROMO_CODE, bookings);
+      if (redeemed) {
+        setAppliedPromoCode(null);
+        setPromoMessage('');
+        const errMsg = `${LAUNCH_PROMO_CODE} has already been used on this account.`;
+        setPromoError(errMsg);
+        setSubmitError(errMsg);
+        showToast(errMsg, 'error');
+        return;
+      }
+    } else if (!IS_PAYMENT_GATEWAY_LIVE) {
+      const errMsg = 'Online booking fee payment requires live gateway webhook verification.';
+      setSubmitError(errMsg);
+      showToast(errMsg, 'error');
+      setShowBookingFeeGate(false);
+      return;
+    }
+
+    // 1. Insert booking cleanly into public.bookings with valid schema columns
+    const insertRes = await insertBookingToSupabase({
+      customerId: currentUser.id,
+      serviceName: serviceTitle,
+      serviceId,
+      area: bookingArea,
+      landmark: landmark.trim(),
+      amount: servicesTotal,
+      platformFee,
+      city: 'Deoria',
+    });
+
+    if (!insertRes.success || !insertRes.booking) {
+      const errMsg = insertRes.error || 'Could not place booking. Please try again.';
+      setSubmitError(errMsg);
+      showToast(errMsg, 'error');
+      setShowBookingFeeGate(false);
+      return;
+    }
+
+    const savedBooking = insertRes.booking;
 
     if (isPromoApplied) {
       const redemptionRes = await recordPromoRedemptionInDb({
         userId: currentUser.id,
         promoCode: LAUNCH_PROMO_CODE,
-        bookingId,
+        bookingId: savedBooking.id,
       });
       if (!redemptionRes.success) {
         setAppliedPromoCode(null);
@@ -313,17 +354,13 @@ export default function RateCardCheckoutModal({
         const errMsg = redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`;
         setPromoError(errMsg);
         setSubmitError(errMsg);
+        showToast(errMsg, 'error');
         return;
       }
-    } else if (!IS_PAYMENT_GATEWAY_LIVE) {
-      setSubmitError('Online booking fee payment requires live gateway webhook verification.');
-      setShowBookingFeeGate(false);
-      return;
     }
 
     const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
-    const bookingCode = `MM-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const itemizedNotes = [
       ...addedSkuItems.map((x) => `${x.sku.title} ×${x.qty} (${FREQUENCY_LABELS[planFrequency]})`),
@@ -334,44 +371,54 @@ export default function RateCardCheckoutModal({
         : `Booking Fee Paid Online (${paymentRef})`,
     ].join(' | ');
 
-    const dispatchRes = await initiateAutoDispatch({
-      bookingId,
-      serviceCategory: serviceId,
-      customerArea: bookingArea,
-      city: 'Deoria',
-      landmark: landmark.trim(),
-      customerId: currentUser.id,
-      customerName: currentUser.fullName,
-      customerPhone: currentUser.phone,
-      address: fullAddress,
-      amount: servicesTotal,
-      platformFee,
-      totalAmount,
-      paymentStatus: resolvedPaymentStatus,
-      isEmergency,
-      isMonthlyPackage,
-      bookingDate: bookingDate || todayLocalDate,
-      bookingTime: isEmergency ? 'Priority Dispatch' : selectedTime,
-      startJobOtp: startOtp,
-      endJobOtp: endOtp,
-      localWorkers: workers,
-      preferredHelperId: preferredHelper?.id,
-    });
+    // Best-effort helper auto-dispatch matching (never blocks saved booking if dispatch table columns differ)
+    let dispatchRes: DispatchInitiationResult = {
+      bookingId: savedBooking.id,
+      status: 'searching_helper',
+      current_offer_helper_id: null,
+      assigned_helper: null,
+      offer_expires_at: null,
+      attempt_count: 1,
+      rejected_helper_ids: [],
+    };
+    try {
+      dispatchRes = await initiateAutoDispatch({
+        bookingId: savedBooking.id,
+        serviceCategory: serviceId,
+        customerArea: bookingArea,
+        city: 'Deoria',
+        landmark: landmark.trim(),
+        customerId: currentUser.id,
+        customerName: currentUser.fullName,
+        customerPhone: currentUser.phone,
+        address: fullAddress,
+        amount: servicesTotal,
+        platformFee,
+        totalAmount,
+        paymentStatus: resolvedPaymentStatus,
+        isEmergency,
+        isMonthlyPackage,
+        bookingDate: bookingDate || todayLocalDate,
+        bookingTime: isEmergency ? 'Priority Dispatch' : selectedTime,
+        startJobOtp: startOtp,
+        endJobOtp: endOtp,
+        localWorkers: workers,
+        preferredHelperId: preferredHelper?.id,
+      });
+    } catch (dispatchErr) {
+      console.warn('Auto-dispatch match fallback (booking already saved):', dispatchErr);
+    }
 
     const newBooking: Booking = {
-      id: dispatchRes.bookingId,
-      bookingCode,
-      customerId: currentUser.id,
-      customerName: currentUser.fullName || 'Valued Customer',
-      customerPhone: currentUser.phone || '',
-      workerName: preferredHelper ? `Assigning ${toTitleCase(preferredHelper.name)}...` : 'Assigning Helper...',
-      workerId: '',
-      workerPhone: '',
+      ...savedBooking,
+      workerName: preferredHelper
+        ? `Assigning ${toTitleCase(preferredHelper.name)}...`
+        : savedBooking.workerName || 'Assigning Verified Helper...',
       preferred_helper_id: preferredHelper?.id || null,
       service: serviceId,
       date: bookingDate === todayLocalDate ? 'Today' : bookingDate,
       time: isEmergency ? 'Priority Dispatch' : selectedTime,
-      status: dispatchRes.status,
+      status: savedBooking.status || 'pending',
       paymentStatus: resolvedPaymentStatus,
       fee: platformFee,
       platform_fee: platformFee,
@@ -383,7 +430,6 @@ export default function RateCardCheckoutModal({
       landmark: landmark.trim(),
       address: fullAddress,
       notes: itemizedNotes,
-      assigned_helper_id: null,
       current_offer_helper_id: dispatchRes.current_offer_helper_id,
       offer_expires_at: dispatchRes.offer_expires_at,
       attempt_count: dispatchRes.attempt_count,
@@ -393,6 +439,7 @@ export default function RateCardCheckoutModal({
     };
 
     addBooking(newBooking);
+    await refreshBookings();
     setShowBookingFeeGate(false);
 
     onDispatchConfirmed({
@@ -408,8 +455,8 @@ export default function RateCardCheckoutModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-        <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[90dvh] flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+        <div className="relative w-full max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[92dvh] flex flex-col overflow-hidden">
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-5">
             {/* Header */}

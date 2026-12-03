@@ -14,6 +14,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiateAutoDispatch } from '../services/dispatchService';
+import { insertBookingToSupabase } from '../services/bookingService';
 import {
     getPlatformFee,
     IS_PAYMENT_GATEWAY_LIVE,
@@ -55,7 +56,7 @@ function resolveProfileArea(user: UserProfile | null): string {
 }
 
 export default function CheckoutWizard({ worker, plan, onClose }: Props) {
-    const { addBooking, updateBooking, decrementFreeBooking, currentUser, workers, bookings, setView, openAuthModal, showToast } = useApp();
+    const { addBooking, updateBooking, refreshBookings, decrementFreeBooking, currentUser, workers, bookings, setView, openAuthModal, showToast } = useApp();
 
     // Customization
     const [selectedHours, setSelectedHours] = useState(1);
@@ -168,10 +169,48 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
 
     const finalizeConfirmedBooking = async (startOtp: string, endOtp: string) => {
         if (!currentUser?.id) return;
-        const bookingId = `b${Date.now()}`;
         const bookingCode = `MM-${Math.floor(100000 + Math.random() * 900000)}`;
         const bookingTimeLabel = plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`;
         const resolvedPaymentStatus = isPromoApplied ? ('promo_waived' as const) : ('booking_fee_paid' as const);
+
+        if (isPromoApplied) {
+            const { redeemed } = await checkPromoRedemptionInDb(currentUser.id, LAUNCH_PROMO_CODE, bookings);
+            if (redeemed) {
+                setAppliedPromoCode(null);
+                setPromoMessage('');
+                const errMsg = `${LAUNCH_PROMO_CODE} has already been used on this account.`;
+                setPromoError(errMsg);
+                showToast(errMsg, 'error');
+                setIsPaymentProcessing(false);
+                return;
+            }
+        } else if (!IS_PAYMENT_GATEWAY_LIVE) {
+            setShowBookingFeeGate(false);
+            setIsPaymentProcessing(false);
+            return;
+        }
+
+        const insertRes = await insertBookingToSupabase({
+            customerId: currentUser.id,
+            serviceName: SERVICE_LABELS[worker.service] || worker.service,
+            serviceId: worker.service as ServiceId,
+            area: bookingArea,
+            landmark: landmark.trim(),
+            amount: serviceAmount,
+            platformFee,
+            city: 'Deoria',
+        });
+
+        if (!insertRes.success || !insertRes.booking) {
+            const errMsg = insertRes.error || 'Could not save booking. Please try again.';
+            setPromoError(errMsg);
+            showToast(errMsg, 'error');
+            setShowBookingFeeGate(false);
+            setIsPaymentProcessing(false);
+            return;
+        }
+
+        const bookingId = insertRes.booking.id;
 
         if (isPromoApplied) {
             const redemptionRes = await recordPromoRedemptionInDb({
@@ -182,18 +221,16 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             if (!redemptionRes.success) {
                 setAppliedPromoCode(null);
                 setPromoMessage('');
-                setPromoError(redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`);
+                const errMsg = redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`;
+                setPromoError(errMsg);
+                showToast(errMsg, 'error');
                 setIsPaymentProcessing(false);
                 return;
             }
-        } else if (!IS_PAYMENT_GATEWAY_LIVE) {
-            setShowBookingFeeGate(false);
-            setIsPaymentProcessing(false);
-            return;
         }
 
         const baseBooking = {
-            id: bookingId,
+            ...insertRes.booking,
             bookingCode: bookingCode,
             customerId: currentUser?.id,
             customerName: currentUser?.fullName || 'Valued Customer',
@@ -209,7 +246,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             service: worker.service as ServiceId,
             date: selectedDate,
             time: bookingTimeLabel,
-            status: 'searching_helper' as const,
+            status: insertRes.booking.status || ('pending' as const),
             paymentStatus: resolvedPaymentStatus,
             fee: platformFee,
             platform_fee: platformFee,
@@ -227,9 +264,10 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
         };
 
         addBooking(baseBooking);
+        await refreshBookings();
 
         try {
-            // Insert into public.bookings with preferred_helper_id, amount, platform_fee, payment_status and dispatch Attempt #1 (2-min window)
+            // Best-effort helper dispatch matching after booking row is saved
             const dispatchRes = await initiateAutoDispatch({
                 bookingId,
                 serviceCategory: worker.service,
@@ -257,7 +295,6 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             setDispatchStatus(dispatchRes.status);
             updateBooking({
                 ...baseBooking,
-                status: dispatchRes.status,
                 current_offer_helper_id: dispatchRes.current_offer_helper_id,
                 offer_expires_at: dispatchRes.offer_expires_at,
                 attempt_count: dispatchRes.attempt_count,
@@ -416,7 +453,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     }
 
     return (
-        <div className="flex flex-col flex-1 min-h-0 max-h-[90dvh] max-w-2xl mx-auto w-full overflow-hidden animate-fade-in">
+        <div className="flex flex-col flex-1 min-h-0 max-h-[92dvh] max-w-2xl mx-auto w-full overflow-hidden animate-fade-in">
             <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-4">
                 {/* Header */}
                 <div className="flex items-center gap-3 mb-4">

@@ -13,6 +13,7 @@ import {
 } from '../services/helperService';
 import { handleHelperDeclineOrTimeout } from '../services/dispatchService';
 import { refundTokenOnCustomerCancel } from '../services/tokenLedgerService';
+import { fetchCustomerBookingsFromSupabase } from '../services/bookingService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
 export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
@@ -60,6 +61,7 @@ interface AppState {
   addBooking: (b: Booking) => void;
   updateBooking: (b: Booking) => void;
   cancelBooking: (id: string) => void;
+  refreshBookings: () => Promise<void>;
   // worker dashboard
   freeBookingsLeft: number;
   decrementFreeBooking: () => void;
@@ -779,7 +781,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setHelperVerificationInSupabase(idOrPhone, finalStatus, rejectionReason).catch(console.warn);
   };
 
-  const addBooking = (b: Booking) => setBookings((prev) => [b, ...prev]);
+  const addBooking = (b: Booking) =>
+    setBookings((prev) => {
+      const exists = prev.some((x) => x.id === b.id);
+      return exists ? prev.map((x) => (x.id === b.id ? b : x)) : [b, ...prev];
+    });
+
+  const refreshBookings = useCallback(async () => {
+    const uid = currentUser?.id;
+    if (!uid) return;
+    const dbBookings = await fetchCustomerBookingsFromSupabase(uid);
+    if (dbBookings.length > 0) {
+      setBookings((prev) => {
+        const dbIds = new Set(dbBookings.map((b) => b.id));
+        const localExtra = prev.filter((b) => !dbIds.has(b.id) && b.customerId === uid);
+        return [...dbBookings, ...localExtra];
+      });
+    }
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    refreshBookings();
+  }, [refreshBookings]);
 
   const updateBooking = (b: Booking) =>
     setBookings((prev) => {
@@ -935,6 +958,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     clearSession();
     setCurrentUser(null);
+    setBookings(INITIAL_BOOKINGS);
     setSelectedWorker(null);
     setWorkers((prev) => prev.filter((w) => !w.userId));
     setView('home');
@@ -961,6 +985,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addBooking,
       updateBooking,
       cancelBooking,
+      refreshBookings,
       freeBookingsLeft,
       decrementFreeBooking,
       contractActive,

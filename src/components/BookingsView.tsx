@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   CalendarCheck,
   MapPin,
@@ -17,6 +17,7 @@ import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import { isUpiVisibleForBookingStatus } from '../services/tokenLedgerService';
+import { isUpcomingBookingStatus } from '../services/bookingService';
 import type { Booking } from '../types';
 import Modal from './Modal';
 import { AadhaarVerifyExplainer, SupportContactCard } from './AadhaarVerifyExplainer';
@@ -48,7 +49,7 @@ const formatStatusLabel = (status: Booking['status']) => {
 };
 
 export default function BookingsView() {
-  const { bookings, workers, cancelBooking, updateBooking, setView } = useApp();
+  const { bookings, workers, cancelBooking, updateBooking, refreshBookings, currentUser, setView } = useApp();
   const [tab, setTab] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [activeCallModal, setActiveCallModal] = useState<Booking | null>(null);
@@ -57,19 +58,13 @@ export default function BookingsView() {
   const [ratingTarget, setRatingTarget] = useState<Booking | null>(null);
   const [selectedRating, setSelectedRating] = useState(5);
 
+  useEffect(() => {
+    refreshBookings();
+  }, [currentUser?.id, refreshBookings]);
+
   const filtered = bookings.filter((b) => {
     if (tab === 'upcoming') {
-      return (
-        b.status === 'upcoming' ||
-        b.status === 'accepted' ||
-        b.status === 'in_progress' ||
-        b.status === 'broadcasted' ||
-        b.status === 'pending' ||
-        b.status === 'en_route' ||
-        b.status === 'searching_helper' ||
-        b.status === 'assigned' ||
-        b.status === 'manual_needed'
-      );
+      return isUpcomingBookingStatus(b.status);
     }
     return b.status === tab;
   });
@@ -120,7 +115,9 @@ export default function BookingsView() {
       {/* Tabs */}
       <div className="mt-6 flex gap-1.5 rounded-2xl bg-slate-100 p-1.5">
         {(['upcoming', 'completed', 'cancelled'] as const).map((t) => {
-          const count = bookings.filter((b) => b.status === t).length;
+          const count = bookings.filter((b) =>
+            t === 'upcoming' ? isUpcomingBookingStatus(b.status) : b.status === t
+          ).length;
           return (
             <button
               key={t}
@@ -170,7 +167,7 @@ export default function BookingsView() {
                     </span>
                     <span className="text-xs text-slate-400">•</span>
                     <span className="text-xs font-semibold text-slate-600">
-                      {SERVICE_LABELS[b.service]}
+                      {SERVICE_LABELS[b.service] || b.notes || b.service}
                     </span>
                   </div>
                   <span className={`badge self-start sm:self-auto border px-3 py-1 font-bold ${statusStyle[b.status]}`}>
@@ -180,7 +177,7 @@ export default function BookingsView() {
 
                 {/* Worker Profile row */}
                 <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  {b.status === 'searching_helper' ? (
+                  {(b.status === 'searching_helper' || b.status === 'pending') ? (
                     <div className="flex items-start gap-4">
                       <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 shadow-soft">
                         <Clock className="h-7 w-7 text-amber-600 animate-spin" />
@@ -358,7 +355,7 @@ export default function BookingsView() {
                 {/* Bottom Action Buttons */}
                 <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {b.status === 'searching_helper' ? (
+                    {b.status === 'searching_helper' || b.status === 'pending' ? (
                       <span className="text-xs text-amber-700 font-bold bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 animate-spin text-amber-600" />
                         <span>Awaiting partner acceptance...</span>
