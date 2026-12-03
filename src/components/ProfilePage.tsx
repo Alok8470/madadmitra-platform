@@ -13,21 +13,35 @@ import {
   Briefcase,
   AlertCircle,
   Building,
+  Landmark,
+  BadgeCheck,
+  Clock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { DEORIA_LOCALITIES, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
+import { DEORIA_CUSTOMER_AREAS, SERVICES, SERVICE_LABELS } from '../data/mockData';
 import { compressImage } from '../lib/imageCompressor';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   updateUserProfileDetails,
   saveSession,
 } from '../services/authService';
+import { isValidHelperUpiId, saveHelperUpiId } from '../services/tokenLedgerService';
 
 export default function ProfilePage() {
-  const { currentUser, setCurrentUser, setView, showToast, openAuthModal } = useApp();
+  const { currentUser, setCurrentUser, workers, updateWorker, setView, showToast, openAuthModal } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
+
+  const isHelperMode = currentUser?.role === 'worker' || (currentUser?.role as string) === 'helper';
+  const safeWorkers = Array.isArray(workers) ? workers : [];
+  const matchedHelper = isHelperMode
+    ? safeWorkers.find(
+        (w) =>
+          (currentUser?.id && w?.user_id === currentUser.id) ||
+          (currentUser?.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
+      )
+    : undefined;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,7 +63,17 @@ export default function ProfilePage() {
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(parseClean10Phone(currentUser?.phone));
   const [city, setCity] = useState(currentUser?.city || 'Deoria');
-  const [area, setArea] = useState(parseCleanArea(currentUser?.area));
+  const [area, setArea] = useState(parseCleanArea(currentUser?.area || matchedHelper?.area));
+  const [helperService, setHelperService] = useState<string>(
+    currentUser?.service || matchedHelper?.service || 'maid'
+  );
+  const [upiId, setUpiId] = useState<string>(currentUser?.upi_id || matchedHelper?.upi_id || '');
+  const [kycStatus, setKycStatus] = useState<string>(
+    matchedHelper?.verification_status || currentUser?.kyc?.status || 'unsubmitted'
+  );
+  const [aadhaarLast4, setAadhaarLast4] = useState<string>(
+    matchedHelper?.aadhaar_last4 || currentUser?.kyc?.aadhaarLastFour || ''
+  );
 
   // Loading states
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -78,6 +102,24 @@ export default function ProfilePage() {
             if (data.city) setCity(data.city);
             const cleanLoc = parseCleanArea(data.area);
             setArea(cleanLoc);
+            if (data.upi_id) setUpiId(data.upi_id);
+
+            let helperRowData: any = null;
+            if (isHelperMode) {
+              const { data: hRow } = await supabase
+                .from('helpers')
+                .select('*')
+                .eq('user_id', currentUser.id)
+                .maybeSingle();
+              helperRowData = hRow;
+              if (hRow && isMounted) {
+                if (hRow.service_category) setHelperService(hRow.service_category);
+                if (hRow.primary_area) setArea(parseCleanArea(hRow.primary_area) || cleanLoc);
+                if (hRow.upi_id) setUpiId(hRow.upi_id);
+                if (hRow.verification_status) setKycStatus(hRow.verification_status);
+                if (hRow.aadhaar_last4) setAadhaarLast4(hRow.aadhaar_last4);
+              }
+            }
 
             // Sync app context so navbar and other views have real data
             setCurrentUser((prev) => {
@@ -87,8 +129,18 @@ export default function ProfilePage() {
                 fullName: data.full_name || prev.fullName,
                 phone: data.phone || prev.phone,
                 city: data.city || prev.city,
-                area: data.area || prev.area,
+                area: helperRowData?.primary_area || data.area || prev.area,
                 avatarUrl: data.avatar_url || prev.avatarUrl,
+                upi_id: helperRowData?.upi_id || data.upi_id || prev.upi_id,
+                service: helperRowData?.service_category || prev.service,
+                kyc: helperRowData
+                  ? {
+                      aadhaarLastFour: helperRowData.aadhaar_last4 || prev.kyc?.aadhaarLastFour || '',
+                      status:
+                        helperRowData.verification_status ||
+                        (helperRowData.is_verified ? 'verified' : 'unverified'),
+                    }
+                  : prev.kyc,
               };
               saveSession(updated);
               return updated;
@@ -256,11 +308,21 @@ export default function ProfilePage() {
 
     const savedPhone = cleanPhoneDigits ? `+91 ${cleanPhoneDigits}` : '';
     const cleanArea = area.trim();
+    const cleanUpi = upiId.trim();
+
+    if (isHelperMode && cleanUpi && !isValidHelperUpiId(cleanUpi)) {
+      setFormError(
+        isHi
+          ? 'मान्य UPI ID दर्ज करें (जैसे yourname@okaxis या 9876543210@ybl)।'
+          : 'Please enter a valid UPI ID (e.g. yourname@okaxis or 9876543210@ybl).'
+      );
+      return;
+    }
 
     try {
       setIsSaving(true);
 
-      // 1. Update in Supabase profiles & sync to helpers if role is worker
+      // 1. Update in Supabase profiles & sync to helpers if role is worker/helper
       await updateUserProfileDetails(
         currentUser.id,
         {
@@ -268,9 +330,26 @@ export default function ProfilePage() {
           phone: savedPhone,
           city: 'Deoria',
           area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
+          ...(isHelperMode ? { service: helperService, upi_id: cleanUpi } : {}),
         },
         currentUser.role
       );
+
+      if (isHelperMode) {
+        await saveHelperUpiId(matchedHelper?.id || '', currentUser.id, cleanUpi);
+        if (matchedHelper) {
+          updateWorker({
+            ...matchedHelper,
+            name: cleanName,
+            phone: savedPhone,
+            service: helperService as any,
+            service_category: helperService,
+            area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
+            primary_area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
+            upi_id: cleanUpi || undefined,
+          });
+        }
+      }
 
       // 2. Update local state
       const updatedUser = {
@@ -279,6 +358,7 @@ export default function ProfilePage() {
         phone: savedPhone,
         city: 'Deoria',
         area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
+        ...(isHelperMode ? { service: helperService, upi_id: cleanUpi } : {}),
       };
       setCurrentUser(updatedUser);
       saveSession(updatedUser);
@@ -298,12 +378,17 @@ export default function ProfilePage() {
   };
 
   const handleBack = () => {
-    if (currentUser.role === 'worker') {
+    if (isHelperMode) {
       setView('worker');
     } else {
       setView('home');
     }
   };
+
+  const isHelperAadhaarVerified =
+    kycStatus === 'verified' ||
+    matchedHelper?.verified === true ||
+    currentUser?.kyc?.status === 'verified';
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-20 pt-4">
@@ -319,10 +404,10 @@ export default function ProfilePage() {
           </button>
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-3 py-1 text-xs font-bold text-brand-700">
-            {currentUser.role === 'worker' ? (
+            {isHelperMode ? (
               <>
                 <Briefcase className="h-3.5 w-3.5" />
-                <span>MadadMitra Partner</span>
+                <span>Helper Mode • Service Partner</span>
               </>
             ) : (
               <>
@@ -387,22 +472,79 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* User Info Header: Cleanly in the white card below the banner edge */}
+            {/* User Info Header: Role-specific Helper vs Customer summary */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6 mb-6 border-b border-slate-100">
               <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-                  {fullName || currentUser.fullName || 'User Profile'}
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight flex items-center gap-1.5">
+                  <span className="truncate">{fullName || currentUser.fullName || (isHelperMode ? 'Helper Profile' : 'User Profile')}</span>
+                  {isHelperMode && isHelperAadhaarVerified && (
+                    <BadgeCheck className="h-5 w-5 text-emerald-600 shrink-0" />
+                  )}
                 </h1>
                 <p className="text-xs text-slate-500 font-mono mt-0.5 truncate">
-                  {currentUser.email || (phone ? `+91 ${phone}` : 'Verified Account')}
+                  {isHelperMode
+                    ? `${SERVICE_LABELS[helperService as keyof typeof SERVICE_LABELS] || helperService} • ${area || 'Deoria'} • ${phone ? `+91 ${phone}` : 'Deoria Partner'}`
+                    : currentUser.email || (phone ? `+91 ${phone}` : 'Verified Account')}
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 shadow-xs shrink-0">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Phone & Identity Protected</span>
-              </div>
+              {isHelperMode ? (
+                <button
+                  type="button"
+                  onClick={() => setView('worker')}
+                  className={`inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-bold px-3 py-1.5 rounded-full border shadow-xs shrink-0 cursor-pointer ${
+                    isHelperAadhaarVerified
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : kycStatus === 'pending'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  }`}
+                >
+                  {isHelperAadhaarVerified ? (
+                    <>
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <span>Aadhaar Verified{aadhaarLast4 ? ` (••${aadhaarLast4})` : ''}</span>
+                    </>
+                  ) : kycStatus === 'pending' ? (
+                    <>
+                      <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <span>KYC Pending Review</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                      <span>Complete Aadhaar KYC</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 shadow-xs shrink-0">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>Phone & Identity Protected</span>
+                </div>
+              )}
             </div>
+
+            {isHelperMode && (
+              <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Service Category</span>
+                  <p className="mt-0.5 font-extrabold text-slate-900">
+                    {SERVICE_LABELS[helperService as keyof typeof SERVICE_LABELS] || helperService}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Deoria Locality</span>
+                  <p className="mt-0.5 font-extrabold text-slate-900">{area || 'Deoria'}, Deoria</p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Direct Payout UPI</span>
+                  <p className="mt-0.5 font-mono font-bold text-slate-900 truncate">
+                    {upiId || 'Not set — add below'}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Error / Success Alerts */}
             {formError && (
@@ -533,15 +675,65 @@ export default function ProfilePage() {
                     </select>
                   </div>
                   <p className="mt-1 text-[11px] text-slate-400">
-                    {currentUser.role === 'worker'
+                    {isHelperMode
                       ? isHi
                         ? 'इस इलाके के लिए आपको अधिक बुकिंग प्राथमिकता मिलेगी'
-                        : 'Your primary service locality for matching nearby customer requests'
+                        : 'Your primary Deoria locality for matching nearby customer requests'
                       : isHi
                       ? 'निकटतम सेवा सहायता के लिए'
                       : 'Used to dispatch verified helpers in your exact locality'}
                   </p>
                 </div>
+
+                {isHelperMode && (
+                  <>
+                    {/* Helper Service Category */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {isHi ? 'सेवा श्रेणी' : 'Service Category'}
+                      </label>
+                      <div className="relative">
+                        <Briefcase className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <select
+                          value={helperService}
+                          onChange={(e) => setHelperService(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-brand-500 focus:outline-hidden transition-all shadow-inner-xs cursor-pointer"
+                        >
+                          {SERVICES.map((svc) => (
+                            <option key={svc.id} value={svc.id}>
+                              {svc.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {isHi ? 'आपकी मुख्य सेवा श्रेणी' : 'Category shown to Deoria customers'}
+                      </p>
+                    </div>
+
+                    {/* Editable Personal UPI ID */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {isHi ? 'सीधे भुगतान के लिए UPI ID' : 'Personal UPI ID (Direct Payouts)'}
+                      </label>
+                      <div className="relative">
+                        <Landmark className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="text"
+                          value={upiId}
+                          onChange={(e) => setUpiId(e.target.value.replace(/\s+/g, ''))}
+                          placeholder="e.g. yourname@okaxis or 9876543210@ybl"
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-mono font-semibold text-slate-900 focus:border-brand-500 focus:outline-hidden transition-all shadow-inner-xs"
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {isHi
+                          ? 'काम स्वीकार करने के बाद ही ग्राहक को दिखता है'
+                          : 'Kept private until you accept a booking'}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Security & Guarantee Note */}
@@ -550,10 +742,20 @@ export default function ProfilePage() {
                   <ShieldCheck className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
                   <div className="text-xs text-slate-600 leading-relaxed">
                     <p className="font-bold text-slate-800">
-                      {isHi ? 'मददमित्र सुरक्षा वादा' : 'MadadMitra Privacy & Security'}
+                      {isHelperMode
+                        ? isHi
+                          ? 'पार्टनर KYC और सीधा भुगतान सुरक्षा'
+                          : 'Helper KYC & Direct Payout Protection'
+                        : isHi
+                        ? 'मददमित्र सुरक्षा वादा'
+                        : 'MadadMitra Privacy & Security'}
                     </p>
                     <p className="mt-0.5 text-slate-500">
-                      {isHi
+                      {isHelperMode
+                        ? isHi
+                          ? 'आपके आधार दस्तावेज़ निजी बकेट में सुरक्षित रहते हैं और आपकी UPI ID केवल बुकिंग स्वीकार करने के बाद ग्राहक को दिखती है।'
+                          : 'Your KYC documents are stored in a private bucket and your UPI ID is revealed only after you accept a booking. Customers pay 100% of the service charge directly to you.'
+                        : isHi
                         ? 'आपका फोन नंबर और व्यक्तिगत जानकारी केवल सक्रिय सेवा कॉल के लिए सुरक्षित रखी जाती है। हम कोई भी अनचाहे प्रचार कॉल नहीं करते।'
                         : 'Your personal information and contact number are strictly used for booking fulfillment. We never sell your data or place unsolicited spam calls.'}
                     </p>

@@ -569,6 +569,8 @@ export async function updateUserProfileDetails(
     city?: string;
     area?: string;
     avatarUrl?: string;
+    service?: string;
+    upi_id?: string;
   },
   role?: UserRole
 ): Promise<boolean> {
@@ -586,6 +588,7 @@ export async function updateUserProfileDetails(
     if (updates.city !== undefined) payload.city = updates.city.trim();
     if (updates.area !== undefined) payload.area = updates.area.trim();
     if (updates.avatarUrl !== undefined) payload.avatar_url = updates.avatarUrl;
+    if (updates.upi_id !== undefined) payload.upi_id = updates.upi_id.trim() || null;
 
     const { error } = await supabase.from('profiles').update(payload).eq('id', userId);
     if (error) {
@@ -604,13 +607,15 @@ export async function updateUserProfileDetails(
     } catch {}
 
     // If user is a helper, sync with public.helpers table
-    if (role === 'worker') {
+    if (role === 'worker' || (role as string) === 'helper') {
       try {
         const helperUpdates: any = {
           updated_at: new Date().toISOString(),
         };
         if (updates.fullName !== undefined) helperUpdates.full_name = updates.fullName.trim();
         if (updates.phone !== undefined) helperUpdates.phone = updates.phone.trim();
+        if (updates.service !== undefined) helperUpdates.service_category = updates.service.trim();
+        if (updates.upi_id !== undefined) helperUpdates.upi_id = updates.upi_id.trim() || null;
         if (updates.area !== undefined) {
           helperUpdates.primary_area = updates.area.trim();
           helperUpdates.serviceable_areas = [updates.area.trim(), 'Deoria (All Areas)'];

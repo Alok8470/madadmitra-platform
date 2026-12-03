@@ -17,6 +17,8 @@ import {
   Camera,
   Landmark,
   AlertCircle,
+  Briefcase,
+  User,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -88,6 +90,7 @@ export default function WorkerDashboard() {
   const [upiError, setUpiError] = useState('');
   const [upiSaving, setUpiSaving] = useState(false);
   const [upiSavedNotice, setUpiSavedNotice] = useState(false);
+  const [activeTab, setActiveTab] = useState<'jobs' | 'wallet' | 'kyc'>('jobs');
 
   const handleKeypadPress = (bookingId: string, type: 'start' | 'end', digit: string) => {
     if (type === 'start') {
@@ -612,114 +615,393 @@ export default function WorkerDashboard() {
     }
   };
 
+  const hasCompletedJobs = completedJobs > 0 || Number(me.jobs ?? 0) > 0;
+  const ratingStatValue = hasCompletedJobs ? Number(me.rating ?? 5.0).toFixed(1) : 'New';
+  const totalJobsCount = Math.max(completedJobs, Number(me.jobs ?? 0));
+
   return (
-    <div className="mx-auto max-w-4xl px-3 sm:px-6 py-6 sm:py-10 space-y-6 animate-fade-in w-full max-w-full overflow-x-hidden">
-      {/* PARTNER PASS STATUS CARD (0% COMMISSION MODEL) */}
-      <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white px-3 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-2xs">
-              <BadgeCheck className="h-3.5 w-3.5" />
-              <span>Partner Pass Status</span>
+    <div className="mx-auto max-w-4xl px-3 sm:px-6 py-5 sm:py-8 space-y-5 animate-fade-in w-full max-w-full overflow-x-hidden">
+      {/* COMPACT HELPER SUMMARY & STATS HEADER */}
+      <div className="card overflow-hidden bg-white border border-slate-200/80 shadow-sm">
+        <div className="h-2 bg-gradient-to-r from-brand-600 to-emerald-600" />
+        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className={`grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl ${me.avatarColor || 'bg-emerald-600'} text-white text-lg font-bold shadow-sm`}
+            >
+              {(me.name || 'S').charAt(0).toUpperCase()}
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-black text-slate-950">
-              Plan: 0% Commission • ₹{LEAD_TOKEN_COST_INR} per accepted job
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 truncate">
+                  {me.name || 'Service Partner'}
+                </h1>
+                {me.verified ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    <BadgeCheck className="h-3 w-3" />
+                    Aadhaar Verified
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    KYC {me.kyc?.status === 'pending' ? 'Pending' : 'Required'}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-slate-500 truncate mt-0.5">
+                {SERVICE_LABELS[me.service] || me.service || 'Household Service'} • {me.area || 'Raghav Nagar'}, {me.city || 'Deoria'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+            <span
+              className={`badge inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold ${
+                me.online ? 'bg-success-100 text-success-700' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${me.online ? 'bg-success-500 animate-pulse' : 'bg-slate-400'}`}
+              />
+              {me.online ? (isHi ? 'ऑनलाइन' : 'Online') : isHi ? 'ऑफलाइन' : 'Offline'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setView('profile')}
+              className="btn-ghost py-1.5 px-3 text-xs font-bold border border-slate-200 rounded-xl cursor-pointer"
+            >
+              {isHi ? 'प्रोफ़ाइल' : 'Edit Profile'}
+            </button>
+          </div>
+        </div>
+
+        {/* STATS ROW */}
+        <div className="grid grid-cols-3 border-t border-slate-100 divide-x divide-slate-100 bg-slate-50/50">
+          {[
+            {
+              icon: Star,
+              label: isHi ? 'रेटिंग' : 'Rating',
+              value: ratingStatValue,
+              color: hasCompletedJobs ? 'text-amber-500' : 'text-sky-600',
+            },
+            {
+              icon: TrendingUp,
+              label: isHi ? 'कुल काम' : 'Total Jobs',
+              value: totalJobsCount,
+              color: 'text-brand-600',
+            },
+            {
+              icon: BadgeCheck,
+              label: isHi ? 'सफल काम' : 'Completed',
+              value: completedJobs,
+              color: 'text-success-600',
+            },
+          ].map((s) => {
+            const Icon = s.icon;
+            return (
+              <div key={s.label} className="py-3 px-2 text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <Icon className={`h-3.5 w-3.5 ${s.color}`} />
+                  <span className="font-display text-base sm:text-lg font-extrabold text-slate-900">
+                    {s.value}
+                  </span>
+                </div>
+                <div className="text-[11px] font-semibold text-slate-500">{s.label}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* CLEAN 3-TAB NAVIGATION */}
+      <div
+        role="tablist"
+        aria-label="Helper Dashboard Sections"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-200/70 p-1.5 border border-slate-200"
+      >
+        {[
+          {
+            id: 'jobs' as const,
+            label: isHi ? 'काम' : 'Jobs',
+            icon: Briefcase,
+            badge: activeBookings.length > 0 ? activeBookings.length : undefined,
+          },
+          {
+            id: 'wallet' as const,
+            label: isHi ? 'टोकन व UPI' : 'Tokens & UPI',
+            icon: Wallet,
+            badge: `${sikkaBalance}`,
+          },
+          {
+            id: 'kyc' as const,
+            label: isHi ? 'KYC व प्रोफ़ाइल' : 'KYC & Profile',
+            icon: ShieldCheck,
+            badge: !me.verified ? '!' : undefined,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer min-w-0 ${
+                isActive
+                  ? 'bg-white text-brand-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none shrink-0 ${
+                    isActive
+                      ? 'bg-brand-100 text-brand-800'
+                      : tab.id === 'kyc' && !me.verified
+                      ? 'bg-amber-200 text-amber-900'
+                      : 'bg-slate-300/70 text-slate-700'
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 2: TOKENS & UPI */}
+      {activeTab === 'wallet' && (
+        <div className="space-y-5 animate-fade-in">
+          {/* PARTNER PASS STATUS CARD (0% COMMISSION MODEL) */}
+          <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white p-5 sm:p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white px-3 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-2xs">
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  <span>Partner Pass Status</span>
+                </div>
+                <h2 className="font-display text-lg sm:text-xl font-black text-slate-950">
+                  Plan: 0% Commission • ₹{LEAD_TOKEN_COST_INR} per accepted job
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                  {SIGNUP_FREE_LEADS} free leads on signup. You keep 100% of every customer payment with 0% commission — 1 token (₹{LEAD_TOKEN_COST_INR}) is deducted only when you accept a job.
+                </p>
+              </div>
+              <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
+                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-xs">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>0% Commission • {SIGNUP_FREE_LEADS} Free Leads</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* SIKKA LEAD WALLET CARD */}
+          <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 h-48 w-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase tracking-wider">
+                  <Sparkles className="h-4 w-4" />
+                  {isHi ? 'मदद मित्र लीड सिक्का वॉलेट' : 'MadadMitra Lead Token Wallet'}
+                </div>
+                <div className="mt-2 flex items-baseline gap-3">
+                  <span className="font-display text-4xl sm:text-5xl font-black text-amber-400">
+                    {sikkaBalance}
+                  </span>
+                  <span className="text-slate-300 text-base font-semibold">
+                    {isHi ? 'सिक्के शेष' : 'Available Lead Tokens'}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-slate-300 max-w-md leading-relaxed">
+                  {isHi
+                    ? `0% कमीशन। प्रति स्वीकार्य काम ₹${LEAD_TOKEN_COST_INR}। साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त लीड — टोकन केवल काम स्वीकार करने पर कटता है।`
+                    : `0% commission. ₹${LEAD_TOKEN_COST_INR} per accepted job. ${SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.`}
+                </p>
+
+                {/* Visual Token Fuel Gauge */}
+                <div className="mt-3.5 max-w-xs">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1">
+                    <span>{isHi ? 'वॉलेट क्षमता' : 'Lead Capacity'}</span>
+                    <span>{sikkaBalance} / {Math.max(5, sikkaBalance)}</span>
+                  </div>
+                  <div className="w-full bg-white/15 rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-amber-400 h-full rounded-full transition-all duration-500"
+                      style={{ width: `${Math.min(100, (sikkaBalance / Math.max(5, sikkaBalance)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <button
+                  onClick={() => setShowRechargeModal(true)}
+                  className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 px-5 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  <span>{isHi ? 'टोकन रिचार्ज जानकारी' : 'Token Top-Up Info'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* TODAY'S SHIFT SUMMARY RIBBON */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-soft">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 font-bold">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  {isHi ? 'आपका कार्य रिकॉर्ड' : 'Your Real Job Earnings'}
+                </span>
+                <p className="font-extrabold text-slate-900 text-sm sm:text-base">
+                  {completedJobs} {isHi ? 'काम संपन्न' : 'Jobs Completed'} • ₹{completedDirectEarnings.toLocaleString('en-IN')} {isHi ? 'सीधे नकद/UPI' : 'Direct Cash/UPI Earned'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className="badge bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 text-xs">
+                {isHi ? '0% कमीशन • ₹10 प्रति स्वीकार्य काम' : '0% Commission • ₹10 per accepted job'}
+              </span>
+            </div>
+          </div>
+
+          {/* PERSONAL UPI ID SETTINGS CARD */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                  <Landmark className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                    {isHi ? 'सीधे ग्राहक भुगतान के लिए व्यक्तिगत UPI ID' : 'Personal UPI ID for Direct Customer Payouts'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {isHi
+                      ? 'ग्राहक के साथ केवल तभी साझा किया जाता है जब आप काम स्वीकार करते हैं।'
+                      : 'Kept private and revealed to customers only after you accept a booking.'}
+                  </p>
+                </div>
+              </div>
+              {currentUser?.upi_id && (
+                <span className="badge bg-emerald-100 text-emerald-800 font-bold text-[10px] self-start sm:self-center">
+                  Saved: {currentUser.upi_id}
+                </span>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveHelperUpi} className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                value={upiInput}
+                onChange={(e) => {
+                  setUpiInput(e.target.value.replace(/\s+/g, ''));
+                  setUpiError('');
+                  setUpiSavedNotice(false);
+                }}
+                placeholder="e.g. yourname@okaxis or 9876543210@ybl"
+                className="input flex-1 text-xs sm:text-sm font-mono"
+                aria-label="Helper Personal UPI ID"
+              />
+              <button
+                type="submit"
+                disabled={upiSaving}
+                className="btn-primary px-5 py-2.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                {upiSaving ? 'Saving...' : isHi ? 'UPI ID सहेजें' : 'Save UPI ID'}
+              </button>
+            </form>
+
+            {upiError && (
+              <p className="mt-2 text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{upiError}</span>
+              </p>
+            )}
+            {upiSavedNotice && !upiError && (
+              <p className="mt-2 text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {isHi
+                    ? 'UPI ID सहेज ली गई है। काम स्वीकार करने के बाद ग्राहक इस पर भुगतान कर सकते हैं।'
+                    : 'UPI ID saved. Customers will see it only after you accept their booking.'}
+                </span>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1: JOBS */}
+      {activeTab === 'jobs' && (
+        <div className="space-y-5 animate-fade-in">
+          {/* ONLINE/OFFLINE TOGGLE */}
+          <div className={`card p-6 sm:p-7 text-center transition-all ${animating ? 'scale-[0.99]' : ''}`}>
+            <p className="text-sm font-semibold text-slate-500">
+              {isHi ? 'अपनी उपलब्धता स्थिति अपडेट करें' : 'Update your availability status'}
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+              {me.online
+                ? isHi
+                  ? 'आप ऑनलाइन हैं'
+                  : 'You are Online'
+                : isHi
+                ? 'आप ऑफलाइन हैं'
+                : 'You are Offline'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-              {SIGNUP_FREE_LEADS} free leads on signup. You keep 100% of every customer payment with 0% commission — 1 token (₹{LEAD_TOKEN_COST_INR}) is deducted only when you accept a job.
-            </p>
-          </div>
-          <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
-            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>0% Commission • {SIGNUP_FREE_LEADS} Free Leads</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* SIKKA LEAD WALLET CARD */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 h-48 w-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase tracking-wider">
-              <Sparkles className="h-4 w-4" />
-              {isHi ? 'मदद मित्र लीड सिक्का वॉलेट' : 'MadadMitra Lead Token Wallet'}
-            </div>
-            <div className="mt-2 flex items-baseline gap-3">
-              <span className="font-display text-4xl sm:text-5xl font-black text-amber-400">
-                {sikkaBalance}
-              </span>
-              <span className="text-slate-300 text-base font-semibold">
-                {isHi ? 'सिक्के शेष' : 'Available Lead Tokens'}
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-slate-300 max-w-md leading-relaxed">
-              {isHi
-                ? `0% कमीशन। प्रति स्वीकार्य काम ₹${LEAD_TOKEN_COST_INR}। साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त लीड — टोकन केवल काम स्वीकार करने पर कटता है।`
-                : `0% commission. ₹${LEAD_TOKEN_COST_INR} per accepted job. ${SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.`}
+            <p className="mt-1 text-sm text-slate-500 max-w-sm mx-auto">
+              {me.online
+                ? isHi
+                  ? 'आपके इलाके के ग्राहक अब आपको सीधे बुक कर सकते हैं।'
+                  : 'Customers in your area can now book you directly.'
+                : isHi
+                ? 'आप अभी सर्च परिणामों में छिपे हुए हैं।'
+                : 'You are currently hidden from customer search results.'}
             </p>
 
-            {/* Visual Token Fuel Gauge */}
-            <div className="mt-3.5 max-w-xs">
-              <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1">
-                <span>{isHi ? 'वॉलेट क्षमता' : 'Lead Capacity'}</span>
-                <span>{sikkaBalance} / {Math.max(5, sikkaBalance)}</span>
-              </div>
-              <div className="w-full bg-white/15 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-amber-400 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, (sikkaBalance / Math.max(5, sikkaBalance)) * 100)}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <button
-              onClick={() => setShowRechargeModal(true)}
-              className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 px-5 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+              onClick={handleToggle}
+              className={`group relative mx-auto mt-5 flex h-32 w-32 items-center justify-center rounded-full transition-all duration-300 ${
+                me.online
+                  ? 'bg-gradient-to-br from-success-500 to-success-700 shadow-[0_8px_30px_-8px_rgba(16,185,129,0.6)]'
+                  : 'bg-gradient-to-br from-error-500 to-error-700 shadow-[0_8px_30px_-8px_rgba(239,68,68,0.6)]'
+              }`}
             >
-              <PlusCircle className="h-4 w-4" />
-              <span>{isHi ? 'टोकन रिचार्ज जानकारी' : 'Token Top-Up Info'}</span>
+              {me.online && <span className="absolute inset-0 rounded-full animate-pulse-ring" />}
+              <Power className="h-12 w-12 text-white transition-transform group-hover:scale-110" />
             </button>
-            <button
-              onClick={handleSimulateAlert}
-              className="btn bg-white/10 hover:bg-white/20 text-white font-bold py-3 px-4 rounded-xl border border-white/20 flex items-center justify-center gap-2 text-xs"
-            >
-              <Radio className="h-4 w-4 text-emerald-400 animate-pulse" />
-              <span>{isHi ? 'टेस्ट नया काम' : 'Simulate Demo Alert'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* TODAY'S SHIFT SUMMARY RIBBON */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-soft">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 font-bold">
-            <TrendingUp className="h-5 w-5" />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <span className={`font-display text-sm font-bold ${me.online ? 'text-error-600' : 'text-success-700'}`}>
+                {me.online
+                  ? isHi
+                    ? '🔴 ऑफलाइन हों'
+                    : '🔴 Tap to Go Offline'
+                  : isHi
+                  ? '🟢 ऑनलाइन हों / काम पाएं'
+                  : '🟢 Tap to Go Online'}
+              </span>
+              <button
+                type="button"
+                onClick={handleSimulateAlert}
+                className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-3.5 rounded-xl border border-slate-200 inline-flex items-center gap-1.5 text-xs cursor-pointer"
+              >
+                <Radio className="h-3.5 w-3.5 text-emerald-600" />
+                <span>{isHi ? 'टेस्ट नया काम' : 'Simulate Demo Alert'}</span>
+              </button>
+            </div>
           </div>
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-              {isHi ? 'आपका कार्य रिकॉर्ड' : 'Your Real Job Earnings'}
-            </span>
-            <p className="font-extrabold text-slate-900 text-sm sm:text-base">
-              {completedJobs} {isHi ? 'काम संपन्न' : 'Jobs Completed'} • ₹{completedDirectEarnings.toLocaleString('en-IN')} {isHi ? 'सीधे नकद/UPI' : 'Direct Cash/UPI Earned'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="badge bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 text-xs">
-            {isHi ? '0% कमीशन • ₹10 प्रति स्वीकार्य काम' : '0% Commission • ₹10 per accepted job'}
-          </span>
-        </div>
-      </div>
 
-      {/* ACTIVE JOBS IN PROGRESS (OTP WORKFLOW) */}
-      {activeBookings.length > 0 && (
+          {/* ACTIVE JOBS IN PROGRESS (OTP WORKFLOW) */}
+          {activeBookings.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -949,305 +1231,160 @@ export default function WorkerDashboard() {
         </div>
       )}
 
-      {/* Profile Header */}
-      <div className="card overflow-hidden bg-white">
-        <div className="h-3 bg-gradient-to-r from-brand-600 to-brand-800" />
-        <div className="p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div
-                className={`grid h-16 w-16 place-items-center rounded-2xl ${me.avatarColor || 'bg-emerald-600'} text-white text-xl font-bold shadow-sm`}
-              >
-                {(me.name || 'S').charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h1 className="font-display text-xl font-extrabold text-slate-900">{me.name || 'Service Partner'}</h1>
-                  {me.verified && <BadgeCheck className="h-5 w-5 text-brand-600" />}
-                </div>
-                <p className="text-sm text-slate-500">
-                  {SERVICE_LABELS[me.service] || me.service || 'Household Service'} • {me.area || 'Raghav Nagar'} ({me.city || 'Deoria'})
-                </p>
-                <div className="mt-1 flex items-center gap-2 text-xs">
-                  <span className="font-bold text-brand-700">₹{me.pricePerVisit} / {isHi ? 'विज़िट' : 'visit charge'}</span>
-                  <span className="text-slate-300">•</span>
-                  <span className="text-slate-500">{me.experienceYears || 4} {isHi ? 'साल का अनुभव' : 'Years Experience'}</span>
-                </div>
-              </div>
+          {/* RECENT BOOKINGS */}
+          <div className="card p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-slate-900">
+                {isHi ? 'हालिया बुकिंग्स का इतिहास' : 'Recent Bookings History'}
+              </h3>
+              <button onClick={() => setView('bookings')} className="text-xs font-bold text-brand-600 inline-flex items-center gap-1">
+                {isHi ? 'सभी देखें' : 'View all'} <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-
-            <div>
-              <span
-                className={`badge inline-flex items-center gap-1.5 ${
-                  me.online ? 'bg-success-100 text-success-700' : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    me.online ? 'bg-success-500' : 'bg-slate-400'
-                  } ${me.online ? 'animate-pulse' : ''}`}
-                />
-                {me.online
-                  ? isHi
-                    ? 'ऑनलाइन (उपलब्ध)'
-                    : 'Online (Ready for Jobs)'
-                  : isHi
-                  ? 'ऑफलाइन'
-                  : 'Offline'}
-              </span>
+            <div className="mt-3 space-y-2">
+              {myBookings.length === 0 ? (
+                <p className="text-sm text-slate-500 py-4 text-center">
+                  {isHi ? 'अभी तक कोई बुकिंग नहीं।' : 'No bookings yet. Go online to receive Deoria job alerts.'}
+                </p>
+              ) : (
+                myBookings.slice(0, 4).map((b) => (
+                  <div key={b.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-3">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-800">{SERVICE_LABELS[b.service] || b.service || 'Service'}</div>
+                      <div className="text-xs text-slate-500">{b.date} • {b.time} • {b.area}</div>
+                    </div>
+                    <div className="text-right">
+                      <span className={`badge ${b.status === 'completed' ? 'bg-success-100 text-success-700' : b.status === 'cancelled' ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-700'}`}>
+                        {b.status}
+                      </span>
+                      <p className="text-xs font-bold text-slate-800 mt-0.5">₹{b.totalAmount || 200}</p>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* OFFICIAL MANUAL AADHAAR VERIFICATION CARD */}
-      <AadhaarVerificationCard
-        userId={currentUser?.id || me.id}
-        helperName={currentUser?.fullName || me.name}
-        helperPhone={currentUser?.phone || me.phone || ''}
-        language={language}
-      />
-
-      {/* PERSONAL UPI ID SETTINGS CARD */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700">
-              <Landmark className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                {isHi ? 'सीधे ग्राहक भुगतान के लिए व्यक्तिगत UPI ID' : 'Personal UPI ID for Direct Customer Payouts'}
+      {/* TAB 3: KYC & PROFILE */}
+      {activeTab === 'kyc' && (
+        <div className="space-y-5 animate-fade-in">
+          {/* HELPER PROFILE CARD */}
+          <div className="card p-5 border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Helper Profile Summary
+              </span>
+              <h3 className="font-display text-base font-extrabold text-slate-900">
+                {me.name || 'Service Partner'} • {SERVICE_LABELS[me.service] || me.service || 'Service'}
               </h3>
-              <p className="text-[11px] text-slate-500">
-                {isHi
-                  ? 'ग्राहक के साथ केवल तभी साझा किया जाता है जब आप काम स्वीकार करते हैं।'
-                  : 'Kept private and revealed to customers only after you accept a booking.'}
+              <p className="text-xs text-slate-500">
+                {me.area || 'Raghav Nagar'}, Deoria • {me.phone || 'Phone not added'}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setView('profile')}
+              className="btn-primary py-2.5 px-4 text-xs font-bold whitespace-nowrap cursor-pointer self-start sm:self-center"
+            >
+              {isHi ? 'प्रोफ़ाइल व UPI संपादित करें' : 'Edit Helper Profile & UPI'}
+            </button>
           </div>
-          {currentUser?.upi_id && (
-            <span className="badge bg-emerald-100 text-emerald-800 font-bold text-[10px] self-start sm:self-center">
-              Saved: {currentUser.upi_id}
-            </span>
-          )}
-        </div>
 
-        <form onSubmit={handleSaveHelperUpi} className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="text"
-            value={upiInput}
-            onChange={(e) => {
-              setUpiInput(e.target.value.replace(/\s+/g, ''));
-              setUpiError('');
-              setUpiSavedNotice(false);
-            }}
-            placeholder="e.g. yourname@okaxis or 9876543210@ybl"
-            className="input flex-1 text-xs sm:text-sm font-mono"
-            aria-label="Helper Personal UPI ID"
+          {/* OFFICIAL MANUAL AADHAAR VERIFICATION CARD */}
+          <AadhaarVerificationCard
+            userId={currentUser?.id || me.id}
+            helperName={currentUser?.fullName || me.name}
+            helperPhone={currentUser?.phone || me.phone || ''}
+            language={language}
           />
-          <button
-            type="submit"
-            disabled={upiSaving}
-            className="btn-primary px-5 py-2.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
-          >
-            {upiSaving ? 'Saving...' : isHi ? 'UPI ID सहेजें' : 'Save UPI ID'}
-          </button>
-        </form>
 
-        {upiError && (
-          <p className="mt-2 text-xs font-semibold text-rose-600 flex items-center gap-1.5">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>{upiError}</span>
-          </p>
-        )}
-        {upiSavedNotice && !upiError && (
-          <p className="mt-2 text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {isHi
-                ? 'UPI ID सहेज ली गई है। काम स्वीकार करने के बाद ग्राहक इस पर भुगतान कर सकते हैं।'
-                : 'UPI ID saved. Customers will see it only after you accept their booking.'}
-            </span>
-          </p>
-        )}
-      </div>
-
-      {/* PARTNER IDENTITY & PRICING SUMMARY */}
-      <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2 border-b border-emerald-200/80 pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-700" />
-            <h3 className="font-display text-sm font-black uppercase tracking-wider text-emerald-950">
-              {isHi ? 'पार्टनर पहचान व कमीशन स्थिति' : 'Deoria Partner Identity & Plan Status'}
-            </h3>
-          </div>
-          <span
-            className={`badge font-bold text-[10px] tracking-wide ${
-              me.verified ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'
-            }`}
-          >
-            {me.verified ? (isHi ? 'आधार सत्यापित' : 'AADHAAR VERIFIED') : (isHi ? 'केवाईसी लंबित' : 'KYC PENDING')}
-          </span>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="rounded-xl bg-white p-3 border border-emerald-200">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'सेवा शहर व क्षेत्र' : 'Service Hub'}
-            </span>
-            <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5 truncate">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span>{me.area || 'Raghav Nagar'}, Deoria</span>
-            </p>
-            <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'स्थानीय देवरिया सेवा साथी' : 'Deoria Local Partner Network'}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-white p-3 border border-emerald-200">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'आधार सत्यापन' : 'Masked Aadhaar KYC'}
-            </span>
-            <p className="mt-1 font-mono font-bold text-slate-900 flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {me.kyc?.aadhaarLastFour ? `•••• •••• ${me.kyc.aadhaarLastFour}` : 'Upload in KYC section'}
-            </p>
-            <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-based KYC check'}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-white p-3 border border-emerald-200">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'पूर्ण कार्य रिकॉर्ड' : 'Completed Jobs'}
-            </span>
-            <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {completedJobs} {isHi ? 'काम पूर्ण' : 'Jobs Completed'}
-            </p>
-            <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'वास्तविक बुकिंग से गणना' : 'Tracked from live bookings'}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-white p-3 border border-emerald-200">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'पार्टनर प्लान' : 'Partner Pricing'}
-            </span>
-            <p className="mt-1 font-bold text-emerald-700 flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              0% Commission
-            </p>
-            <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              ₹{LEAD_TOKEN_COST_INR}/accepted job • {SIGNUP_FREE_LEADS} free leads on signup
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ONLINE/OFFLINE TOGGLE */}
-      <div className={`card p-6 sm:p-8 text-center transition-all ${animating ? 'scale-[0.99]' : ''}`}>
-        <p className="text-sm font-semibold text-slate-500">
-          {isHi ? 'अपनी उपलब्धता स्थिति अपडेट करें' : 'Update your availability status'}
-        </p>
-        <h2 className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-          {me.online
-            ? isHi
-              ? 'आप ऑनलाइन हैं'
-              : 'You are Online'
-            : isHi
-            ? 'आप ऑफलाइन हैं'
-            : 'You are Offline'}
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 max-w-sm mx-auto">
-          {me.online
-            ? isHi
-              ? 'आपके इलाके के ग्राहक अब आपको सीधे बुक कर सकते हैं।'
-              : 'Customers in your area can now book you directly.'
-            : isHi
-            ? 'आप अभी सर्च परिणामों में छिपे हुए हैं।'
-            : 'You are currently hidden from customer search results.'}
-        </p>
-
-        <button
-          onClick={handleToggle}
-          className={`group relative mx-auto mt-6 flex h-36 w-36 items-center justify-center rounded-full transition-all duration-300 ${
-            me.online
-              ? 'bg-gradient-to-br from-success-500 to-success-700 shadow-[0_8px_30px_-8px_rgba(16,185,129,0.6)]'
-              : 'bg-gradient-to-br from-error-500 to-error-700 shadow-[0_8px_30px_-8px_rgba(239,68,68,0.6)]'
-          }`}
-        >
-          {me.online && <span className="absolute inset-0 rounded-full animate-pulse-ring" />}
-          <Power className="h-14 w-14 text-white transition-transform group-hover:scale-110" />
-        </button>
-
-        <p className="mt-4 font-display text-base font-bold">
-          <span className={me.online ? 'text-error-600' : 'text-success-700'}>
-            {me.online
-              ? isHi
-                ? '🔴 ऑफलाइन हों'
-                : '🔴 Go Offline'
-              : isHi
-              ? '🟢 ऑनलाइन हों / काम पाएं'
-              : '🟢 Go Online / Get Jobs'}
-          </span>
-        </p>
-      </div>
-
-      {/* STATS */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { icon: Star, label: isHi ? 'रेटिंग' : 'Rating', value: Number(me.rating ?? 5.0), color: 'text-amber-500 bg-amber-50' },
-          { icon: TrendingUp, label: isHi ? 'कुल काम' : 'Total Jobs', value: Number(me.jobs ?? 0), color: 'text-brand-600 bg-brand-50' },
-          { icon: BadgeCheck, label: isHi ? 'सफल काम' : 'Completed', value: completedJobs, color: 'text-success-600 bg-success-50' },
-        ].map((s) => {
-          const Icon = s.icon;
-          return (
-            <div key={s.label} className="card p-4 text-center">
-              <div className={`mx-auto grid h-9 w-9 place-items-center rounded-xl ${s.color}`}>
-                <Icon className="h-4.5 w-4.5" />
+          {/* PARTNER IDENTITY & PRICING SUMMARY */}
+          <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-emerald-200/80 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-emerald-700" />
+                <h3 className="font-display text-sm font-black uppercase tracking-wider text-emerald-950">
+                  {isHi ? 'पार्टनर पहचान व कमीशन स्थिति' : 'Deoria Partner Identity & Plan Status'}
+                </h3>
               </div>
-              <div className="mt-2 font-display text-xl font-extrabold text-slate-900">{s.value}</div>
-              <div className="text-xs font-semibold text-slate-500">{s.label}</div>
+              <span
+                className={`badge font-bold text-[10px] tracking-wide ${
+                  me.verified ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {me.verified ? (isHi ? 'आधार सत्यापित' : 'AADHAAR VERIFIED') : (isHi ? 'केवाईसी लंबित' : 'KYC PENDING')}
+              </span>
             </div>
-          );
-        })}
-      </div>
 
-      {/* RECENT BOOKINGS */}
-      <div className="card p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-slate-900">
-            {isHi ? 'हालिया बुकिंग्स का इतिहास' : 'Recent Bookings History'}
-          </h3>
-          <button onClick={() => setView('bookings')} className="text-xs font-bold text-brand-600 inline-flex items-center gap-1">
-            {isHi ? 'सभी देखें' : 'View all'} <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <div className="mt-3 space-y-2">
-          {myBookings.length === 0 ? (
-            <p className="text-sm text-slate-500 py-4 text-center">
-              {isHi ? 'अभी तक कोई बुकिंग नहीं।' : 'No bookings yet.'}
-            </p>
-          ) : (
-            myBookings.slice(0, 4).map((b) => (
-              <div key={b.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-800">{SERVICE_LABELS[b.service] || b.service || 'Service'}</div>
-                  <div className="text-xs text-slate-500">{b.date} • {b.time} • {b.area}</div>
-                </div>
-                <div className="text-right">
-                  <span className={`badge ${b.status === 'completed' ? 'bg-success-100 text-success-700' : b.status === 'cancelled' ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-700'}`}>
-                    {b.status}
-                  </span>
-                  <p className="text-xs font-bold text-slate-800 mt-0.5">₹{b.totalAmount || 200}</p>
-                </div>
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-xl bg-white p-3 border border-emerald-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {isHi ? 'सेवा शहर व क्षेत्र' : 'Service Hub'}
+                </span>
+                <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>{me.area || 'Raghav Nagar'}, Deoria</span>
+                </p>
+                <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
+                  {isHi ? 'स्थानीय देवरिया सेवा साथी' : 'Deoria Local Partner Network'}
+                </p>
               </div>
-            ))
-          )}
+
+              <div className="rounded-xl bg-white p-3 border border-emerald-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {isHi ? 'आधार सत्यापन' : 'Masked Aadhaar KYC'}
+                </span>
+                <p className="mt-1 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  {me.kyc?.aadhaarLastFour ? `•••• •••• ${me.kyc.aadhaarLastFour}` : 'Upload above'}
+                </p>
+                <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
+                  {isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-based KYC check'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white p-3 border border-emerald-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {isHi ? 'पूर्ण कार्य रिकॉर्ड' : 'Completed Jobs'}
+                </span>
+                <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  {completedJobs} {isHi ? 'काम पूर्ण' : 'Jobs Completed'}
+                </p>
+                <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
+                  {isHi ? 'वास्तविक बुकिंग से गणना' : 'Tracked from live bookings'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white p-3 border border-emerald-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {isHi ? 'पार्टनर प्लान' : 'Partner Pricing'}
+                </span>
+                <p className="mt-1 font-bold text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  0% Commission
+                </p>
+                <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
+                  ₹{LEAD_TOKEN_COST_INR}/accepted job • {SIGNUP_FREE_LEADS} free leads on signup
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* PARTNER HELP DESK */}
+          <SupportContactCard
+            title={isHi ? 'देवरिया पार्टनर सहायता केंद्र' : 'Deoria Partner Support & KYC Help'}
+            subtitle={
+              isHi
+                ? 'KYC सत्यापन, बुकिंग अलर्ट या सीधे भुगतान से जुड़ी सहायता के लिए WhatsApp पर संपर्क करें।'
+                : 'Need help with KYC verification, job alerts, or direct payouts in Deoria?'
+            }
+            whatsappMessage="Namaste MadadMitra Deoria Support, I am a service partner and need help with my account."
+          />
         </div>
-      </div>
+      )}
 
       {/* RECHARGE SIKKA MODAL */}
       {showRechargeModal && (
@@ -1308,17 +1445,6 @@ export default function WorkerDashboard() {
           </div>
         </Modal>
       )}
-
-      {/* PARTNER HELP DESK */}
-      <SupportContactCard
-        title={isHi ? 'देवरिया पार्टनर सहायता केंद्र' : 'Deoria Partner Support & KYC Help'}
-        subtitle={
-          isHi
-            ? 'KYC सत्यापन, बुकिंग अलर्ट या सीधे भुगतान से जुड़ी सहायता के लिए WhatsApp पर संपर्क करें।'
-            : 'Need help with KYC verification, job alerts, or direct payouts in Deoria?'
-        }
-        whatsappMessage="Namaste MadadMitra Deoria Support, I am a service partner and need help with my account."
-      />
 
       {/* AUDIO JOB ALERT MODAL (2-Minute Accept Window & Realtime Job Alert) */}
       {showIncomingAlert && (
