@@ -42,18 +42,18 @@ export default function PartnerJoinPage() {
           </h1>
           <p className="mt-3 text-sm sm:text-base text-slate-200 leading-relaxed">
             {isHi
-              ? '0% कमीशन। प्रति स्वीकार्य काम ₹10। नए साथियों को साइनअप पर 5 मुफ़्त लीड मिलती हैं। वास्तविक मासिक आय आपके क्षेत्र की सक्रिय बुकिंग पर निर्भर करती है।'
-              : '0% commission. ₹10 per accepted job. Get 5 free leads on signup and keep 100% of every customer payment. Actual monthly earnings depend on active bookings in Deoria.'}
+              ? '0% कमीशन। नए सत्यापित साथियों को साइनअप पर 5 मुफ़्त स्वीकृति क्रेडिट (1 क्रेडिट = 1 स्वीकृत काम) मिलते हैं, इसके बाद साप्ताहिक / मासिक पार्टनर पास (₹499/माह) चुनें।'
+              : '0% commission on every service charge. New verified helpers receive 5 Free Acceptance Credits on signup (1 Credit = 1 Accepted Customer Job), followed by optional Weekly or Monthly Partner Passes (₹499/mo).'}
           </p>
 
           <div className="mt-6 flex flex-wrap gap-4 text-xs font-bold text-slate-200">
             <span className="flex items-center gap-1.5 text-amber-300 font-extrabold">
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              {isHi ? '0% कमीशन • ₹10 प्रति काम' : '0% commission. ₹10 per accepted job.'}
+              {isHi ? '0% कमीशन • 1 क्रेडिट = 1 स्वीकृत काम' : '0% Commission • 1 Credit = 1 Accepted Job'}
             </span>
             <span className="flex items-center gap-1.5">
               <Wallet className="h-4 w-4 text-accent-400" />
-              {isHi ? 'साइनअप पर 5 मुफ़्त लीड' : '5 free leads on signup'}
+              {isHi ? 'साइनअप पर 5 मुफ़्त क्रेडिट' : '5 Free Acceptance Credits on Signup'}
             </span>
             <span className="flex items-center gap-1.5">
               <BadgeCheck className="h-4 w-4 text-sky-400" />

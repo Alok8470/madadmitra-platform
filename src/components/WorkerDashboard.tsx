@@ -431,24 +431,6 @@ export default function WorkerDashboard() {
     setTimeout(() => setAnimating(false), 400);
   };
 
-  const handleSimulateAlert = () => {
-    const demoBookingId = `DEMO-BK-${Date.now().toString().slice(-4)}`;
-    const expiresAt = new Date(Date.now() + 120 * 1000).toISOString();
-    setIncomingOffer({
-      bookingId: demoBookingId,
-      serviceCategory: me.service,
-      customerArea: me.area,
-      customerName: 'Anoop Verma',
-      customerPhone: '9450123456',
-      address: `House #12, Raghav Nagar, Near Malviya Road, ${me.area}`,
-      totalAmount: me.pricePerVisit || 250,
-      offerExpiresAt: expiresAt,
-      attemptCount: 1,
-      distanceKm: 0.9,
-    });
-    setShowIncomingAlert(true);
-  };
-
   const handleSaveHelperUpi = async (e: React.FormEvent) => {
     e.preventDefault();
     setUpiError('');
@@ -785,17 +767,20 @@ export default function WorkerDashboard() {
                   <span>Partner Pass Status</span>
                 </div>
                 <h2 className="font-display text-lg sm:text-xl font-black text-slate-950">
-                  Plan: 0% Commission • ₹{LEAD_TOKEN_COST_INR} per accepted job
+                  0% Commission • {SIGNUP_FREE_LEADS} Free Acceptance Credits on Signup
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                  {SIGNUP_FREE_LEADS} free leads on signup. You keep 100% of every customer payment with 0% commission — 1 token (₹{LEAD_TOKEN_COST_INR}) is deducted only when you accept a job.
+                  1 Credit = 1 Accepted Customer Job (100% direct cash/UPI kept by you). After your free quota, choose a Weekly or Monthly Partner Pass (₹499/mo).
                 </p>
               </div>
               <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
-                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-xs">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>0% Commission • {SIGNUP_FREE_LEADS} Free Leads</span>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setView('partner-pass')}
+                  className="btn-primary py-2 px-3.5 text-xs font-extrabold rounded-xl cursor-pointer whitespace-nowrap"
+                >
+                  View Weekly &amp; Monthly Passes
+                </button>
               </div>
             </div>
           </div>
@@ -808,26 +793,26 @@ export default function WorkerDashboard() {
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase tracking-wider">
                   <Sparkles className="h-4 w-4" />
-                  {isHi ? 'मदद मित्र लीड सिक्का वॉलेट' : 'MadadMitra Lead Token Wallet'}
+                  {isHi ? 'मदद मित्र स्वीकृति क्रेडिट वॉलेट' : 'Job Acceptance Credits'}
                 </div>
                 <div className="mt-2 flex items-baseline gap-3">
                   <span className="font-display text-4xl sm:text-5xl font-black text-amber-400">
                     {sikkaBalance}
                   </span>
                   <span className="text-slate-300 text-base font-semibold">
-                    {isHi ? 'सिक्के शेष' : 'Available Lead Tokens'}
+                    {isHi ? 'क्रेडिट शेष' : 'Acceptance Credits'}
                   </span>
                 </div>
                 <p className="mt-2 text-xs text-slate-300 max-w-md leading-relaxed">
                   {isHi
-                    ? `0% कमीशन। प्रति स्वीकार्य काम ₹${LEAD_TOKEN_COST_INR}। साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त लीड — टोकन केवल काम स्वीकार करने पर कटता है।`
-                    : `0% commission. ₹${LEAD_TOKEN_COST_INR} per accepted job. ${SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.`}
+                    ? `0% कमीशन। 1 क्रेडिट = 1 स्वीकृत ग्राहक काम। साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त क्रेडिट मिलते हैं।`
+                    : `0% commission. 1 Credit = 1 Accepted Customer Job. New verified helpers receive ${SIGNUP_FREE_LEADS} free acceptance credits on signup.`}
                 </p>
 
                 {/* Visual Token Fuel Gauge */}
                 <div className="mt-3.5 max-w-xs">
                   <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1">
-                    <span>{isHi ? 'वॉलेट क्षमता' : 'Lead Capacity'}</span>
+                    <span>{isHi ? 'क्रेडिट क्षमता' : 'Credit Balance'}</span>
                     <span>{sikkaBalance} / {Math.max(5, sikkaBalance)}</span>
                   </div>
                   <div className="w-full bg-white/15 rounded-full h-2 overflow-hidden">
@@ -839,13 +824,20 @@ export default function WorkerDashboard() {
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="flex flex-col items-stretch sm:items-end gap-2">
                 <button
-                  onClick={() => setShowRechargeModal(true)}
-                  className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 px-5 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                  onClick={() => setView('partner-pass')}
+                  className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 px-5 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-transform cursor-pointer"
                 >
                   <PlusCircle className="h-4 w-4" />
-                  <span>{isHi ? 'टोकन रिचार्ज जानकारी' : 'Token Top-Up Info'}</span>
+                  <span>{isHi ? 'पार्टनर पास प्लान देखें' : 'Partner Pass Plans'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRechargeModal(true)}
+                  className="text-[11px] font-semibold text-amber-200 hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  Credit rules &amp; gateway status
                 </button>
               </div>
             </div>
@@ -989,14 +981,6 @@ export default function WorkerDashboard() {
                   ? '🟢 ऑनलाइन हों / काम पाएं'
                   : '🟢 Tap to Go Online'}
               </span>
-              <button
-                type="button"
-                onClick={handleSimulateAlert}
-                className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-3.5 rounded-xl border border-slate-200 inline-flex items-center gap-1.5 text-xs cursor-pointer"
-              >
-                <Radio className="h-3.5 w-3.5 text-emerald-600" />
-                <span>{isHi ? 'टेस्ट नया काम' : 'Simulate Demo Alert'}</span>
-              </button>
             </div>
           </div>
 
@@ -1403,13 +1387,13 @@ export default function WorkerDashboard() {
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1.5">
               <p className="font-extrabold">
                 {IS_PAYMENT_GATEWAY_LIVE
-                  ? 'Verified UPI Token Recharge'
-                  : 'Online Token Top-Up Requires Server-Verified Payment (Coming Soon)'}
+                  ? 'Verified Partner Pass & Credit Checkout'
+                  : 'Online Payment Gateway Activation in Progress'}
               </p>
               <p className="leading-relaxed text-amber-900">
                 {IS_PAYMENT_GATEWAY_LIVE
-                  ? 'Select a token pack below to complete payment.'
-                  : `To keep wallet balances tamper-proof, online token top-ups are paused until gateway payment verification is live. You start with ${SIGNUP_FREE_LEADS} free leads on signup, and 1 token is deducted only when you accept a job (refunded automatically if a customer cancels an accepted booking).`}
+                  ? 'Select a Partner Pass or acceptance credit pack to complete payment.'
+                  : `To keep balances accurate, online Partner Pass activation is paused while Cashfree gateway activation completes. New helpers receive ${SIGNUP_FREE_LEADS} Free Acceptance Credits on signup (1 Credit = 1 Accepted Job, refunded automatically if a customer cancels).`}
               </p>
             </div>
 

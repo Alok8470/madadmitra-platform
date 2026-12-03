@@ -975,19 +975,26 @@ export default function ProfilePage() {
                   </button>
                 </div>
 
-                {/* Lead Tokens Balance */}
+                {/* Lead Acceptance Credits Balance */}
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 flex items-center justify-between gap-3">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" /> Lead Tokens Balance
+                      <Sparkles className="h-3 w-3" /> Acceptance Credits
                     </span>
                     <p className="font-display text-xl font-black text-slate-950 mt-0.5">
-                      {tokenBalance} <span className="text-xs font-bold text-amber-800">Tokens (सिक्के)</span>
+                      {tokenBalance} <span className="text-xs font-bold text-amber-800">Credits</span>
                     </p>
                     <p className="text-[11px] text-amber-900 mt-0.5">
-                      0% commission • ₹{LEAD_TOKEN_COST_INR}/accepted job • {SIGNUP_FREE_LEADS} free leads on signup
+                      0% commission • {SIGNUP_FREE_LEADS} Free Acceptance Credits on signup • 1 Credit = 1 Accepted Job
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setView('partner-pass')}
+                    className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 py-2 px-3 text-xs font-black rounded-xl shrink-0 cursor-pointer"
+                  >
+                    Partner Pass
+                  </button>
                 </div>
 
                 {/* Personal UPI Summary */}

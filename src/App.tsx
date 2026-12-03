@@ -17,6 +17,7 @@ const WorkerProfilePage = lazy(() => import('./components/WorkerProfilePage'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
 const PartnerJoinPage = lazy(() => import('./components/PartnerJoinPage'));
+const PartnerPassPage = lazy(() => import('./components/PartnerPassPage'));
 const CategoryPage = lazy(() => import('./components/CategoryPage'));
 const WalletPage = lazy(() => import('./components/WalletPage'));
 const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
@@ -112,6 +113,11 @@ function Shell() {
               {view === 'admin' && <AdminDashboard />}
               {view === 'admin-login' && <AdminLoginPage />}
               {view === 'partner-join' && <PartnerJoinPage />}
+              {view === 'partner-pass' && (
+                <ErrorBoundary fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
+                  <PartnerPassPage />
+                </ErrorBoundary>
+              )}
               {view === 'category' && <CategoryPage />}
               {view === 'wallet' && (
                 <ErrorBoundary fallbackTitle="Wallet encountered an error" onResetToHome={() => setView('home')}>
@@ -152,9 +158,14 @@ function Shell() {
           <SupportContactCard compact />
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-center sm:text-left">
-            <div>
-              <p className="font-display text-sm font-bold text-slate-800">MadadMitra • Deoria</p>
-              <p className="mt-0.5 text-xs text-slate-500">
+            <div className="space-y-0.5">
+              <p className="font-display text-sm font-bold text-slate-800">
+                MadadMitra • Operated by Dugdheshwar Kushwaha / Sawn Bakers
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Maa Sharda Puri Nagar, Bhatwaliya, Deoria, Uttar Pradesh - 274001 • Unregistered Individual / Sole Proprietor (ITR Compliant, GST Not Applicable)
+              </p>
+              <p className="text-xs text-slate-500">
                 Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
               </p>
             </div>

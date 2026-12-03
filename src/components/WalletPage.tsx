@@ -269,41 +269,32 @@ export default function WalletPage() {
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div>
                 <span className="text-amber-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4" /> Active Lead Tokens (सिक्के)
+                  <Sparkles className="h-4 w-4" /> Acceptance Credits
                 </span>
                 <h2 className="font-display text-4xl sm:text-5xl font-black mt-1 text-white">
-                  {sikkeBalance} <span className="text-amber-200 text-2xl">सिक्के</span>
+                  {sikkeBalance} <span className="text-amber-200 text-2xl">Credits</span>
                 </h2>
                 <p className="text-amber-100 text-xs mt-2 max-w-md">
-                  0% commission. ₹{LEAD_TOKEN_COST_INR} per accepted job. {SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.
+                  0% commission. 1 Credit = 1 Accepted Customer Job. New helpers receive {SIGNUP_FREE_LEADS} Free Acceptance Credits on signup.
                 </p>
               </div>
               <div className="flex flex-col items-start sm:items-end gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowTopupNotice(true);
-                    showToast(
-                      IS_PAYMENT_GATEWAY_LIVE
-                        ? 'Redirecting to payment checkout...'
-                        : 'Online token top-up requires server-verified payment (coming soon).',
-                      'info'
-                    );
-                  }}
-                  disabled={!IS_PAYMENT_GATEWAY_LIVE}
-                  className="btn bg-white/85 text-slate-800 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm disabled:opacity-80 disabled:cursor-not-allowed"
+                  onClick={() => setView('partner-pass')}
+                  className="btn bg-white text-slate-900 hover:bg-amber-50 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm cursor-pointer"
                 >
                   <PlusCircle className="h-4 w-4 text-amber-700" />
-                  <span>Token Top-Up (Coming Soon)</span>
+                  <span>View Partner Passes</span>
                 </button>
                 <span className="text-[11px] text-amber-100 font-semibold">
-                  {SIGNUP_FREE_LEADS} free leads credited on signup
+                  {SIGNUP_FREE_LEADS} Free Acceptance Credits on signup
                 </span>
               </div>
             </div>
-            {showTopupNotice && (
+            {!IS_PAYMENT_GATEWAY_LIVE && (
               <div className="relative z-10 mt-4 rounded-xl bg-slate-950/40 border border-amber-300/30 p-3 text-xs text-amber-50">
-                Online token top-up is paused until server-verified payment integration goes live. New helpers receive {SIGNUP_FREE_LEADS} free leads on signup, and tokens are only deducted when you accept a job.
+                Online Payment Gateway Activation in Progress. Helpers keep 100% of customer payments with 0% commission.
               </div>
             )}
           </div>

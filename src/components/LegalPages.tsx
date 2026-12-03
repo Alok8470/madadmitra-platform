@@ -1,6 +1,7 @@
 import { ArrowLeft, ShieldCheck, FileText, RotateCcw, Lock } from 'lucide-react';
 import { useApp, type View } from '../context/AppContext';
 import { SupportContactCard } from './AadhaarVerifyExplainer';
+import { SUPPORT_CONFIG } from '../config/support';
 
 interface LegalPagesProps {
   activePolicy: 'privacy-policy' | 'terms-of-service' | 'refund-policy';
@@ -15,6 +16,24 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
     { id: 'refund-policy', label: 'Refund & Re-work Policy', icon: RotateCcw },
   ];
 
+  const operatorBlock = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-700 space-y-1">
+      <p>
+        <strong>Platform / Brand:</strong> {SUPPORT_CONFIG.brandName} ({SUPPORT_CONFIG.domain})
+      </p>
+      <p>
+        <strong>Legal Entity / Proprietor:</strong> {SUPPORT_CONFIG.legalEntity} — {SUPPORT_CONFIG.businessType}
+      </p>
+      <p>
+        <strong>Registered Address:</strong> {SUPPORT_CONFIG.registeredAddress}
+      </p>
+      <p>
+        <strong>Official Phone / WhatsApp:</strong> {SUPPORT_CONFIG.phoneDisplay} •{' '}
+        <strong>Support Email:</strong> {SUPPORT_CONFIG.email}
+      </p>
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-4xl px-3 sm:px-6 py-6 sm:py-10 w-full max-w-full overflow-x-hidden">
       {/* Top Bar */}
@@ -27,7 +46,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </button>
         <span className="text-[11px] font-bold text-slate-500">
-          MadadMitra • Deoria, Uttar Pradesh
+          MadadMitra • {SUPPORT_CONFIG.legalEntity} • Deoria, UP
         </span>
       </div>
 
@@ -58,16 +77,19 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
       <div className="card p-5 sm:p-8 border border-slate-200 space-y-6 bg-white">
         {activePolicy === 'privacy-policy' && (
           <>
-            <header className="border-b border-slate-100 pb-4">
-              <span className="badge bg-brand-50 text-brand-700 border border-brand-200 text-[10px] font-black uppercase">
-                Privacy &amp; Data Protection
-              </span>
-              <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
-                Privacy Policy
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Applies to MadadMitra services in Deoria, Uttar Pradesh • Last updated December 2026
-              </p>
+            <header className="border-b border-slate-100 pb-4 space-y-3">
+              <div>
+                <span className="badge bg-brand-50 text-brand-700 border border-brand-200 text-[10px] font-black uppercase">
+                  Privacy &amp; Data Protection
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
+                  Privacy Policy
+                </h1>
+                <p className="text-xs text-slate-500 mt-1">
+                  Applies to MadadMitra ({SUPPORT_CONFIG.domain}) operated by {SUPPORT_CONFIG.legalEntity} • Last updated December 2026
+                </p>
+              </div>
+              {operatorBlock}
             </header>
 
             <section className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
@@ -76,10 +98,11 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   1. Customer Information We Collect
                 </h2>
                 <p>
-                  When you register or place a booking on MadadMitra, we collect your name, mobile phone number,
-                  Deoria locality/colony, and house landmark details. This information is used solely to coordinate
-                  service dispatch, share start/end verification OTPs, send booking updates, and support 48-hour
-                  re-work requests.
+                  When you register or place a booking on MadadMitra ({SUPPORT_CONFIG.domain}), operated by{' '}
+                  <strong>{SUPPORT_CONFIG.legalEntity}</strong> ({SUPPORT_CONFIG.registeredAddress}), we collect your
+                  name, mobile phone number, Deoria locality/colony, and house landmark details. This information is
+                  used solely to coordinate service dispatch, process booking fees via authorized payment partners, share
+                  start/end verification OTPs, send booking updates, and support 48-hour re-work requests.
                 </p>
               </div>
 
@@ -100,9 +123,9 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 </h2>
                 <p>
                   Helpers onboarding onto MadadMitra voluntarily submit consent-based masked/offline Aadhaar KYC
-                  documents, profile photos, and Deoria local reference details. We do not perform unauthorized
-                  real-time biometric or direct UIDAI API authentication. Submitted KYC images are uploaded into a
-                  private storage bucket (<code className="font-mono text-xs">helper-documents</code>) with strict
+                  documents, profile photos, personal UPI IDs, and Deoria local reference details. We do not perform
+                  unauthorized real-time biometric or direct UIDAI API authentication. Submitted KYC images are uploaded
+                  into a private storage bucket (<code className="font-mono text-xs">helper-documents</code>) with strict
                   owner and admin-only access controls (never exposed as public URLs), and are used exclusively for
                   identity verification, safety accountability, and Deoria onboarding review.
                 </p>
@@ -110,12 +133,12 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
 
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  4. Data Retention, Deletion &amp; Zero Sale Guarantee
+                  4. Data Retention, Deletion &amp; Contact
                 </h2>
                 <p>
-                  MadadMitra never sells or rents customer or helper personal data to third-party marketers. You may
-                  request profile updates or deletion of your account and KYC records at any time through our Deoria
-                  support desk below.
+                  {SUPPORT_CONFIG.legalEntity} never sells or rents customer or helper personal data to third-party
+                  marketers. You may request profile updates or deletion of your account and KYC records at any time by
+                  calling/WhatsApping {SUPPORT_CONFIG.phoneDisplay} or emailing {SUPPORT_CONFIG.email}.
                 </p>
               </div>
             </section>
@@ -124,41 +147,47 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
 
         {activePolicy === 'terms-of-service' && (
           <>
-            <header className="border-b border-slate-100 pb-4">
-              <span className="badge bg-brand-50 text-brand-700 border border-brand-200 text-[10px] font-black uppercase">
-                Platform Usage Terms
-              </span>
-              <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
-                Terms of Service
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Applies to Customers &amp; Service Partners in Deoria • Last updated December 2026
-              </p>
+            <header className="border-b border-slate-100 pb-4 space-y-3">
+              <div>
+                <span className="badge bg-brand-50 text-brand-700 border border-brand-200 text-[10px] font-black uppercase">
+                  Platform Usage Terms
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
+                  Terms of Service
+                </h1>
+                <p className="text-xs text-slate-500 mt-1">
+                  Applies to Customers &amp; Service Partners of MadadMitra • Last updated December 2026
+                </p>
+              </div>
+              {operatorBlock}
             </header>
 
             <section className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  1. Role of MadadMitra
+                  1. Platform Operator &amp; Scope of Service
                 </h2>
                 <p>
-                  MadadMitra operates a hyper-local coordination platform in Deoria connecting households with
-                  independent local helpers (starting with House Maid &amp; Cleaning, with additional home service
-                  categories launching progressively). Helpers are independent local service providers, not
-                  employees of MadadMitra.
+                  MadadMitra ({SUPPORT_CONFIG.domain}) is operated by <strong>{SUPPORT_CONFIG.legalEntity}</strong>{' '}
+                  ({SUPPORT_CONFIG.businessType}), registered at {SUPPORT_CONFIG.registeredAddress}. We provide a
+                  hyper-local coordination platform in Deoria connecting households with independent local helpers
+                  (starting with House Maid &amp; Cleaning, with additional categories launching progressively). Helpers
+                  are independent local service providers, not employees of {SUPPORT_CONFIG.legalEntity}.
                 </p>
               </div>
 
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  2. Transparent Split-Payment Model
+                  2. Transparent Split-Payment Model &amp; Partner Passes
                 </h2>
                 <p>
                   Services start from ₹119. Customers pay only the tiered MadadMitra Booking &amp; Suraksha Fee
-                  (₹29 to ₹199 depending on order size/package, plus optional +₹30 priority emergency dispatch for
-                  House Maid &amp; Cleaning, or ₹0 when an eligible first-booking promo such as MADADDO is applied).
-                  100% of the service charge is settled directly between the customer and helper after service
-                  completion via Cash or helper UPI (0% helper commission).
+                  (₹29 to ₹199 depending on order size/package, plus optional +₹30 priority dispatch for House Maid
+                  &amp; Cleaning, or ₹0 when an eligible first-booking promo such as MADADDO is applied). 100% of the
+                  service charge is settled directly between the customer and helper after service completion via Cash or
+                  helper UPI (0% helper commission). Registered helpers receive 5 free acceptance credits on signup
+                  (1 credit = 1 accepted customer job) and may activate Weekly or Monthly Partner Passes (₹499/mo) once
+                  their free signup quota concludes.
                 </p>
               </div>
 
@@ -175,12 +204,13 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
 
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  4. Account Misuse &amp; Promo Eligibility
+                  4. Account Misuse &amp; Grievance Contact
                 </h2>
                 <p>
                   First-booking promotional codes (such as MADADDO) are limited to one redemption per customer
                   account. Misuse, fraudulent bookings, or policy violations may result in suspension of platform
-                  access.
+                  access. For billing or legal inquiries, contact {SUPPORT_CONFIG.legalEntity} at{' '}
+                  {SUPPORT_CONFIG.email} or {SUPPORT_CONFIG.phoneDisplay}.
                 </p>
               </div>
             </section>
@@ -189,16 +219,19 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
 
         {activePolicy === 'refund-policy' && (
           <>
-            <header className="border-b border-slate-100 pb-4">
-              <span className="badge bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
-                Clear Fee, Re-work &amp; Settlement Rules
-              </span>
-              <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
-                Refund &amp; Re-work Policy
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Applies to Deoria Booking &amp; Suraksha Fees and Service Settlements • Last updated December 2026
-              </p>
+            <header className="border-b border-slate-100 pb-4 space-y-3">
+              <div>
+                <span className="badge bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
+                  Clear Fee, Re-work &amp; Settlement Rules
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
+                  Refund &amp; Re-work Policy
+                </h1>
+                <p className="text-xs text-slate-500 mt-1">
+                  Issued by {SUPPORT_CONFIG.legalEntity} for MadadMitra • Last updated December 2026
+                </p>
+              </div>
+              {operatorBlock}
             </header>
 
             <section className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
@@ -222,7 +255,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 </h2>
                 <p>
                   If an issue directly related to your completed booking recurs or was missed within 48 hours of
-                  service completion, contact us via <strong>My Bookings</strong> or our Deoria WhatsApp Support Desk.
+                  service completion, contact {SUPPORT_CONFIG.legalEntity} via <strong>My Bookings</strong>, WhatsApp ({SUPPORT_CONFIG.phoneDisplay}), or {SUPPORT_CONFIG.email}.
                   We will coordinate with your assigned helper (or arrange an alternative available Deoria helper if
                   needed) to resolve the work at no additional booking fee.
                 </p>
@@ -230,25 +263,27 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
 
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  3. Booking Fee Cancellation &amp; Refunds
+                  3. Booking Fee Cancellation &amp; Refund Timeline
                 </h2>
                 <p>
-                  If MadadMitra cannot assign an available helper in your Deoria colony or an assigned helper fails to
-                  arrive, you may request a full refund of the paid ₹29–₹199 booking fee (or free rescheduling) via
-                  WhatsApp support with your booking ID. Once a helper arrives at your doorstep and work begins with
+                  If MadadMitra cannot assign an available helper in your Deoria colony, an assigned helper fails to
+                  arrive, or you cancel at least 2 hours before the scheduled slot, you may request a full refund of the
+                  paid ₹29–₹199 booking fee (or free rescheduling) via {SUPPORT_CONFIG.phoneDisplay} or{' '}
+                  {SUPPORT_CONFIG.email} with your booking ID. Approved refunds are processed back to the original
+                  payment method within 5–7 business days. Once a helper arrives at your doorstep and work begins with
                   Start OTP verification, the booking fee is non-refundable.
                 </p>
               </div>
 
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  4. Direct-to-Helper Post-Service Settlement
+                  4. Direct-to-Helper Post-Service Settlement &amp; Helper Pass Credits
                 </h2>
                 <p>
                   Because MadadMitra charges 0% commission on helper labor, the service charge (from ₹119 per task) is
-                  paid by you directly to the helper via Cash or helper UPI after work completion. Any adjustments to
-                  the scope of work should be agreed before payment directly with the helper, with our Deoria support
-                  desk available to mediate if needed.
+                  paid directly to the helper via Cash or helper UPI after work completion. For helpers, if a customer
+                  cancels an accepted booking prior to work start, the 1 acceptance credit used for that booking is
+                  credited back to the helper&apos;s ledger automatically.
                 </p>
               </div>
             </section>
@@ -258,7 +293,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
         {/* Visible Support Block */}
         <SupportContactCard
           title="Need Help with Policies, Refunds, or Re-work?"
-          subtitle="Reach the MadadMitra Deoria Customer & Partner Help Desk directly on WhatsApp or email."
+          subtitle={`Reach ${SUPPORT_CONFIG.legalEntity} (${SUPPORT_CONFIG.brandName} Deoria Desk) directly on WhatsApp, phone, or email.`}
         />
       </div>
     </div>

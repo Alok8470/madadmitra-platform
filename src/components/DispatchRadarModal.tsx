@@ -21,6 +21,7 @@ import {
   type DispatchInitiationResult,
 } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { SUPPORT_CONFIG } from '../config/support';
 import { isNewHelper, toTitleCase } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Booking, ServiceId, Worker } from '../types';
@@ -559,11 +560,11 @@ export const DispatchRadarModal: React.FC<Props> = ({
                 <span>View in My Bookings</span>
               </button>
               <a
-                href="tel:9450000000"
-                className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 py-3 px-4 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-1.5"
+                href={`tel:${SUPPORT_CONFIG.phoneDisplay.replace(/[^+\d]/g, '')}`}
+                className="btn bg-rose-600 hover:bg-rose-500 text-white py-3 px-4 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-1.5"
               >
                 <Phone className="h-4 w-4" />
-                <span>Call Helpdesk (+91 94500 00000)</span>
+                <span>Call Helpdesk ({SUPPORT_CONFIG.phoneDisplay})</span>
               </a>
             </div>
           </div>

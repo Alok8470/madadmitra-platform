@@ -255,10 +255,10 @@ export default function BookingFeePaymentModal({
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-1.5">
             <p className="font-extrabold flex items-center gap-1.5">
               <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
-              <span>Online Payment Gateway Integration Pending</span>
+              <span>Online Payment Gateway Activation in Progress</span>
             </p>
             <p className="text-[11px] text-amber-900 leading-relaxed">
-              Verified paid UPI checkout (₹{platformFee}) is paused until our live payment gateway webhook is connected. Use <strong>MADADDO</strong> on your first eligible booking for ₹0 confirmation, or reach Deoria Support on WhatsApp to confirm manually.
+              Online payment gateway activation for ₹{platformFee} booking fees is currently in progress. Apply <strong>MADADDO</strong> on your first eligible booking for ₹0 confirmation, or contact Deoria WhatsApp Support (+91 7905418332) to coordinate booking confirmation.
             </p>
           </div>
         )}

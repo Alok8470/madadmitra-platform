@@ -313,7 +313,7 @@ export default function RateCardCheckoutModal({
         return;
       }
     } else if (!IS_PAYMENT_GATEWAY_LIVE) {
-      const errMsg = 'Online booking fee payment requires live gateway webhook verification.';
+      const errMsg = 'Online Payment Gateway Activation in Progress. Use MADADDO on your first eligible booking or contact +91 7905418332 on WhatsApp.';
       setSubmitError(errMsg);
       showToast(errMsg, 'error');
       setShowBookingFeeGate(false);

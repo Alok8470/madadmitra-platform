@@ -16,7 +16,7 @@ import { refundTokenOnCustomerCancel } from '../services/tokenLedgerService';
 import { fetchCustomerBookingsFromSupabase } from '../services/bookingService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
-export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
+export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'partner-pass' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
 
 const STORAGE_LIVE_WORKERS = 'madadmitra_live_workers';
 const STORAGE_CATALOG_MODE = 'madadmitra_catalog_mode';
@@ -108,6 +108,7 @@ function getViewFromPathname(): View {
   if (path === 'admin') return 'admin';
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
+  if (path === 'partner-pass') return 'partner-pass';
   if (path === 'wallet') return 'wallet';
   if (path === 'reset-password') return 'reset-password';
   if (path === 'profile') return 'profile';

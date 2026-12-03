@@ -1,13 +1,16 @@
 /**
- * Centralized Deoria Customer & Partner Support contact configuration and lawful verification copy.
- * Update SUPPORT_CONFIG values in one place to change phone, WhatsApp, or email sitewide.
+ * Centralized Deoria Business, Support & Lawful Verification Configuration for MadadMitra.
  */
 export const SUPPORT_CONFIG = {
   brandName: 'MadadMitra',
+  legalEntity: 'Dugdheshwar Kushwaha / Sawn Bakers',
+  businessType: 'Unregistered Individual / Sole Proprietor (ITR Compliant, GST Not Applicable)',
+  registeredAddress: 'Maa Sharda Puri Nagar, Bhatwaliya, Deoria, Uttar Pradesh - 274001',
   city: 'Deoria, Uttar Pradesh',
-  whatsappNumber: '919454000119',
-  phoneDisplay: '+91 94540 00119',
+  whatsappNumber: '917905418332',
+  phoneDisplay: '+91 7905418332',
   email: 'support@madadmitra.work',
+  domain: 'https://madadmitra.work',
   hours: '8:00 AM – 8:00 PM IST (Deoria Desk)',
 } as const;
 

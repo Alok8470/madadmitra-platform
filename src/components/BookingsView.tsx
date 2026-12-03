@@ -18,6 +18,7 @@ import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import { isUpiVisibleForBookingStatus } from '../services/tokenLedgerService';
 import { isUpcomingBookingStatus } from '../services/bookingService';
+import { SUPPORT_CONFIG } from '../config/support';
 import type { Booking } from '../types';
 import Modal from './Modal';
 import { AadhaarVerifyExplainer, SupportContactCard } from './AadhaarVerifyExplainer';
@@ -362,7 +363,7 @@ export default function BookingsView() {
                       </span>
                     ) : b.status === 'manual_needed' ? (
                       <a
-                        href="tel:9450000000"
+                        href={`tel:${SUPPORT_CONFIG.phoneDisplay.replace(/[^+\d]/g, '')}`}
                         className="btn bg-rose-600 hover:bg-rose-500 text-white py-1.5 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm"
                       >
                         <Phone className="h-3.5 w-3.5" />
