@@ -22,7 +22,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
         <strong>Platform / Brand:</strong> {SUPPORT_CONFIG.brandName} ({SUPPORT_CONFIG.domain})
       </p>
       <p>
-        <strong>Legal Entity / Proprietor:</strong> {SUPPORT_CONFIG.legalEntity} — {SUPPORT_CONFIG.businessType}
+        <strong>Merchant / Operator:</strong> Operated by {SUPPORT_CONFIG.legalEntity} • Deoria ({SUPPORT_CONFIG.businessType})
       </p>
       <p>
         <strong>Registered Address:</strong> {SUPPORT_CONFIG.registeredAddress}
@@ -46,7 +46,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </button>
         <span className="text-[11px] font-bold text-slate-500">
-          MadadMitra • {SUPPORT_CONFIG.legalEntity} • Deoria, UP
+          MadadMitra • Deoria, Uttar Pradesh
         </span>
       </div>
 
@@ -86,7 +86,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   Privacy Policy
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Applies to MadadMitra ({SUPPORT_CONFIG.domain}) operated by {SUPPORT_CONFIG.legalEntity} • Last updated December 2026
+                  Applies to MadadMitra services in Deoria, Uttar Pradesh • Last updated December 2026
                 </p>
               </div>
               {operatorBlock}
@@ -136,9 +136,9 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   4. Data Retention, Deletion &amp; Contact
                 </h2>
                 <p>
-                  {SUPPORT_CONFIG.legalEntity} never sells or rents customer or helper personal data to third-party
-                  marketers. You may request profile updates or deletion of your account and KYC records at any time by
-                  calling/WhatsApping {SUPPORT_CONFIG.phoneDisplay} or emailing {SUPPORT_CONFIG.email}.
+                  MadadMitra never sells or rents customer or helper personal data to third-party marketers. You may
+                  request profile updates or deletion of your account and KYC records at any time by calling/WhatsApping{' '}
+                  {SUPPORT_CONFIG.phoneDisplay} or emailing {SUPPORT_CONFIG.email}.
                 </p>
               </div>
             </section>
@@ -209,7 +209,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 <p>
                   First-booking promotional codes (such as MADADDO) are limited to one redemption per customer
                   account. Misuse, fraudulent bookings, or policy violations may result in suspension of platform
-                  access. For billing or legal inquiries, contact {SUPPORT_CONFIG.legalEntity} at{' '}
+                  access. For billing or legal inquiries, contact MadadMitra Support at{' '}
                   {SUPPORT_CONFIG.email} or {SUPPORT_CONFIG.phoneDisplay}.
                 </p>
               </div>
@@ -228,7 +228,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   Refund &amp; Re-work Policy
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Issued by {SUPPORT_CONFIG.legalEntity} for MadadMitra • Last updated December 2026
+                  Applies to MadadMitra Booking &amp; Suraksha Fees and Service Settlements • Last updated December 2026
                 </p>
               </div>
               {operatorBlock}
@@ -255,7 +255,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 </h2>
                 <p>
                   If an issue directly related to your completed booking recurs or was missed within 48 hours of
-                  service completion, contact {SUPPORT_CONFIG.legalEntity} via <strong>My Bookings</strong>, WhatsApp ({SUPPORT_CONFIG.phoneDisplay}), or {SUPPORT_CONFIG.email}.
+                  service completion, contact MadadMitra via <strong>My Bookings</strong>, WhatsApp ({SUPPORT_CONFIG.phoneDisplay}), or {SUPPORT_CONFIG.email}.
                   We will coordinate with your assigned helper (or arrange an alternative available Deoria helper if
                   needed) to resolve the work at no additional booking fee.
                 </p>
@@ -293,7 +293,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
         {/* Visible Support Block */}
         <SupportContactCard
           title="Need Help with Policies, Refunds, or Re-work?"
-          subtitle={`Reach ${SUPPORT_CONFIG.legalEntity} (${SUPPORT_CONFIG.brandName} Deoria Desk) directly on WhatsApp, phone, or email.`}
+          subtitle="Reach the MadadMitra Deoria Customer & Partner Help Desk directly on WhatsApp, phone, or email."
         />
       </div>
     </div>

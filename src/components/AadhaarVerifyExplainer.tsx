@@ -89,9 +89,9 @@ export function SupportContactCard({
           <p className="font-display text-xs sm:text-sm font-extrabold text-slate-900">{title}</p>
           <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
-            <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-              <Building2 className="h-3 w-3 text-slate-500 shrink-0" />
-              <span>{SUPPORT_CONFIG.legalEntity}</span>
+            <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+              <Building2 className="h-3 w-3 text-slate-400 shrink-0" />
+              <span>Operated by {SUPPORT_CONFIG.legalEntity} • Deoria</span>
             </span>
             <span className="inline-flex items-center gap-1 text-slate-500">
               <MapPin className="h-3 w-3 text-slate-400 shrink-0" />

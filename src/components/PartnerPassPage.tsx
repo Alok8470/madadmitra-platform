@@ -184,7 +184,7 @@ export default function PartnerPassPage() {
             <p className="text-amber-900 leading-relaxed">
               Verified Cashfree online pass checkout is being activated. Helpers can continue accepting jobs using their{' '}
               <strong>{SIGNUP_FREE_LEADS} Free Acceptance Credits</strong> granted on signup, or contact{' '}
-              <strong>{SUPPORT_CONFIG.legalEntity}</strong> via WhatsApp ({SUPPORT_CONFIG.phoneDisplay}) for partner pass assistance.
+              <strong>MadadMitra Deoria Support</strong> via WhatsApp ({SUPPORT_CONFIG.phoneDisplay}) for partner pass assistance.
             </p>
           </div>
         </div>

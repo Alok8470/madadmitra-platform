@@ -159,11 +159,9 @@ function Shell() {
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-center sm:text-left">
             <div className="space-y-0.5">
-              <p className="font-display text-sm font-bold text-slate-800">
-                MadadMitra • Operated by Dugdheshwar Kushwaha / Sawn Bakers
-              </p>
+              <p className="font-display text-sm font-bold text-slate-800">MadadMitra • Deoria</p>
               <p className="text-[11px] text-slate-500">
-                Maa Sharda Puri Nagar, Bhatwaliya, Deoria, Uttar Pradesh - 274001 • Unregistered Individual / Sole Proprietor (ITR Compliant, GST Not Applicable)
+                Operated by Dugdheshwar Kushwaha / Sawn Bakers • Deoria (Maa Sharda Puri Nagar, Bhatwaliya, Deoria, UP - 274001)
               </p>
               <p className="text-xs text-slate-500">
                 Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
