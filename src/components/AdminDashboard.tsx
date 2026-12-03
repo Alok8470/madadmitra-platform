@@ -81,7 +81,7 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
   {
     id: 'b3',
     label: 'PRIORITY',
-    title: '30-Min Emergency Maid Dispatch',
+    title: 'Priority Maid Dispatch',
     subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
     cta: 'Request Now',
     promoCode: 'EXPRESS30',

@@ -210,7 +210,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   <li>Standard services ₹500 to ₹1,499: ₹49 booking/Suraksha fee</li>
                   <li>Standard services ₹1,500+: ₹79 booking/Suraksha fee</li>
                   <li>Monthly Cook / Maid packages: ₹199 placement &amp; verification fee</li>
-                  <li>Priority 30-Min Emergency Dispatch (House Maid &amp; Cleaning only): +₹30</li>
+                  <li>Priority Dispatch (House Maid &amp; Cleaning only): +₹30</li>
                   <li>First-booking MADADDO promo (when eligible): ₹0 booking fee</li>
                 </ul>
               </div>

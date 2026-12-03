@@ -9,7 +9,11 @@ import {
   Lock,
   ExternalLink,
   CheckCircle2,
+  AlertCircle,
+  MessageCircle,
 } from 'lucide-react';
+import { IS_PAYMENT_GATEWAY_LIVE } from '../services/pricingService';
+import { getWhatsAppSupportUrl } from '../config/support';
 
 interface BookingFeePaymentModalProps {
   open: boolean;
@@ -57,6 +61,12 @@ export default function BookingFeePaymentModal({
   };
 
   const handleCompletePayment = async () => {
+    if (!IS_PAYMENT_GATEWAY_LIVE) {
+      setErrorMsg(
+        'Online UPI/Razorpay gateway verification is not yet active. Please use MADADDO on your first booking or contact Deoria WhatsApp Support.'
+      );
+      return;
+    }
     if (!paymentConfirmed) {
       setErrorMsg('Please confirm that you have completed the booking fee UPI payment to proceed.');
       return;
@@ -75,8 +85,9 @@ export default function BookingFeePaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-elevated p-5 sm:p-7 text-slate-900 my-4 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-elevated text-slate-900 max-h-[90dvh] flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-7 pb-28">
         {/* Close button */}
         <button
           type="button"
@@ -240,49 +251,78 @@ export default function BookingFeePaymentModal({
           )}
         </div>
 
-        {/* Clean UPI Confirmation Checkbox */}
-        <label className="mt-4 flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={paymentConfirmed}
-            onChange={(e) => {
-              setPaymentConfirmed(e.target.checked);
-              if (errorMsg) setErrorMsg('');
-            }}
-            className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 shrink-0"
-          />
-          <span className="text-xs text-slate-700 leading-snug">
-            I have completed the <strong>₹{platformFee}</strong> Direct UPI / QR payment for the Suraksha &amp; Platform Fee.
-          </span>
-        </label>
+        {!IS_PAYMENT_GATEWAY_LIVE && (
+          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-1.5">
+            <p className="font-extrabold flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
+              <span>Online Payment Gateway Integration Pending</span>
+            </p>
+            <p className="text-[11px] text-amber-900 leading-relaxed">
+              Verified paid UPI checkout (₹{platformFee}) is paused until our live payment gateway webhook is connected. Use <strong>MADADDO</strong> on your first eligible booking for ₹0 confirmation, or reach Deoria Support on WhatsApp to confirm manually.
+            </p>
+          </div>
+        )}
+
+        {/* Clean UPI Confirmation Checkbox (Only shown when gateway is live) */}
+        {IS_PAYMENT_GATEWAY_LIVE && (
+          <label className="mt-4 flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={paymentConfirmed}
+              onChange={(e) => {
+                setPaymentConfirmed(e.target.checked);
+                if (errorMsg) setErrorMsg('');
+              }}
+              className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 shrink-0"
+            />
+            <span className="text-xs text-slate-700 leading-snug">
+              I have completed the <strong>₹{platformFee}</strong> Direct UPI / QR payment for the Suraksha &amp; Platform Fee.
+            </span>
+          </label>
+        )}
 
         {errorMsg && (
           <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
             {errorMsg}
           </div>
         )}
+        </div>
 
-        {/* Sticky Bottom Action Bar */}
-        <div className="sticky bottom-0 z-10 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 mt-5 px-5 sm:px-7 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 space-y-2">
-          <button
-            type="button"
-            onClick={handleCompletePayment}
-            disabled={processing}
-            className="btn bg-emerald-600 hover:bg-emerald-500 text-white w-full py-3.5 px-5 text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>
-              {processing
-                ? 'Confirming Payment & Dispatching...'
-                : `Complete Online Booking Fee Payment (₹${platformFee})`}
-            </span>
-          </button>
+        {/* Pinned Bottom Action Bar (Outside scroll body so it never covers UPI ID / Copy button) */}
+        <div className="z-10 px-5 sm:px-7 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/95 backdrop-blur-md border-t border-slate-200 space-y-2 shrink-0">
+          {IS_PAYMENT_GATEWAY_LIVE ? (
+            <button
+              type="button"
+              onClick={handleCompletePayment}
+              disabled={processing}
+              className="btn bg-emerald-600 hover:bg-emerald-500 text-white w-full py-3.5 px-5 text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-transform"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>
+                {processing
+                  ? 'Confirming Payment & Dispatching...'
+                  : `Complete Online Booking Fee Payment (₹${platformFee})`}
+              </span>
+            </button>
+          ) : (
+            <a
+              href={getWhatsAppSupportUrl(
+                `Namaste MadadMitra Deoria Support, I want to confirm a ${serviceTitle} booking (Booking fee ₹${platformFee}, Service charge ₹${servicesTotal}).`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn bg-emerald-600 hover:bg-emerald-500 text-white w-full py-3.5 px-5 text-xs sm:text-sm font-black rounded-xl shadow-lg flex items-center justify-center gap-2"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>Confirm via Deoria WhatsApp Support</span>
+            </a>
+          )}
 
           <button
             type="button"
             onClick={onClose}
             disabled={processing}
-            className="btn-ghost w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800"
+            className="btn-ghost w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
           >
             Back to Checkout &amp; Bill Breakup
           </button>

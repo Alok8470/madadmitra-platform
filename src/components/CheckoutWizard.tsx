@@ -16,11 +16,13 @@ import { SERVICE_LABELS, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { initiateAutoDispatch } from '../services/dispatchService';
 import {
     getPlatformFee,
+    IS_PAYMENT_GATEWAY_LIVE,
     LAUNCH_PROMO_CODE,
     evaluatePromoCode,
+    checkPromoRedemptionInDb,
+    recordPromoRedemptionInDb,
     getPendingPromoCode,
     hasUsedLaunchPromo,
-    markLaunchPromoUsed,
 } from '../services/pricingService';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
 import {
@@ -28,6 +30,7 @@ import {
     getFirstAvailableTimeSlot,
     getLocalDateString,
     isTimeSlotPassed,
+    validateDeoriaLandmark,
 } from '../utils/formatters';
 import type { MealPlanConfig, Worker, ServiceId, UserProfile } from '../types';
 
@@ -141,28 +144,52 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
     const platformFee = isPromoApplied ? 0 : basePlatformFee;
     const totalFee = serviceAmount + platformFee;
 
-    const handleApplyPromo = (codeOverride?: string) => {
+    const handleApplyPromo = async (codeOverride?: string) => {
         const targetCode = typeof codeOverride === 'string' ? codeOverride : promoInput;
         if (typeof codeOverride === 'string') setPromoInput(codeOverride);
         const res = evaluatePromoCode(targetCode, basePlatformFee, currentUser?.id, bookings);
-        if (res.valid && res.code) {
-            setAppliedPromoCode(res.code);
-            setPromoMessage(res.message);
-            setPromoError('');
-        } else {
+        if (!res.valid || !res.code) {
             setAppliedPromoCode(null);
             setPromoMessage('');
             setPromoError(res.message);
+            return;
         }
+        const { redeemed } = await checkPromoRedemptionInDb(currentUser?.id, res.code, bookings);
+        if (redeemed) {
+            setAppliedPromoCode(null);
+            setPromoMessage('');
+            setPromoError(`${LAUNCH_PROMO_CODE} has already been used on this account.`);
+            return;
+        }
+        setAppliedPromoCode(res.code);
+        setPromoMessage(res.message);
+        setPromoError('');
     };
 
     const finalizeConfirmedBooking = async (startOtp: string, endOtp: string) => {
+        if (!currentUser?.id) return;
         const bookingId = `b${Date.now()}`;
         const bookingCode = `MM-${Math.floor(100000 + Math.random() * 900000)}`;
         const bookingTimeLabel = plan === 'daily' ? `${selectedTime} (${selectedHours} hr)` : `${plan.toUpperCase()} Plan`;
+        const resolvedPaymentStatus = isPromoApplied ? ('promo_waived' as const) : ('booking_fee_paid' as const);
 
         if (isPromoApplied) {
-            markLaunchPromoUsed(currentUser?.id);
+            const redemptionRes = await recordPromoRedemptionInDb({
+                userId: currentUser.id,
+                promoCode: LAUNCH_PROMO_CODE,
+                bookingId,
+            });
+            if (!redemptionRes.success) {
+                setAppliedPromoCode(null);
+                setPromoMessage('');
+                setPromoError(redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`);
+                setIsPaymentProcessing(false);
+                return;
+            }
+        } else if (!IS_PAYMENT_GATEWAY_LIVE) {
+            setShowBookingFeeGate(false);
+            setIsPaymentProcessing(false);
+            return;
         }
 
         const baseBooking = {
@@ -183,7 +210,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             date: selectedDate,
             time: bookingTimeLabel,
             status: 'searching_helper' as const,
-            paymentStatus: 'booking_fee_paid' as const,
+            paymentStatus: resolvedPaymentStatus,
             fee: platformFee,
             platform_fee: platformFee,
             amount: serviceAmount,
@@ -216,7 +243,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 amount: serviceAmount,
                 platformFee,
                 totalAmount: totalFee,
-                paymentStatus: 'booking_fee_paid',
+                paymentStatus: resolvedPaymentStatus,
                 isEmergency: emergencyAllowed && isEmergency,
                 isMonthlyPackage,
                 bookingDate: selectedDate,
@@ -253,11 +280,12 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             return;
         }
         if (!bookingArea.trim() || bookingArea === NEUTRAL_AREA) {
-            setAreaError('Please select your Deoria colony / locality.');
+            setAreaError('Please select a specific Deoria colony / area (cannot leave on Select Colony).');
             return;
         }
-        if (!landmark.trim()) {
-            setLocationError('Please enter your House No., Gali & Nearby Landmark to confirm booking.');
+        const landmarkErrMsg = validateDeoriaLandmark(landmark, bookingArea);
+        if (landmarkErrMsg) {
+            setLocationError(landmarkErrMsg);
             return;
         }
         setAreaError('');
@@ -634,7 +662,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                             className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4"
                                         />
                                         <div>
-                                            <p className="text-xs font-bold text-amber-950">🚨 30-Min Priority Emergency Dispatch (+₹30 Fee)</p>
+                                            <p className="text-xs font-bold text-amber-950">🚨 Priority Dispatch (+₹30 Fee)</p>
                                             <p className="text-[10px] text-amber-800">Available for House Maid &amp; Cleaning in Deoria</p>
                                         </div>
                                     </div>

@@ -9,8 +9,30 @@ export const CHECKOUT_TIME_SLOTS = [
   '02:00 PM',
   '04:00 PM',
   '06:00 PM',
-  '08:00 PM',
 ] as const;
+
+/**
+ * Validates that a Deoria landmark/address is meaningful (>= 6 chars) and does not merely repeat the area name.
+ */
+export function validateDeoriaLandmark(rawLandmark: string, selectedArea: string): string | null {
+  const clean = rawLandmark.trim();
+  if (!clean || clean.length < 6) {
+    return 'Please enter your House No., Gali & nearby landmark (at least 6 characters).';
+  }
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normLandmark = normalize(clean);
+  const normArea = normalize(selectedArea);
+  if (
+    normArea &&
+    (normLandmark === normArea ||
+      normLandmark === `${normArea}deoria` ||
+      normLandmark === `deoria${normArea}` ||
+      normLandmark === 'deoria')
+  ) {
+    return `Please include a specific house no., gali, or nearby landmark rather than repeating "${selectedArea}".`;
+  }
+  return null;
+}
 
 /**
  * Formats a Date in local YYYY-MM-DD (never UTC toISOString, which lags IST between 12:00 AM and 5:30 AM).

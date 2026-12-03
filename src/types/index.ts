@@ -109,6 +109,8 @@ export type PaymentStatus =
   | 'paid_online'
   | 'paid_cash_cod'
   | 'booking_fee_paid'
+  | 'promo_waived'
+  | 'zero_fee_promo'
   | 'refunded'
   | 'disputed';
 

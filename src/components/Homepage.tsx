@@ -69,7 +69,7 @@ const OFFER_BANNERS = [
     bg: 'from-amber-500 via-orange-500 to-rose-500',
     icon: '⚡',
     label: 'PRIORITY',
-    title: '30-Min Emergency Maid Dispatch',
+    title: 'Priority Maid Dispatch',
     subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
     cta: 'Request Now',
     accent: 'bg-white/20',

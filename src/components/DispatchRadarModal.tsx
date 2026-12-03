@@ -327,11 +327,15 @@ export const DispatchRadarModal: React.FC<Props> = ({
               </p>
             </div>
 
-            {/* Preferred Helper Priority Pill */}
-            {preferredHelper && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold shadow-xs">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span>Preferred Helper: <strong className="font-extrabold">{toTitleCase(preferredHelper.name)}</strong> — gets first 2-min priority</span>
+            {/* Preferred Helper Cascade Notice */}
+            {(preferredHelper || initialDispatchResult?.preferred_helper_id) && (
+              <div className="rounded-2xl bg-blue-50 border border-blue-200 px-4 py-3 text-blue-950 text-xs font-semibold flex items-start gap-2.5 text-left shadow-xs">
+                <Sparkles className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                <span>
+                  {isHi
+                    ? `पहले ${toTitleCase(preferredHelper?.name || 'आपके पसंदीदा मददगार')} को अनुरोध भेजा गया है। यदि वे 2 मिनट में जवाब नहीं देते, तो हम अन्य मददगारों से संपर्क करेंगे।`
+                    : `Request sent to ${toTitleCase(preferredHelper?.name || 'your preferred helper')} first. If they don't respond in 2 minutes, we'll try other helpers.`}
+                </span>
               </div>
             )}
 
@@ -375,9 +379,11 @@ export const DispatchRadarModal: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Visual Process Steps */}
+            {/* Early Launch Reassurance Notice */}
             <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 flex items-center gap-3 text-left">
-              <div className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping shrink-0 ml-1" />
+              <div className="h-8 w-8 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+                <Clock className="h-4 w-4 text-amber-700" />
+              </div>
               <p className="text-xs text-amber-900 font-medium leading-relaxed">
                 {isHi
                   ? 'देवरिया में शुरुआती लॉन्च: उपलब्ध मददगार से मैच होने में कुछ मिनट लग सकते हैं। आप इस बुकिंग को "मेरी बुकिंग" में देख सकते हैं।'

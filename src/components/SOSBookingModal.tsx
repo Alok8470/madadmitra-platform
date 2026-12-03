@@ -4,7 +4,7 @@ import Modal from './Modal';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
 import { logServiceDemand } from '../services/availabilityService';
-import { getPlatformFee } from '../services/pricingService';
+import { getPlatformFee, IS_PAYMENT_GATEWAY_LIVE } from '../services/pricingService';
 
 interface SOSBookingModalProps {
   open: boolean;
@@ -39,11 +39,19 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       return;
     }
 
+    if (!IS_PAYMENT_GATEWAY_LIVE) {
+      onClose();
+      if (setSelectedCategory) setSelectedCategory('cleaner');
+      setView('category');
+      showToast('Select House Maid tasks in Rate Card to apply MADADDO (₹0 fee) or request priority dispatch.', 'info');
+      return;
+    }
+
     const candidate = availableHelpers[0];
     setMatchedWorker(candidate.name);
 
     const serviceAmount = candidate.pricePerVisit || 149;
-    const platformFee = getPlatformFee(serviceAmount, true, false); // Tier fee + ₹30 Priority Emergency Dispatch Fee (House Maid & Cleaning only)
+    const platformFee = getPlatformFee(serviceAmount, true, false); // Tier fee + ₹30 Priority Dispatch Fee (House Maid & Cleaning only)
 
     addBooking({
       id: `SOS-${Date.now().toString().slice(-4)}`,
@@ -53,7 +61,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       workerName: candidate.name,
       service: 'cleaner',
       date: 'Today (Priority Dispatch)',
-      time: '30-Min Priority Emergency Dispatch',
+      time: 'Priority Dispatch',
       status: 'upcoming',
       paymentStatus: 'booking_fee_paid',
       fee: platformFee,
@@ -63,7 +71,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
       area: candidate.area || cleanLocation,
       address: `Deoria, ${cleanLocation}`,
       isUrgentSOS: true,
-      notes: '🚨 PRIORITY EMERGENCY DISPATCH (+₹30): House Maid & Cleaning',
+      notes: '🚨 PRIORITY DISPATCH (+₹30): House Maid & Cleaning',
     });
 
     setStep('dispatched');
@@ -97,20 +105,20 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                 <Zap className="h-7 w-7 text-amber-600 animate-bounce" />
               </div>
               <span className="badge bg-amber-100 text-amber-900 font-extrabold uppercase mt-3">
-                30-Min Priority Emergency Dispatch
+                Priority Dispatch
               </span>
               <h3 className="mt-1 font-display text-2xl font-black text-slate-900">
                 House Maid &amp; Cleaning Dispatch
               </h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                Urgent cleaning needed in {cleanLocation}? 30-Min Emergency Dispatch (+₹30) is live exclusively for House Maid &amp; Cleaning.
+                Urgent cleaning needed in {cleanLocation}? Priority Dispatch (+₹30) is live exclusively for House Maid &amp; Cleaning.
               </p>
             </div>
 
             {/* Live Emergency Category (House Maid & Cleaning Only) */}
             <div className="mt-5 space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-                Live Emergency Service (Deoria)
+                Live Priority Service (Deoria)
               </label>
               <button
                 type="button"
@@ -124,7 +132,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase text-emerald-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    LIVE FOR 30-MIN DISPATCH
+                    LIVE FOR PRIORITY DISPATCH
                   </span>
                   <p className="font-extrabold text-sm text-slate-950 mt-0.5">
                     {SERVICE_LABELS.cleaner}
@@ -168,7 +176,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                   <span>{SERVICE_LABELS[selectedService]} — Launching Soon in {cleanLocation}</span>
                 </div>
                 <p className="text-[11px] text-amber-900 leading-relaxed">
-                  30-Min Emergency Dispatch (+₹30) is currently available only for <strong>House Maid &amp; Cleaning</strong>.
+                  Priority Dispatch (+₹30) is currently available only for <strong>House Maid &amp; Cleaning</strong>.
                   Join the waitlist for {SERVICE_LABELS[selectedService]} and we will notify you at launch!
                 </p>
                 <button
@@ -217,7 +225,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
               <>
                 <div className="mt-4 rounded-xl bg-amber-50/70 p-3 text-xs text-slate-700 flex items-center justify-between border border-amber-200">
                   <span className="flex items-center gap-1.5 font-semibold text-amber-950">
-                    <Clock className="h-4 w-4 text-amber-600 shrink-0" /> 30-Min Emergency Dispatch (Maid &amp; Cleaning)
+                    <Clock className="h-4 w-4 text-amber-600 shrink-0" /> Priority Dispatch (Maid &amp; Cleaning)
                   </span>
                   <span className="font-bold text-amber-900">+₹30 Priority Fee</span>
                 </div>
@@ -226,7 +234,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                   onClick={handleDispatch}
                   className="btn-primary bg-amber-600 hover:bg-amber-700 w-full mt-4 py-3 text-xs font-black shadow-md flex items-center justify-center gap-2 rounded-xl cursor-pointer"
                 >
-                  <Zap className="h-4 w-4" /> Dispatch Emergency House Maid (+₹30)
+                  <Zap className="h-4 w-4" /> Priority Dispatch House Maid (+₹30)
                 </button>
               </>
             )}

@@ -17,11 +17,13 @@ import { useApp } from '../context/AppContext';
 import { DEORIA_CUSTOMER_AREAS, type ServiceSku } from '../data/mockData';
 import {
   getPlatformFee,
+  IS_PAYMENT_GATEWAY_LIVE,
   LAUNCH_PROMO_CODE,
   evaluatePromoCode,
+  checkPromoRedemptionInDb,
+  recordPromoRedemptionInDb,
   getPendingPromoCode,
   hasUsedLaunchPromo,
-  markLaunchPromoUsed,
 } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
 import {
@@ -30,6 +32,7 @@ import {
   getLocalDateString,
   isTimeSlotPassed,
   toTitleCase,
+  validateDeoriaLandmark,
 } from '../utils/formatters';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
 import type { Booking, HardwarePartItem, ServiceId, UserProfile, Worker } from '../types';
@@ -143,28 +146,37 @@ export default function RateCardCheckoutModal({
 
   // Auto-fill from profile.area ONLY when signed in; reset to neutral when logged out
   useEffect(() => {
+    let active = true;
     if (currentUser) {
       const profileArea = resolveProfileArea(currentUser);
       if (profileArea !== NEUTRAL_AREA) {
         setBookingArea((prev) => (prev === NEUTRAL_AREA ? profileArea : prev));
       }
-      // Auto-apply pending MADADDO promo when user signs in if eligible
+      // Check public.promo_redemptions in Supabase before auto-applying MADADDO
       const pending = getPendingPromoCode();
-      if (pending === LAUNCH_PROMO_CODE && !appliedPromoCode && !hasUsedLaunchPromo(currentUser.id, bookings)) {
-        setPromoInput(LAUNCH_PROMO_CODE);
-        setAppliedPromoCode(LAUNCH_PROMO_CODE);
-        setPromoMessage(`Applied ${LAUNCH_PROMO_CODE}: ₹0 Booking Fee Today!`);
-        setPromoError('');
-      } else if (appliedPromoCode === LAUNCH_PROMO_CODE && hasUsedLaunchPromo(currentUser.id, bookings)) {
-        setAppliedPromoCode(null);
-        setPromoMessage('');
-        setPromoError(`${LAUNCH_PROMO_CODE} has already been used on this account.`);
-      }
+      checkPromoRedemptionInDb(currentUser.id, LAUNCH_PROMO_CODE, bookings).then(({ redeemed }) => {
+        if (!active) return;
+        if (redeemed) {
+          if (pending === LAUNCH_PROMO_CODE || appliedPromoCode === LAUNCH_PROMO_CODE) {
+            setAppliedPromoCode(null);
+            setPromoMessage('');
+            setPromoError(`${LAUNCH_PROMO_CODE} has already been used on this account.`);
+          }
+        } else if (pending === LAUNCH_PROMO_CODE && !appliedPromoCode) {
+          setPromoInput(LAUNCH_PROMO_CODE);
+          setAppliedPromoCode(LAUNCH_PROMO_CODE);
+          setPromoMessage(`Applied ${LAUNCH_PROMO_CODE}: ₹0 Booking Fee Today!`);
+          setPromoError('');
+        }
+      });
     } else {
       setBookingArea(NEUTRAL_AREA);
       setAppliedPromoCode(null);
       setPromoMessage('');
     }
+    return () => {
+      active = false;
+    };
   }, [currentUser?.id, currentUser?.area]);
 
   if (!open) return null;
@@ -204,22 +216,33 @@ export default function RateCardCheckoutModal({
 
   const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
-  const handleApplyPromo = (codeOverride?: string) => {
+  const handleApplyPromo = async (codeOverride?: string) => {
     const targetCode = typeof codeOverride === 'string' ? codeOverride : promoInput;
     if (typeof codeOverride === 'string') setPromoInput(codeOverride);
+
     const res = evaluatePromoCode(targetCode, basePlatformFee, currentUser?.id, bookings);
-    if (res.valid && res.code) {
-      setAppliedPromoCode(res.code);
-      setPromoMessage(res.message);
-      setPromoError('');
-    } else {
+    if (!res.valid || !res.code) {
       setAppliedPromoCode(null);
       setPromoMessage('');
       setPromoError(res.message);
+      return;
     }
+
+    // Verify in Supabase public.promo_redemptions (user_id, promo_code)
+    const { redeemed } = await checkPromoRedemptionInDb(currentUser?.id, res.code, bookings);
+    if (redeemed) {
+      setAppliedPromoCode(null);
+      setPromoMessage('');
+      setPromoError(`${LAUNCH_PROMO_CODE} has already been used on this account.`);
+      return;
+    }
+
+    setAppliedPromoCode(res.code);
+    setPromoMessage(res.message);
+    setPromoError('');
   };
 
-  // Step 1: Enforce sign-in gate, validate area & landmark, then either confirm ₹0 directly (MADADDO) or open UPI payment modal
+  // Step 1: Enforce sign-in gate, validate area & landmark, then either confirm ₹0 directly (MADADDO) or open gated payment modal
   const handleProceedToBookingFeePayment = async () => {
     if (!currentUser) {
       showToast('Please sign in or register to confirm your booking.', 'info');
@@ -233,18 +256,19 @@ export default function RateCardCheckoutModal({
     }
 
     if (!bookingArea.trim() || bookingArea === NEUTRAL_AREA) {
-      setAreaError('Please select your Deoria colony / locality to dispatch a nearby helper.');
+      setAreaError('Please select a specific Deoria colony / area (cannot leave on Select Colony).');
       return;
     }
 
-    if (!landmark.trim()) {
-      setLandmarkError('Please enter your House No., Gali & Nearby Landmark before dispatching.');
+    const landmarkErrMsg = validateDeoriaLandmark(landmark, bookingArea);
+    if (landmarkErrMsg) {
+      setLandmarkError(landmarkErrMsg);
       return;
     }
 
     const firstAvailableForDate = getFirstAvailableTimeSlot(bookingDate);
     if (!isEmergency && bookingDate === todayLocalDate && !firstAvailableForDate) {
-      setSubmitError('All standard slots for today have passed. Please select tomorrow’s date (or Priority Emergency Dispatch for House Maid & Cleaning).');
+      setSubmitError('All daytime slots for today have passed. Please select tomorrow’s date (or Priority Dispatch for House Maid & Cleaning).');
       return;
     }
 
@@ -270,27 +294,45 @@ export default function RateCardCheckoutModal({
     setShowBookingFeeGate(true);
   };
 
-  // Step 2: Only after Online Booking Fee Payment OR ₹0 MADADDO confirmation -> insert into public.bookings and dispatch
+  // Step 2: Confirm ₹0 MADADDO (with unique_user_promo DB enforcement) OR verified paid booking fee
   const handleBookingFeePaymentSuccess = async (paymentRef: string) => {
     if (!currentUser?.id) return;
 
+    const bookingId = `b${Date.now()}`;
+    const resolvedPaymentStatus = isPromoApplied ? ('promo_waived' as const) : ('booking_fee_paid' as const);
+
+    if (isPromoApplied) {
+      const redemptionRes = await recordPromoRedemptionInDb({
+        userId: currentUser.id,
+        promoCode: LAUNCH_PROMO_CODE,
+        bookingId,
+      });
+      if (!redemptionRes.success) {
+        setAppliedPromoCode(null);
+        setPromoMessage('');
+        const errMsg = redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`;
+        setPromoError(errMsg);
+        setSubmitError(errMsg);
+        return;
+      }
+    } else if (!IS_PAYMENT_GATEWAY_LIVE) {
+      setSubmitError('Online booking fee payment requires live gateway webhook verification.');
+      setShowBookingFeeGate(false);
+      return;
+    }
+
     const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
-    const bookingId = `b${Date.now()}`;
     const bookingCode = `MM-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const itemizedNotes = [
       ...addedSkuItems.map((x) => `${x.sku.title} ×${x.qty} (${FREQUENCY_LABELS[planFrequency]})`),
       ...addedPartItems.map((x) => `${x.part.name} ×${x.qty}`),
-      ...(preferredHelper ? [`Preferred Helper: ${preferredHelper.name}`] : []),
+      ...(preferredHelper ? [`Preferred Helper: ${toTitleCase(preferredHelper.name)}`] : []),
       isPromoApplied
         ? `₹0 Booking Fee Today (${LAUNCH_PROMO_CODE})`
         : `Booking Fee Paid Online (${paymentRef})`,
     ].join(' | ');
-
-    if (isPromoApplied) {
-      markLaunchPromoUsed(currentUser.id);
-    }
 
     const dispatchRes = await initiateAutoDispatch({
       bookingId,
@@ -305,11 +347,11 @@ export default function RateCardCheckoutModal({
       amount: servicesTotal,
       platformFee,
       totalAmount,
-      paymentStatus: 'booking_fee_paid',
+      paymentStatus: resolvedPaymentStatus,
       isEmergency,
       isMonthlyPackage,
       bookingDate: bookingDate || todayLocalDate,
-      bookingTime: isEmergency ? '30-Min Priority Emergency Dispatch' : selectedTime,
+      bookingTime: isEmergency ? 'Priority Dispatch' : selectedTime,
       startJobOtp: startOtp,
       endJobOtp: endOtp,
       localWorkers: workers,
@@ -328,9 +370,9 @@ export default function RateCardCheckoutModal({
       preferred_helper_id: preferredHelper?.id || null,
       service: serviceId,
       date: bookingDate === todayLocalDate ? 'Today' : bookingDate,
-      time: isEmergency ? '30-Min Priority Emergency Dispatch' : selectedTime,
+      time: isEmergency ? 'Priority Dispatch' : selectedTime,
       status: dispatchRes.status,
-      paymentStatus: 'booking_fee_paid',
+      paymentStatus: resolvedPaymentStatus,
       fee: platformFee,
       platform_fee: platformFee,
       amount: servicesTotal,
@@ -596,7 +638,7 @@ export default function RateCardCheckoutModal({
                       />
                       <div>
                         <p className="text-xs font-extrabold text-amber-950">
-                          🚨 30-Min Priority Emergency Dispatch (+₹30 Fee)
+                          🚨 Priority Dispatch (+₹30 Fee)
                         </p>
                         <p className="text-[11px] text-amber-800">
                           Available for House Maid &amp; Cleaning in Deoria
