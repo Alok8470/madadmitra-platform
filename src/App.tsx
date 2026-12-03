@@ -104,7 +104,7 @@ function Shell() {
             <Suspense fallback={<RouteSkeleton />}>
               {view === 'bookings' && <BookingsView />}
               {view === 'worker' && (
-                <ErrorBoundary fallbackTitle="Helper Dashboard encountered an error" onResetToHome={() => setView('home')}>
+                <ErrorBoundary fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
                   <WorkerDashboard />
                 </ErrorBoundary>
               )}
@@ -213,7 +213,7 @@ function Shell() {
 
 export default function App() {
   return (
-    <ErrorBoundary fallbackTitle="MadadMitra encountered an unexpected error">
+    <ErrorBoundary fallbackTitle="Something went wrong on this screen">
       <LanguageProvider>
         <AppProvider>
           <Shell />

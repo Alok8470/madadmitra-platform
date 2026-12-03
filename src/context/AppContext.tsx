@@ -99,7 +99,7 @@ const FREE_LIMIT = 5;
 
 function getViewFromPathname(): View {
   if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.replace(/^\//, '');
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   if (path === 'bookings') return 'bookings';
   if (path === 'worker') return 'worker';
   if (path === 'customer') return 'customer';

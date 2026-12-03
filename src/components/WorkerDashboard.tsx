@@ -109,6 +109,189 @@ export default function WorkerDashboard() {
     }
   };
 
+  const safeWorkers = Array.isArray(workers) ? workers : [];
+  const safeBookings = Array.isArray(bookings) ? bookings : [];
+  const currentUserNameLower = (currentUser?.fullName || '').trim().toLowerCase();
+  const currentUserPhoneDigits = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
+
+  // Null-safe resolution of logged-in helper profile (computed before conditional return so hooks stay unconditional)
+  const me: Worker =
+    (currentUser?.id && safeWorkers.find((w) => w?.user_id === currentUser.id)) ||
+    (currentUserNameLower
+      ? safeWorkers.find((w) => (w?.name || '').trim().toLowerCase() === currentUserNameLower)
+      : undefined) ||
+    (currentUserPhoneDigits
+      ? safeWorkers.find(
+          (w) =>
+            w?.phone &&
+            String(w.phone).replace(/\D/g, '').endsWith(currentUserPhoneDigits)
+        )
+      : undefined) || {
+      id: currentUser?.id || 'partner_pending',
+      name: currentUser?.fullName || 'Service Partner',
+      phone: currentUser?.phone || '',
+      upi_id: currentUser?.upi_id || '',
+      service: (currentUser?.service as any) || 'maid',
+      rating: 5.0,
+      jobs: 0,
+      city: currentUser?.city || 'Deoria',
+      area: currentUser?.area || 'Raghav Nagar',
+      online: true,
+      pricePerVisit: 200,
+      avatarColor: 'bg-emerald-600',
+      verified: currentUser?.kyc?.status === 'verified',
+      experienceYears: 1,
+      badgeTag:
+        currentUser?.kyc?.status === 'verified'
+          ? isHi
+            ? 'सत्यापित साथी'
+            : 'Verified Partner'
+          : 'New Partner',
+      about: 'Local Deoria household service partner.',
+      sikkaBalance: sikkaBalance,
+      kyc: currentUser?.kyc || {
+        aadhaarLastFour: '',
+        status: 'unverified',
+      },
+    };
+
+  const myBookings = safeBookings.filter(
+    (b) =>
+      b &&
+      ((me.name && b.workerName === me.name) ||
+        (me.id && (b.workerId === me.id || b.assigned_helper_id === me.id)))
+  );
+  const activeBookings = myBookings.filter((b) => b.status === 'accepted' || b.status === 'in_progress');
+  const completedBookingsList = myBookings.filter((b) => b.status === 'completed');
+  const completedJobs = completedBookingsList.length;
+  const completedDirectEarnings = completedBookingsList.reduce(
+    (sum, b) => sum + (Number(b.amount ?? b.totalAmount ?? 0) || 0),
+    0
+  );
+
+  // Sync ledger-backed token balance (SUM(delta) from public.token_ledger) and helper UPI input
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'worker' || !me?.id) return;
+    let active = true;
+    getTokenLedgerSummary(me.id, currentUser.id)
+      .then((summary) => {
+        if (active) setSikkaBalance(Number(summary?.balance ?? 0));
+      })
+      .catch(() => {
+        if (active) setSikkaBalance(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [me?.id, currentUser?.id, currentUser?.role, safeBookings]);
+
+  useEffect(() => {
+    setUpiInput(currentUser?.upi_id || me?.upi_id || '');
+  }, [currentUser?.upi_id, me?.upi_id]);
+
+  // ── Dedicated Real-Time Delete Guard for Helper Dashboard ──
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !currentUser || currentUser.role !== 'worker') return;
+
+    const myHelperId = me.id;
+    const authUserId = currentUser.id;
+    const myPhoneDigits = (currentUser.phone || me.phone || '').replace(/\D/g, '').slice(-10);
+
+    const channel = supabase
+      .channel(`worker_dashboard_delete_guard_${myHelperId}`)
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'helpers' },
+        async (payload) => {
+          const old = (payload.old as any) || {};
+          const delId = old.id;
+          const delUserId = old.user_id;
+          const delPhone = old.phone ? String(old.phone).replace(/\D/g, '').slice(-10) : '';
+
+          if (
+            delId === myHelperId ||
+            delId === authUserId ||
+            (delUserId && (delUserId === authUserId || delUserId === myHelperId)) ||
+            (delPhone && myPhoneDigits && delPhone === myPhoneDigits)
+          ) {
+            console.warn('WorkerDashboard: Helper record deleted by admin. Triggering real-time logout.');
+            await forceHelperLogout('Your helper account has been removed by the administrator.');
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [me.id, me.phone, currentUser, forceHelperLogout]);
+
+  // Real-time subscription to incoming dispatch offers
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'worker' || !me?.id) return;
+
+    // 1. Initial check for existing active offer on bookings table
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('bookings')
+        .select('*')
+        .eq('current_offer_helper_id', me.id)
+        .eq('status', 'searching_helper')
+        .gt('offer_expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            setIncomingOffer({
+              bookingId: data.id,
+              serviceCategory: data.service || me.service,
+              customerArea: data.area || me.area,
+              customerName: data.customer_name,
+              customerPhone: data.customer_phone,
+              address: data.address,
+              totalAmount: Number(data.total_amount) || me.pricePerVisit || 200,
+              offerExpiresAt: data.offer_expires_at,
+              attemptCount: data.attempt_count || 1,
+              distanceKm: 1.2,
+            });
+            setShowIncomingAlert(true);
+          }
+        });
+    }
+
+    // 2. Real-time subscription to postgres_changes and broadcast channel
+    const unsubscribe = subscribeToHelperOffers(me.id, (payload: any) => {
+      const bId = payload.bookingId || payload.id;
+      const srv = payload.serviceCategory || payload.service || me.service;
+      const area = payload.customerArea || payload.area || me.area;
+      const fee = Number(payload.totalAmount || payload.total_amount) || me.pricePerVisit || 200;
+      const expires =
+        payload.offerExpiresAt ||
+        payload.offer_expires_at ||
+        new Date(Date.now() + 120000).toISOString();
+      const attempts = payload.attemptCount || payload.attempt_count || 1;
+
+      setIncomingOffer({
+        bookingId: bId,
+        serviceCategory: srv,
+        customerArea: area,
+        customerName: payload.customerName || payload.customer_name,
+        customerPhone: payload.customerPhone || payload.customer_phone,
+        address: payload.address,
+        totalAmount: fee,
+        offerExpiresAt: expires,
+        attemptCount: attempts,
+        distanceKm: payload.distanceKm || 1.2,
+      });
+      setShowIncomingAlert(true);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [currentUser, me?.id, me?.area, me?.service, me?.pricePerVisit]);
+
   // If user is not logged in as a worker, show the Dedicated Partner Onboarding Portal
   if (currentUser?.role !== 'worker') {
     return (
@@ -238,166 +421,7 @@ export default function WorkerDashboard() {
     );
   }
 
-  // Find real logged in worker profile
-  const me: Worker =
-    workers.find((w) => w.name.toLowerCase() === currentUser.fullName.toLowerCase()) ||
-    workers.find(
-      (w) =>
-        currentUser.phone &&
-        w.phone &&
-        w.phone.replace(/\D/g, '').endsWith(currentUser.phone.replace(/\D/g, '').slice(-10))
-    ) || {
-      id: currentUser.id,
-      name: currentUser.fullName || 'Service Partner',
-      phone: currentUser.phone || '',
-      upi_id: currentUser.upi_id || '',
-      service: (currentUser.service as any) || 'maid',
-      rating: 5.0,
-      jobs: 0,
-      city: currentUser.city || 'Deoria',
-      area: currentUser.area || 'Raghav Nagar',
-      online: true,
-      pricePerVisit: 200,
-      avatarColor: 'bg-emerald-600',
-      verified: currentUser.kyc?.status === 'verified',
-      experienceYears: 1,
-      badgeTag: currentUser.kyc?.status === 'verified' ? (isHi ? 'सत्यापित साथी' : 'Verified Partner') : 'New Partner',
-      about: 'Local Deoria household service partner.',
-      sikkaBalance: sikkaBalance,
-      kyc: currentUser.kyc || {
-        aadhaarLastFour: '',
-        status: 'unverified',
-      },
-    };
-
-  const myBookings = bookings.filter((b) => b.workerName === me.name || b.workerId === me.id || b.assigned_helper_id === me.id);
-  const activeBookings = myBookings.filter((b) => b.status === 'accepted' || b.status === 'in_progress');
-  const completedBookingsList = myBookings.filter((b) => b.status === 'completed');
-  const completedJobs = completedBookingsList.length;
-  const completedDirectEarnings = completedBookingsList.reduce(
-    (sum, b) => sum + (b.amount ?? b.totalAmount ?? 0),
-    0
-  );
-
-  // Sync ledger-backed token balance (SUM(delta) from public.token_ledger) and helper UPI input
-  useEffect(() => {
-    if (!currentUser || currentUser.role !== 'worker') return;
-    let active = true;
-    getTokenLedgerSummary(me.id, currentUser.id).then((summary) => {
-      if (active) setSikkaBalance(summary.balance);
-    });
-    return () => {
-      active = false;
-    };
-  }, [me.id, currentUser?.id, currentUser?.role, bookings]);
-
-  useEffect(() => {
-    setUpiInput(currentUser?.upi_id || me.upi_id || '');
-  }, [currentUser?.upi_id, me.upi_id]);
-
-  // ── Dedicated Real-Time Delete Guard for Helper Dashboard ──
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !currentUser || currentUser.role !== 'worker') return;
-
-    const myHelperId = me.id;
-    const authUserId = currentUser.id;
-    const myPhoneDigits = (currentUser.phone || me.phone || '').replace(/\D/g, '').slice(-10);
-
-    const channel = supabase
-      .channel(`worker_dashboard_delete_guard_${myHelperId}`)
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'helpers' },
-        async (payload) => {
-          const old = (payload.old as any) || {};
-          const delId = old.id;
-          const delUserId = old.user_id;
-          const delPhone = old.phone ? String(old.phone).replace(/\D/g, '').slice(-10) : '';
-
-          if (
-            delId === myHelperId ||
-            delId === authUserId ||
-            (delUserId && (delUserId === authUserId || delUserId === myHelperId)) ||
-            (delPhone && myPhoneDigits && delPhone === myPhoneDigits)
-          ) {
-            console.warn('WorkerDashboard: Helper record deleted by admin. Triggering real-time logout.');
-            await forceHelperLogout('Your helper account has been removed by the administrator.');
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [me.id, me.phone, currentUser, forceHelperLogout]);
-
-  // Real-time subscription to incoming dispatch offers
-  useEffect(() => {
-    if (!me?.id) return;
-
-    // 1. Initial check for existing active offer on bookings table
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from('bookings')
-        .select('*')
-        .eq('current_offer_helper_id', me.id)
-        .eq('status', 'searching_helper')
-        .gt('offer_expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (!error && data) {
-            setIncomingOffer({
-              bookingId: data.id,
-              serviceCategory: data.service || me.service,
-              customerArea: data.area || me.area,
-              customerName: data.customer_name,
-              customerPhone: data.customer_phone,
-              address: data.address,
-              totalAmount: Number(data.total_amount) || me.pricePerVisit || 200,
-              offerExpiresAt: data.offer_expires_at,
-              attemptCount: data.attempt_count || 1,
-              distanceKm: 1.2,
-            });
-            setShowIncomingAlert(true);
-          }
-        });
-    }
-
-    // 2. Real-time subscription to postgres_changes and broadcast channel
-    const unsubscribe = subscribeToHelperOffers(me.id, (payload: any) => {
-      const bId = payload.bookingId || payload.id;
-      const srv = payload.serviceCategory || payload.service || me.service;
-      const area = payload.customerArea || payload.area || me.area;
-      const fee = Number(payload.totalAmount || payload.total_amount) || me.pricePerVisit || 200;
-      const expires =
-        payload.offerExpiresAt ||
-        payload.offer_expires_at ||
-        new Date(Date.now() + 120000).toISOString();
-      const attempts = payload.attemptCount || payload.attempt_count || 1;
-
-      setIncomingOffer({
-        bookingId: bId,
-        serviceCategory: srv,
-        customerArea: area,
-        customerName: payload.customerName || payload.customer_name,
-        customerPhone: payload.customerPhone || payload.customer_phone,
-        address: payload.address,
-        totalAmount: fee,
-        offerExpiresAt: expires,
-        attemptCount: attempts,
-        distanceKm: payload.distanceKm || 1.2,
-      });
-      setShowIncomingAlert(true);
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [me?.id, me?.area, me?.service, me?.pricePerVisit]);
-
+  // Null-safe helper dashboard view below (all hooks already ran unconditionally above)
   const handleToggle = () => {
     setAnimating(true);
     toggleWorkerOnline(me.id);
@@ -932,17 +956,17 @@ export default function WorkerDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div
-                className={`grid h-16 w-16 place-items-center rounded-2xl ${me.avatarColor} text-white text-xl font-bold shadow-sm`}
+                className={`grid h-16 w-16 place-items-center rounded-2xl ${me.avatarColor || 'bg-emerald-600'} text-white text-xl font-bold shadow-sm`}
               >
-                {me.name.charAt(0)}
+                {(me.name || 'S').charAt(0).toUpperCase()}
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h1 className="font-display text-xl font-extrabold text-slate-900">{me.name}</h1>
+                  <h1 className="font-display text-xl font-extrabold text-slate-900">{me.name || 'Service Partner'}</h1>
                   {me.verified && <BadgeCheck className="h-5 w-5 text-brand-600" />}
                 </div>
                 <p className="text-sm text-slate-500">
-                  {SERVICE_LABELS[me.service]} • {me.area} ({me.city || 'Deoria'})
+                  {SERVICE_LABELS[me.service] || me.service || 'Household Service'} • {me.area || 'Raghav Nagar'} ({me.city || 'Deoria'})
                 </p>
                 <div className="mt-1 flex items-center gap-2 text-xs">
                   <span className="font-bold text-brand-700">₹{me.pricePerVisit} / {isHi ? 'विज़िट' : 'visit charge'}</span>
@@ -1174,8 +1198,8 @@ export default function WorkerDashboard() {
       {/* STATS */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { icon: Star, label: isHi ? 'रेटिंग' : 'Rating', value: me.rating, color: 'text-amber-500 bg-amber-50' },
-          { icon: TrendingUp, label: isHi ? 'कुल काम' : 'Total Jobs', value: me.jobs, color: 'text-brand-600 bg-brand-50' },
+          { icon: Star, label: isHi ? 'रेटिंग' : 'Rating', value: Number(me.rating ?? 5.0), color: 'text-amber-500 bg-amber-50' },
+          { icon: TrendingUp, label: isHi ? 'कुल काम' : 'Total Jobs', value: Number(me.jobs ?? 0), color: 'text-brand-600 bg-brand-50' },
           { icon: BadgeCheck, label: isHi ? 'सफल काम' : 'Completed', value: completedJobs, color: 'text-success-600 bg-success-50' },
         ].map((s) => {
           const Icon = s.icon;
@@ -1210,7 +1234,7 @@ export default function WorkerDashboard() {
             myBookings.slice(0, 4).map((b) => (
               <div key={b.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-3">
                 <div>
-                  <div className="text-sm font-semibold text-slate-800">{SERVICE_LABELS[b.service]}</div>
+                  <div className="text-sm font-semibold text-slate-800">{SERVICE_LABELS[b.service] || b.service || 'Service'}</div>
                   <div className="text-xs text-slate-500">{b.date} • {b.time} • {b.area}</div>
                 </div>
                 <div className="text-right">

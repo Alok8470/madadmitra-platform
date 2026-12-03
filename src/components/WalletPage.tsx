@@ -53,28 +53,37 @@ export default function WalletPage() {
   const [leadsUsedThisMonth, setLeadsUsedThisMonth] = useState(0);
   const [showTopupNotice, setShowTopupNotice] = useState(false);
 
-  const matchingWorker = (workers || []).find(
+  const safeWorkers = Array.isArray(workers) ? workers : [];
+  const safeBookings = Array.isArray(bookings) ? bookings : [];
+  const matchingWorker = safeWorkers.find(
     (w) =>
-      w.user_id === currentUser?.id ||
+      (currentUser?.id && w?.user_id === currentUser.id) ||
       (currentUser?.phone &&
-        w.phone &&
-        w.phone.replace(/\D/g, '').endsWith(currentUser.phone.replace(/\D/g, '').slice(-10))) ||
-      (currentUser?.fullName && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
+        w?.phone &&
+        String(w.phone).replace(/\D/g, '').endsWith(String(currentUser.phone).replace(/\D/g, '').slice(-10))) ||
+      (currentUser?.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
   );
   const helperKey = matchingWorker?.id || currentUser?.id || '';
 
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'worker' || !helperKey) return;
     let active = true;
-    getTokenLedgerSummary(helperKey, currentUser.id).then((summary) => {
-      if (!active) return;
-      setSikkeBalance(summary.balance);
-      setLeadsUsedThisMonth(summary.usedThisMonth);
-    });
+    getTokenLedgerSummary(helperKey, currentUser.id)
+      .then((summary) => {
+        if (!active) return;
+        setSikkeBalance(Number(summary?.balance ?? 0));
+        setLeadsUsedThisMonth(Number(summary?.usedThisMonth ?? 0));
+      })
+      .catch(() => {
+        if (active) {
+          setSikkeBalance(0);
+          setLeadsUsedThisMonth(0);
+        }
+      });
     return () => {
       active = false;
     };
-  }, [currentUser, helperKey, bookings]);
+  }, [currentUser, helperKey, safeBookings]);
 
   // Receipts State
   const [receipts, setReceipts] = useState<any[]>([]);
@@ -214,12 +223,12 @@ export default function WalletPage() {
 
   const isWorker = currentUser.role === 'worker';
   const savedUpiId = currentUser.upi_id || matchingWorker?.upi_id || '';
-  const helperCompletedBookings = (bookings || []).filter(
+  const helperCompletedBookings = safeBookings.filter(
     (b) =>
-      b.status === 'completed' &&
+      b?.status === 'completed' &&
       (b.workerId === helperKey ||
         b.assigned_helper_id === helperKey ||
-        (currentUser.fullName && b.workerName.toLowerCase() === currentUser.fullName.toLowerCase()))
+        (currentUser.fullName && b.workerName && b.workerName.toLowerCase() === currentUser.fullName.toLowerCase()))
   );
   const directCashEarned = helperCompletedBookings.reduce(
     (sum, b) => sum + (b.amount ?? b.totalAmount ?? 0),
