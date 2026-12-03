@@ -45,6 +45,7 @@ export interface Worker {
   id: string;
   name: string;
   phone?: string;
+  upi_id?: string;
   service: ServiceId;
   service_category?: ServiceId | string; // Database column alias
   rating: number;
@@ -169,6 +170,7 @@ export interface Booking {
   workerId?: string;
   workerName: string;
   workerPhone?: string;
+  workerUpiId?: string;
   service: ServiceId;
   date: string;
   time: string;

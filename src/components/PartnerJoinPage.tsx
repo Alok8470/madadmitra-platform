@@ -33,27 +33,27 @@ export default function PartnerJoinPage() {
 
         <div className="max-w-2xl relative z-10">
           <span className="badge bg-accent-400 text-slate-950 font-black text-xs uppercase px-3 py-1">
-            MadadMitra Partner Program
+            Deoria's Local Helper Network
           </span>
-          <h1 className="mt-3 font-display text-2xl sm:text-4xl lg:text-5xl font-black leading-tight">
+          <h1 className="mt-3 font-display text-2xl sm:text-4xl lg:text-5xl font-black leading-tight text-white">
             {isHi
-              ? 'स्थानीय पार्टनर के रूप में मददमित्र से जुड़ें — ₹20,000+ / माह तक कमाने की क्षमता'
-              : 'Join MadadMitra as a Local Partner — Potential to Earn ₹20,000+ / Month'}
+              ? 'देवरिया के स्थानीय साथी नेटवर्क से जुड़ें — 0% कमीशन, ₹10 प्रति स्वीकार्य काम'
+              : 'Join Deoria’s Local Helper Network — Keep 100% of Your Earnings'}
           </h1>
           <p className="mt-3 text-sm sm:text-base text-slate-200 leading-relaxed">
             {isHi
-              ? 'आपके सेवा शुल्क से कोई कमीशन कटौती नहीं। ग्राहक मदद सुरक्षा शुल्क देता है और आप 100% कमाई रखते हैं। वास्तविक मासिक कमाई आपके क्षेत्र में सक्रिय बुकिंग पर निर्भर करती है।'
-              : 'Zero commission cut from your service charge. You keep 100% of every customer payment (Launch Free Trial Active). Actual monthly earnings depend on active bookings in your area.'}
+              ? '0% कमीशन। प्रति स्वीकार्य काम ₹10। नए साथियों को साइनअप पर 5 मुफ़्त लीड मिलती हैं। वास्तविक मासिक आय आपके क्षेत्र की सक्रिय बुकिंग पर निर्भर करती है।'
+              : '0% commission. ₹10 per accepted job. Get 5 free leads on signup and keep 100% of every customer payment. Actual monthly earnings depend on active bookings in Deoria.'}
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-4 text-xs font-bold text-slate-300">
-            <span className="flex items-center gap-1.5">
+          <div className="mt-6 flex flex-wrap gap-4 text-xs font-bold text-slate-200">
+            <span className="flex items-center gap-1.5 text-amber-300 font-extrabold">
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              {isHi ? '0% कमीशन कटौती' : '0% Commission Cut'}
+              {isHi ? '0% कमीशन • ₹10 प्रति काम' : '0% commission. ₹10 per accepted job.'}
             </span>
             <span className="flex items-center gap-1.5">
               <Wallet className="h-4 w-4 text-accent-400" />
-              {isHi ? 'सीधा UPI / बैंक भुगतान' : 'Direct UPI / Bank Payout'}
+              {isHi ? 'साइनअप पर 5 मुफ़्त लीड' : '5 free leads on signup'}
             </span>
             <span className="flex items-center gap-1.5">
               <BadgeCheck className="h-4 w-4 text-sky-400" />

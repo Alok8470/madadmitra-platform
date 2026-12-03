@@ -1004,7 +1004,7 @@ export default function AdminDashboard() {
                   </h3>
                 </div>
                 <p className="mt-1 text-xs text-slate-500 max-w-2xl leading-relaxed">
-                  Controls customer-facing worker visibility. When set to Live Production, only helpers verified by government Aadhaar and nodal hardware stores are displayed.
+                  Controls customer-facing worker visibility. When set to Live Production, only helpers verified through consent-based Aadhaar KYC document review are displayed.
                 </p>
               </div>
 

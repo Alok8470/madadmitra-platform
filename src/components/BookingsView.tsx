@@ -16,6 +16,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
+import { isUpiVisibleForBookingStatus } from '../services/tokenLedgerService';
 import type { Booking } from '../types';
 import Modal from './Modal';
 import { AadhaarVerifyExplainer, SupportContactCard } from './AadhaarVerifyExplainer';
@@ -47,7 +48,7 @@ const formatStatusLabel = (status: Booking['status']) => {
 };
 
 export default function BookingsView() {
-  const { bookings, cancelBooking, addBooking, setView } = useApp();
+  const { bookings, workers, cancelBooking, updateBooking, setView } = useApp();
   const [tab, setTab] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [activeCallModal, setActiveCallModal] = useState<Booking | null>(null);
@@ -81,11 +82,10 @@ export default function BookingsView() {
   };
 
   const markCompleted = (booking: Booking) => {
-    cancelBooking(booking.id);
-    addBooking({
+    updateBooking({
       ...booking,
-      id: `MM-done-${Date.now()}`,
       status: 'completed',
+      completedAt: new Date().toISOString(),
     });
   };
 
@@ -287,6 +287,19 @@ export default function BookingsView() {
                       <span className="block text-[10px] text-emerald-700 font-semibold italic">
                         100% goes to helper — 0% commission
                       </span>
+                      {(() => {
+                        if (!isUpiVisibleForBookingStatus(b.status)) return null;
+                        const matchedWorker = workers.find(
+                          (w) => w.id === (b.assigned_helper_id || b.workerId)
+                        );
+                        const helperUpi = b.workerUpiId || matchedWorker?.upi_id;
+                        if (!helperUpi) return null;
+                        return (
+                          <span className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-900">
+                            Helper UPI ID: {helperUpi}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <span className="font-extrabold text-slate-900 shrink-0">₹{serviceAmount}</span>
                   </div>
@@ -375,7 +388,11 @@ export default function BookingsView() {
                     </button>
                   </div>
 
-                  {b.status === 'upcoming' && (
+                  {(b.status === 'upcoming' ||
+                    b.status === 'pending' ||
+                    b.status === 'searching_helper' ||
+                    b.status === 'assigned' ||
+                    b.status === 'accepted') && (
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setCancelTarget(b)}
@@ -383,12 +400,14 @@ export default function BookingsView() {
                       >
                         <XCircle className="h-3.5 w-3.5" /> Cancel Booking
                       </button>
-                      <button
-                        onClick={() => markCompleted(b)}
-                        className="btn-primary py-2 px-3.5 text-xs flex items-center gap-1"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark Completed
-                      </button>
+                      {b.status === 'upcoming' && (
+                        <button
+                          onClick={() => markCompleted(b)}
+                          className="btn-primary py-2 px-3.5 text-xs flex items-center gap-1"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Mark Completed
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -488,6 +507,19 @@ export default function BookingsView() {
                 <div>
                   <span className="font-semibold">Service Charge (Pay Directly to Helper After Work via Cash/UPI)</span>
                   <span className="block text-[10px] text-emerald-700">100% goes to {activeInvoiceModal.workerName} — 0% commission</span>
+                  {(() => {
+                    if (!isUpiVisibleForBookingStatus(activeInvoiceModal.status)) return null;
+                    const matchedWorker = workers.find(
+                      (w) => w.id === (activeInvoiceModal.assigned_helper_id || activeInvoiceModal.workerId)
+                    );
+                    const helperUpi = activeInvoiceModal.workerUpiId || matchedWorker?.upi_id;
+                    if (!helperUpi) return null;
+                    return (
+                      <span className="mt-1 inline-block font-mono text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        Helper UPI ID: {helperUpi}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <span className="font-bold text-slate-900 shrink-0">₹{invServiceAmt}</span>
               </div>

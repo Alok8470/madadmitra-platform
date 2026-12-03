@@ -20,7 +20,14 @@ import { useApp } from '../context/AppContext';
 import { saveUserUpiIdToSupabase, saveSession } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
-import { getPlatformFee } from '../services/pricingService';
+import { getPlatformFee, IS_PAYMENT_GATEWAY_LIVE } from '../services/pricingService';
+import {
+  getTokenLedgerSummary,
+  isValidHelperUpiId,
+  saveHelperUpiId,
+  LEAD_TOKEN_COST_INR,
+  SIGNUP_FREE_LEADS,
+} from '../services/tokenLedgerService';
 import Modal from './Modal';
 
 function formatReceiptDate(dateStr?: string): string {
@@ -41,8 +48,33 @@ function formatReceiptDate(dateStr?: string): string {
 }
 
 export default function WalletPage() {
-  const { currentUser, setCurrentUser, setView, bookings, showToast } = useApp();
-  const [sikkeBalance, setSikkeBalance] = useState(5);
+  const { currentUser, setCurrentUser, setView, bookings, workers, showToast } = useApp();
+  const [sikkeBalance, setSikkeBalance] = useState(0);
+  const [leadsUsedThisMonth, setLeadsUsedThisMonth] = useState(0);
+  const [showTopupNotice, setShowTopupNotice] = useState(false);
+
+  const matchingWorker = (workers || []).find(
+    (w) =>
+      w.user_id === currentUser?.id ||
+      (currentUser?.phone &&
+        w.phone &&
+        w.phone.replace(/\D/g, '').endsWith(currentUser.phone.replace(/\D/g, '').slice(-10))) ||
+      (currentUser?.fullName && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
+  );
+  const helperKey = matchingWorker?.id || currentUser?.id || '';
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'worker' || !helperKey) return;
+    let active = true;
+    getTokenLedgerSummary(helperKey, currentUser.id).then((summary) => {
+      if (!active) return;
+      setSikkeBalance(summary.balance);
+      setLeadsUsedThisMonth(summary.usedThisMonth);
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, helperKey, bookings]);
 
   // Receipts State
   const [receipts, setReceipts] = useState<any[]>([]);
@@ -109,15 +141,11 @@ export default function WalletPage() {
     };
   }, [currentUser, bookings]);
 
-  // UPI Validation helper
-  const validateUpi = (val: string) => {
-    const clean = val.trim().toLowerCase();
-    const upiRegex = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
-    return upiRegex.test(clean);
-  };
+  // UPI Validation helper (strict regex: ^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$)
+  const validateUpi = (val: string) => isValidHelperUpiId(val);
 
   const openUpiModal = () => {
-    setInputUpi(currentUser?.upi_id || '');
+    setInputUpi(currentUser?.upi_id || matchingWorker?.upi_id || '');
     setUpiError('');
     setIsUpiModalOpen(true);
   };
@@ -125,7 +153,7 @@ export default function WalletPage() {
   const handleSaveUpi = async (e: React.FormEvent) => {
     e.preventDefault();
     setUpiError('');
-    const clean = inputUpi.trim().toLowerCase();
+    const clean = inputUpi.trim();
 
     if (!clean) {
       setUpiError('Please enter a valid UPI ID (e.g. name@okaxis)');
@@ -133,12 +161,16 @@ export default function WalletPage() {
     }
 
     if (!validateUpi(clean)) {
-      setUpiError('Invalid UPI ID format. Example: yourname@okaxis, 9876543210@paytm');
+      setUpiError('Invalid UPI ID format. Use letters, digits, ., _, - before @ and letters/digits after @ (e.g. name@okaxis).');
       return;
     }
 
     setSavingUpi(true);
-    await saveUserUpiIdToSupabase(currentUser?.id || '', clean);
+    if (currentUser?.role === 'worker') {
+      await saveHelperUpiId(matchingWorker?.id || '', currentUser.id, clean);
+    } else {
+      await saveUserUpiIdToSupabase(currentUser?.id || '', clean);
+    }
     setSavingUpi(false);
 
     if (currentUser) {
@@ -181,7 +213,19 @@ export default function WalletPage() {
   }
 
   const isWorker = currentUser.role === 'worker';
-  const savedUpiId = currentUser.upi_id || '';
+  const savedUpiId = currentUser.upi_id || matchingWorker?.upi_id || '';
+  const helperCompletedBookings = (bookings || []).filter(
+    (b) =>
+      b.status === 'completed' &&
+      (b.workerId === helperKey ||
+        b.assigned_helper_id === helperKey ||
+        (currentUser.fullName && b.workerName.toLowerCase() === currentUser.fullName.toLowerCase()))
+  );
+  const directCashEarned = helperCompletedBookings.reduce(
+    (sum, b) => sum + (b.amount ?? b.totalAmount ?? 0),
+    0
+  );
+  const leadFeesUsedInr = leadsUsedThisMonth * LEAD_TOKEN_COST_INR;
 
   return (
     <div className="pb-28 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
@@ -222,30 +266,45 @@ export default function WalletPage() {
                   {sikkeBalance} <span className="text-amber-200 text-2xl">सिक्के</span>
                 </h2>
                 <p className="text-amber-100 text-xs mt-2 max-w-md">
-                  1 सिक्का = 1 ग्राहक का काम (₹10)। ग्राहक से मिलने वाला 100% नकद आपका है।
+                  0% commission. ₹{LEAD_TOKEN_COST_INR} per accepted job. {SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.
                 </p>
               </div>
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-col items-start sm:items-end gap-2">
                 <button
+                  type="button"
                   onClick={() => {
-                    setSikkeBalance((prev) => prev + 10);
-                    showToast('10 सिक्के सफलतापूर्वक जोड़े गए! ₹100 UPI द्वारा प्राप्त हुए।', 'success');
+                    setShowTopupNotice(true);
+                    showToast(
+                      IS_PAYMENT_GATEWAY_LIVE
+                        ? 'Redirecting to payment checkout...'
+                        : 'Online token top-up requires server-verified payment (coming soon).',
+                      'info'
+                    );
                   }}
-                  className="btn bg-white text-slate-950 hover:bg-amber-50 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm"
+                  disabled={!IS_PAYMENT_GATEWAY_LIVE}
+                  className="btn bg-white/85 text-slate-800 px-5 py-3 font-black rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm disabled:opacity-80 disabled:cursor-not-allowed"
                 >
-                  <PlusCircle className="h-4 w-4 text-amber-600" />
-                  <span>10 सिक्के खरीदें (₹100)</span>
+                  <PlusCircle className="h-4 w-4 text-amber-700" />
+                  <span>Token Top-Up (Coming Soon)</span>
                 </button>
+                <span className="text-[11px] text-amber-100 font-semibold">
+                  {SIGNUP_FREE_LEADS} free leads credited on signup
+                </span>
               </div>
             </div>
+            {showTopupNotice && (
+              <div className="relative z-10 mt-4 rounded-xl bg-slate-950/40 border border-amber-300/30 p-3 text-xs text-amber-50">
+                Online token top-up is paused until server-verified payment integration goes live. New helpers receive {SIGNUP_FREE_LEADS} free leads on signup, and tokens are only deducted when you accept a job.
+              </div>
+            )}
           </div>
 
           {/* DIRECT CASH COLLECTION EXPLANATION */}
           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
             <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
             <div className="text-xs text-emerald-900 leading-relaxed">
-              <strong>100% Direct Settlement Policy: </strong>
-              MadadMitra does NOT deduct 20-30% from your hard work. Customers pay the service fee directly to you in physical cash or via your personal QR code upon End OTP confirmation.
+              <strong>0% Commission • Direct Settlement: </strong>
+              Many platforms charge commissions from your hard work. MadadMitra takes 0% commission — only ₹{LEAD_TOKEN_COST_INR} per accepted job. Customers pay the service charge directly to you in cash or via your personal UPI ID after completion.
             </div>
           </div>
 
@@ -255,38 +314,59 @@ export default function WalletPage() {
                 <Wallet className="h-5 w-5" />
               </div>
               <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Direct Cash Earned</p>
-              <p className="font-display text-xl font-bold text-slate-900 mt-1">₹8,450</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Retained directly from customers</p>
+              <p className="font-display text-xl font-bold text-slate-900 mt-1">
+                ₹{directCashEarned.toLocaleString('en-IN')}
+              </p>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                {helperCompletedBookings.length > 0
+                  ? `From ${helperCompletedBookings.length} completed job(s)`
+                  : 'Retained directly from customers'}
+              </p>
             </div>
             <div className="card p-5 border border-slate-100">
               <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600 mb-3">
                 <Clock className="h-5 w-5" />
               </div>
               <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">Sikke Used This Month</p>
-              <p className="font-display text-xl font-bold text-slate-900 mt-1">14 Leads</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Platform fee paid: ₹140</p>
+              <p className="font-display text-xl font-bold text-slate-900 mt-1">
+                {leadsUsedThisMonth} {leadsUsedThisMonth === 1 ? 'Lead' : 'Leads'}
+              </p>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                Lead token value used: ₹{leadFeesUsedInr} (₹{LEAD_TOKEN_COST_INR}/accepted job)
+              </p>
             </div>
           </div>
 
           {/* Bank / UPI Details */}
           <div className="card p-6 border border-slate-100">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-slate-900">Registered UPI ID for Customer Transfers</h3>
+              <div>
+                <h3 className="font-bold text-slate-900">Personal UPI ID for Direct Customer Transfers</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Shared with customers only after you accept their booking.
+                </p>
+              </div>
               <button onClick={openUpiModal} className="text-xs font-bold text-brand-600 hover:underline">
-                {savedUpiId ? 'Edit' : 'Update'}
+                {savedUpiId ? 'Edit' : 'Add UPI ID'}
               </button>
             </div>
             <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 border border-slate-200">
               <div className="grid h-12 w-12 place-items-center rounded-xl bg-white shadow-sm border border-slate-100">
                 <Landmark className="h-6 w-6 text-slate-700" />
               </div>
-              <div>
-                <p className="font-bold text-slate-900">PhonePe / GPay Primary UPI</p>
-                <p className="text-xs text-slate-600 font-mono mt-0.5">
-                  {savedUpiId || `${currentUser.phone}@ybl`}
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-slate-900">PhonePe / GPay / BHIM UPI</p>
+                <p className="text-xs text-slate-600 font-mono mt-0.5 truncate">
+                  {savedUpiId || 'No personal UPI ID added yet'}
                 </p>
               </div>
-              <span className="badge bg-emerald-100 text-emerald-700 font-bold ml-auto text-[10px]">Active</span>
+              <span
+                className={`badge font-bold ml-auto text-[10px] ${
+                  savedUpiId ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {savedUpiId ? 'Saved' : 'Not Set'}
+              </span>
             </div>
           </div>
         </div>

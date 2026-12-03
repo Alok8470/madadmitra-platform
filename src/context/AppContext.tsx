@@ -12,6 +12,7 @@ import {
   checkHelperExistsInSupabase,
 } from '../services/helperService';
 import { handleHelperDeclineOrTimeout } from '../services/dispatchService';
+import { refundTokenOnCustomerCancel } from '../services/tokenLedgerService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
 export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
@@ -651,6 +652,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
               if (helperRow && isMounted) {
                 restoredProfile.service = helperRow.service_category || helperRow.service;
+                restoredProfile.upi_id = helperRow.upi_id || restoredProfile.upi_id || '';
                 restoredProfile.kyc = {
                   aadhaarLastFour: helperRow.aadhaar_last4 || '',
                   status: helperRow.verification_status || (helperRow.is_verified ? 'verified' : 'unsubmitted'),
@@ -788,10 +790,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return [b, ...prev];
     });
 
-  const cancelBooking = (id: string) =>
+  const cancelBooking = (id: string) => {
+    const target = bookings.find((b) => b.id === id);
     setBookings((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'cancelled' as const } : b))
     );
+
+    if (target) {
+      const wasAcceptedByHelper =
+        target.status === 'accepted' ||
+        target.status === 'assigned' ||
+        target.status === 'in_progress';
+      const helperIdToRefund = target.assigned_helper_id || target.workerId;
+
+      if (wasAcceptedByHelper && helperIdToRefund) {
+        const matchedHelper = workers.find((w) => w.id === helperIdToRefund);
+        refundTokenOnCustomerCancel(
+          helperIdToRefund,
+          target.id,
+          matchedHelper?.user_id
+        ).catch(console.warn);
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        supabase
+          .from('bookings')
+          .update({
+            status: 'cancelled',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', id)
+          .then(({ error }) => {
+            if (error) console.warn('Booking cancel sync warning:', error.message);
+          });
+      }
+    }
+  };
 
   const decrementFreeBooking = () =>
     setFreeBookingsLeft((n) => Math.max(0, n - 1));

@@ -40,6 +40,7 @@ export function mapHelperRowToWorker(row: any): Worker {
     user_id: row.user_id || undefined,
     name: toTitleCase(row.full_name || row.name || 'Service Partner', 'Service Partner'),
     phone: row.phone || '',
+    upi_id: row.upi_id || undefined,
     service: (row.service_category || row.service || 'cook') as ServiceId,
     service_category: row.service_category || row.service || 'cook',
     rating: Number(row.rating) || 5.0,
@@ -220,6 +221,7 @@ export async function updateHelperInSupabase(
 
   if (updates.name) patch.full_name = updates.name;
   if (updates.phone) patch.phone = updates.phone;
+  if (updates.upi_id !== undefined) patch.upi_id = updates.upi_id || null;
   if (updates.service_category || updates.service) {
     patch.service_category = updates.service_category || updates.service;
   }

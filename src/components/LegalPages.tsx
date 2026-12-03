@@ -101,9 +101,10 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 <p>
                   Helpers onboarding onto MadadMitra voluntarily submit consent-based masked/offline Aadhaar KYC
                   documents, profile photos, and Deoria local reference details. We do not perform unauthorized
-                  real-time biometric or direct UIDAI API authentication. Submitted KYC images and details are used
-                  exclusively for identity verification, safety accountability, and Deoria onboarding review, and are
-                  stored with restricted access controls.
+                  real-time biometric or direct UIDAI API authentication. Submitted KYC images are uploaded into a
+                  private storage bucket (<code className="font-mono text-xs">helper-documents</code>) with strict
+                  owner and admin-only access controls (never exposed as public URLs), and are used exclusively for
+                  identity verification, safety accountability, and Deoria onboarding review.
                 </p>
               </div>
 

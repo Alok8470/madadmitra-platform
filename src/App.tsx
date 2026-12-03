@@ -6,6 +6,7 @@ import Header from './components/Header';
 import Homepage from './components/Homepage';
 import BottomNav from './components/BottomNav';
 import AuthModal from './components/AuthModal';
+import ErrorBoundary from './components/ErrorBoundary';
 import type { UserProfile } from './types';
 
 // Performance Optimization: Dynamic Route Code-Splitting for Sub-1.2s LCP
@@ -97,41 +98,51 @@ function Shell() {
       <div className="w-full max-w-full overflow-x-hidden">
         <Header />
         <main className="w-full max-w-full overflow-x-hidden">
-          {view === 'home' && <Homepage />}
+          <ErrorBoundary onResetToHome={() => setView('home')}>
+            {view === 'home' && <Homepage />}
 
-          <Suspense fallback={<RouteSkeleton />}>
-            {view === 'bookings' && <BookingsView />}
-            {view === 'worker' && <WorkerDashboard />}
-            {view === 'customer' && <CustomerDashboard />}
-            {view === 'admin' && <AdminDashboard />}
-            {view === 'admin-login' && <AdminLoginPage />}
-            {view === 'partner-join' && <PartnerJoinPage />}
-            {view === 'category' && <CategoryPage />}
-            {view === 'wallet' && <WalletPage />}
-            {view === 'reset-password' && <ResetPasswordPage />}
-            {view === 'profile' && <ProfilePage />}
-            {(view === 'privacy-policy' || view === 'terms-of-service' || view === 'refund-policy') && (
-              <LegalPages activePolicy={view} />
-            )}
+            <Suspense fallback={<RouteSkeleton />}>
+              {view === 'bookings' && <BookingsView />}
+              {view === 'worker' && (
+                <ErrorBoundary fallbackTitle="Helper Dashboard encountered an error" onResetToHome={() => setView('home')}>
+                  <WorkerDashboard />
+                </ErrorBoundary>
+              )}
+              {view === 'customer' && <CustomerDashboard />}
+              {view === 'admin' && <AdminDashboard />}
+              {view === 'admin-login' && <AdminLoginPage />}
+              {view === 'partner-join' && <PartnerJoinPage />}
+              {view === 'category' && <CategoryPage />}
+              {view === 'wallet' && (
+                <ErrorBoundary fallbackTitle="Wallet encountered an error" onResetToHome={() => setView('home')}>
+                  <WalletPage />
+                </ErrorBoundary>
+              )}
+              {view === 'reset-password' && <ResetPasswordPage />}
+              {view === 'profile' && <ProfilePage />}
+              {(view === 'privacy-policy' || view === 'terms-of-service' || view === 'refund-policy') && (
+                <LegalPages activePolicy={view} />
+              )}
 
-            {/* WORKER PROFILE ROUTE */}
-            {view === 'worker-profile' && selectedWorker && (
-              <WorkerProfilePage
-                worker={selectedWorker}
-                onBack={() => setView(selectedCategory ? 'category' : 'home')}
-              />
-            )}
+              {/* WORKER PROFILE ROUTE */}
+              {view === 'worker-profile' && selectedWorker && (
+                <WorkerProfilePage
+                  worker={selectedWorker}
+                  onBack={() => setView(selectedCategory ? 'category' : 'home')}
+                />
+              )}
 
-            {/* FALLBACK IF SELECTED WORKER NULL */}
-            {view === 'worker-profile' && !selectedWorker && (
-              <div className="mx-auto max-w-6xl px-4 py-16 text-center">
-                <p className="text-slate-600 font-semibold">No worker selected.</p>
-                <button onClick={() => setView('home')} className="btn-primary mt-4">
-                  Back to Home
-                </button>
-              </div>
-            )}
-          </Suspense>
+              {/* FALLBACK IF SELECTED WORKER NULL */}
+              {view === 'worker-profile' && !selectedWorker && (
+                <div className="mx-auto max-w-6xl px-4 py-16 text-center">
+                  <p className="text-slate-600 font-semibold">No worker selected.</p>
+                  <button onClick={() => setView('home')} className="btn-primary mt-4">
+                    Back to Home
+                  </button>
+                </div>
+              )}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 
@@ -202,10 +213,12 @@ function Shell() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AppProvider>
-        <Shell />
-      </AppProvider>
-    </LanguageProvider>
+    <ErrorBoundary fallbackTitle="MadadMitra encountered an unexpected error">
+      <LanguageProvider>
+        <AppProvider>
+          <Shell />
+        </AppProvider>
+      </LanguageProvider>
+    </ErrorBoundary>
   );
 }

@@ -14,7 +14,9 @@ import {
   PlusCircle,
   Radio,
   Sparkles,
-  Camera
+  Camera,
+  Landmark,
+  AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -30,7 +32,16 @@ import {
   handleHelperAccept,
   handleHelperDeclineOrTimeout,
 } from '../services/dispatchService';
-import { getPlatformFee } from '../services/pricingService';
+import { getPlatformFee, IS_PAYMENT_GATEWAY_LIVE } from '../services/pricingService';
+import { saveSession } from '../services/authService';
+import {
+  getTokenLedgerSummary,
+  deductTokenOnJobAccept,
+  saveHelperUpiId,
+  isValidHelperUpiId,
+  SIGNUP_FREE_LEADS,
+  LEAD_TOKEN_COST_INR,
+} from '../services/tokenLedgerService';
 import { getLocalDateString } from '../utils/formatters';
 
 interface IncomingJobOffer {
@@ -47,12 +58,24 @@ interface IncomingJobOffer {
 }
 
 export default function WorkerDashboard() {
-  const { workers, toggleWorkerOnline, bookings, addBooking, cancelBooking, setView, currentUser, openAuthModal, forceHelperLogout } = useApp();
+  const {
+    workers,
+    toggleWorkerOnline,
+    bookings,
+    addBooking,
+    updateBooking,
+    setView,
+    currentUser,
+    setCurrentUser,
+    openAuthModal,
+    forceHelperLogout,
+    showToast,
+  } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
   const [animating, setAnimating] = useState(false);
-  const [sikkaBalance, setSikkaBalance] = useState(5); // Default 5 free lead tokens
+  const [sikkaBalance, setSikkaBalance] = useState(0);
   const [showRechargeModal, setShowRechargeModal] = useState(false);
   const [showIncomingAlert, setShowIncomingAlert] = useState(false);
   const [incomingOffer, setIncomingOffer] = useState<IncomingJobOffer | null>(null);
@@ -61,6 +84,10 @@ export default function WorkerDashboard() {
   const [otpErrors, setOtpErrors] = useState<Record<string, string>>({});
   const [successNotices, setSuccessNotices] = useState<Record<string, string>>({});
   const [activeKeypad, setActiveKeypad] = useState<{ id: string; type: 'start' | 'end' } | null>(null);
+  const [upiInput, setUpiInput] = useState('');
+  const [upiError, setUpiError] = useState('');
+  const [upiSaving, setUpiSaving] = useState(false);
+  const [upiSavedNotice, setUpiSavedNotice] = useState(false);
 
   const handleKeypadPress = (bookingId: string, type: 'start' | 'end', digit: string) => {
     if (type === 'start') {
@@ -95,15 +122,15 @@ export default function WorkerDashboard() {
             </span>
             <h1 className="mt-4 font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
               {isHi ? (
-                <>अपनी मेहनत की पूरी कमाई खुद रखें।<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% कमीशन। लॉन्च फ्री ट्रायल सक्रिय।</span></>
+                <>अपनी मेहनत की पूरी कमाई खुद रखें।<br /><span className="text-amber-300">0% कमीशन। प्रति स्वीकार्य काम ₹10।</span></>
               ) : (
-                <>Keep 100% of Your Earnings.<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-amber-300 to-white">0% Commission. Launch Free Trial Active.</span></>
+                <>Keep 100% of Your Earnings.<br /><span className="text-amber-300">0% commission. ₹10 per accepted job.</span></>
               )}
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
               {isHi
-                ? 'भारत के सबसे ईमानदार घरेलू सहायक नेटवर्क से जुड़ें। स्थानीय हार्डवेयर केंद्रों व आधार द्वारा सत्यापित होकर दैनिक काम पाएं।'
-                : 'Join India’s most honest manual helper network. Keep 100% of what customers pay with zero platform cut. Verified through local Hardware Kendras & Aadhaar.'}
+                ? 'देवरिया के स्थानीय सेवा साथी नेटवर्क से जुड़ें। साइनअप पर 5 मुफ़्त लीड पाएं और ग्राहकों से मिलने वाला 100% पैसा खुद रखें।'
+                : 'Join Deoria’s local helper network. Get 5 free leads on signup and keep 100% of what customers pay with 0% commission.'}
             </p>
 
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
@@ -156,12 +183,12 @@ export default function WorkerDashboard() {
               ₹0
             </div>
             <h4 className="mt-3 font-bold text-slate-900 text-sm">
-              {isHi ? '0% कमीशन कट' : '0% Commission Cut'}
+              {isHi ? '0% कमीशन' : '0% Commission'}
             </h4>
             <p className="mt-1 text-xs text-slate-500">
               {isHi
-                ? 'एग्रीगेटर 20-30% कमीशन काटते हैं। मदद मित्र पर पूरे पैसे सीधे आपके हैं।'
-                : 'Aggregators take 20–30% of your earnings. With MadadMitra, you keep every rupee customers pay.'}
+                ? 'कई प्लेटफॉर्म कमीशन काटते हैं। मदद मित्र पर 0% कमीशन — सिर्फ ₹10 प्रति स्वीकार्य काम।'
+                : 'Many platforms charge commissions on your earnings. With MadadMitra: 0% commission. ₹10 per accepted job.'}
             </p>
           </div>
 
@@ -174,8 +201,8 @@ export default function WorkerDashboard() {
             </h4>
             <p className="mt-1 text-xs text-slate-500">
               {isHi
-                ? 'ग्राहक काम पूरा होने पर सीधे नकद या आपके क्यूआर कोड पर भुगतान करता है।'
-                : 'Customer pays cash or scans your personal UPI QR upon completion. Zero delay or holding.'}
+                ? 'ग्राहक काम पूरा होने पर सीधे नकद या आपके व्यक्तिगत UPI पर भुगतान करता है।'
+                : 'Customer pays cash or transfers to your personal UPI upon completion. Zero delay or holding.'}
             </p>
           </div>
 
@@ -184,12 +211,12 @@ export default function WorkerDashboard() {
               <BadgeCheck className="h-5 w-5" />
             </div>
             <h4 className="mt-3 font-bold text-slate-900 text-sm">
-              {isHi ? 'दुकानदार गारंटी बैज' : 'Hardware Store Trust'}
+              {isHi ? 'आधार-सत्यापित प्रोफ़ाइल' : 'Aadhaar-Verified Profile'}
             </h4>
             <p className="mt-1 text-xs text-slate-500">
               {isHi
-                ? 'आपके इलाके के हार्डवेयर स्टोर पार्टनर की गारंटी से ग्राहकों का पक्का भरोसा मिलता है।'
-                : 'Guaranteed by your local hardware store partner with official guarantor trust marks.'}
+                ? 'सहमति-आधारित आधार KYC जांच से देवरिया के परिवारों का भरोसा बनाएं।'
+                : 'Build trust with Deoria families through consent-based Aadhaar KYC and direct service coordination.'}
             </p>
           </div>
 
@@ -198,12 +225,12 @@ export default function WorkerDashboard() {
               <Star className="h-5 w-5" />
             </div>
             <h4 className="mt-3 font-bold text-slate-900 text-sm">
-              {isHi ? '5 मुफ़्त लीड टोकन' : '5 Free Lead Tokens'}
+              {isHi ? 'साइनअप पर 5 मुफ़्त लीड' : '5 Free Leads on Signup'}
             </h4>
             <p className="mt-1 text-xs text-slate-500">
               {isHi
-                ? 'पंजीकरण पर तुरंत 5 मुफ़्त लीड टोकन पाएं और पहले ही दिन से काम शुरू करें।'
-                : 'Receive 5 Free Lead Tokens (₹50 value) upon signing up to start getting local jobs immediately.'}
+                ? 'साइनअप पर 5 मुफ़्त लीड पाएं। टोकन केवल काम स्वीकार करने पर कटता है, देखने या मना करने पर नहीं।'
+                : '5 free leads on signup. Only 1 token (₹10) is deducted when you accept a job — never on viewing or declining.'}
             </p>
           </div>
         </div>
@@ -223,32 +250,50 @@ export default function WorkerDashboard() {
       id: currentUser.id,
       name: currentUser.fullName || 'Service Partner',
       phone: currentUser.phone || '',
-      service: (currentUser.service as any) || 'electrician',
-      rating: 4.9,
-      jobs: 24,
-      city: currentUser.city || 'Agra',
-      area: currentUser.area || 'Kamla Nagar',
+      upi_id: currentUser.upi_id || '',
+      service: (currentUser.service as any) || 'maid',
+      rating: 5.0,
+      jobs: 0,
+      city: currentUser.city || 'Deoria',
+      area: currentUser.area || 'Raghav Nagar',
       online: true,
       pricePerVisit: 200,
       avatarColor: 'bg-emerald-600',
-      verified: true,
-      experienceYears: 4,
-      badgeTag: isHi ? 'सत्यापित मिस्त्री' : 'Verified Partner',
-      about: 'Verified household service professional.',
+      verified: currentUser.kyc?.status === 'verified',
+      experienceYears: 1,
+      badgeTag: currentUser.kyc?.status === 'verified' ? (isHi ? 'सत्यापित साथी' : 'Verified Partner') : 'New Partner',
+      about: 'Local Deoria household service partner.',
       sikkaBalance: sikkaBalance,
       kyc: currentUser.kyc || {
-        aadhaarLastFour: '4819',
-        status: 'verified',
-        policeVerificationNo: 'UP-POLICE-VERIFIED',
-        vaccinationStatus: 'fully_vaccinated',
-        kendraGuarantorName: 'Shri Ram Hardware & Sanitary',
-        kendraGuarantorShop: 'Kamla Nagar Main Market, Agra',
+        aadhaarLastFour: '',
+        status: 'unverified',
       },
     };
 
-  const myBookings = bookings.filter((b) => b.workerName === me.name || b.workerId === me.id);
+  const myBookings = bookings.filter((b) => b.workerName === me.name || b.workerId === me.id || b.assigned_helper_id === me.id);
   const activeBookings = myBookings.filter((b) => b.status === 'accepted' || b.status === 'in_progress');
-  const completedJobs = myBookings.filter((b) => b.status === 'completed').length;
+  const completedBookingsList = myBookings.filter((b) => b.status === 'completed');
+  const completedJobs = completedBookingsList.length;
+  const completedDirectEarnings = completedBookingsList.reduce(
+    (sum, b) => sum + (b.amount ?? b.totalAmount ?? 0),
+    0
+  );
+
+  // Sync ledger-backed token balance (SUM(delta) from public.token_ledger) and helper UPI input
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'worker') return;
+    let active = true;
+    getTokenLedgerSummary(me.id, currentUser.id).then((summary) => {
+      if (active) setSikkaBalance(summary.balance);
+    });
+    return () => {
+      active = false;
+    };
+  }, [me.id, currentUser?.id, currentUser?.role, bookings]);
+
+  useEffect(() => {
+    setUpiInput(currentUser?.upi_id || me.upi_id || '');
+  }, [currentUser?.upi_id, me.upi_id]);
 
   // ── Dedicated Real-Time Delete Guard for Helper Dashboard ──
   useEffect(() => {
@@ -377,12 +422,55 @@ export default function WorkerDashboard() {
     setShowIncomingAlert(true);
   };
 
+  const handleSaveHelperUpi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpiError('');
+    setUpiSavedNotice(false);
+    const clean = upiInput.trim();
+
+    if (!clean) {
+      setUpiError(
+        isHi
+          ? 'कृपया अपनी मान्य UPI ID दर्ज करें (जैसे name@okaxis)।'
+          : 'Please enter a valid UPI ID (e.g. name@okaxis or 9876543210@ybl).'
+      );
+      return;
+    }
+
+    if (!isValidHelperUpiId(clean)) {
+      setUpiError(
+        isHi
+          ? 'UPI ID का प्रारूप सही नहीं है। उदाहरण: name@okaxis, 9876543210@ybl'
+          : 'Invalid UPI ID format. Use letters, numbers, ., _, - before @ and bank handle after @ (e.g. name@okaxis).'
+      );
+      return;
+    }
+
+    setUpiSaving(true);
+    const res = await saveHelperUpiId(me.id, currentUser?.id, clean);
+    setUpiSaving(false);
+
+    if (!res.success) {
+      setUpiError(res.error || 'Could not save UPI ID');
+      return;
+    }
+
+    if (currentUser) {
+      const updatedUser = { ...currentUser, upi_id: res.upi_id };
+      saveSession(updatedUser);
+      setCurrentUser(updatedUser);
+    }
+    setUpiSavedNotice(true);
+    showToast(isHi ? 'UPI ID सफलतापूर्वक सहेजी गई!' : 'Personal UPI ID saved successfully!', 'success');
+  };
+
   const handleAcceptAlert = async () => {
     if (sikkaBalance < 1) {
-      alert(
+      showToast(
         isHi
-          ? 'आपके पास पर्याप्त सिक्के नहीं हैं। कृपया सिक्के रिचार्ज करें।'
-          : 'Insufficient Lead Tokens. Please recharge your wallet.'
+          ? 'आपके पास पर्याप्त लीड टोकन नहीं हैं।'
+          : 'Insufficient lead tokens. Online top-ups open soon.',
+        'error'
       );
       setShowRechargeModal(true);
       setShowIncomingAlert(false);
@@ -396,11 +484,15 @@ export default function WorkerDashboard() {
     const area = incomingOffer?.customerArea || me.area;
     const addr = incomingOffer?.address || `Customer location in ${area}`;
 
-    setSikkaBalance((prev) => Math.max(0, prev - 1));
+    // Deduct 1 token ONLY when helper accepts a job (reason = 'job_accept')
+    const updatedLedger = await deductTokenOnJobAccept(me.id, bookingId, currentUser?.id);
+    setSikkaBalance(updatedLedger.balance);
     setShowIncomingAlert(false);
 
+    const resolvedUpi = currentUser?.upi_id || me.upi_id || undefined;
+
     // Call acceptHelperOffer to update Supabase in real-time
-    await handleHelperAccept(bookingId, me);
+    await handleHelperAccept(bookingId, { ...me, upi_id: resolvedUpi });
 
     // Create / add the active accepted booking locally
     const newBooking: Booking = {
@@ -408,9 +500,11 @@ export default function WorkerDashboard() {
       bookingCode: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
       workerName: me.name,
       workerId: me.id,
+      workerPhone: me.phone,
+      workerUpiId: resolvedUpi,
       service: srv as any,
-      customerName: incomingOffer?.customerName || 'Sunil Agarwal',
-      customerPhone: incomingOffer?.customerPhone || '9837124589',
+      customerName: incomingOffer?.customerName || 'Customer',
+      customerPhone: incomingOffer?.customerPhone || '',
       date: getLocalDateString(),
       time: 'Immediate Dispatch',
       status: 'accepted',
@@ -451,8 +545,7 @@ export default function WorkerDashboard() {
     const targetOtp = booking.startJobOtp || '4821';
 
     if (entered === targetOtp) {
-      cancelBooking(booking.id);
-      addBooking({
+      updateBooking({
         ...booking,
         status: 'in_progress',
         startedAt: new Date().toISOString(),
@@ -475,8 +568,7 @@ export default function WorkerDashboard() {
     const targetOtp = booking.endJobOtp || '9134';
 
     if (entered === targetOtp) {
-      cancelBooking(booking.id);
-      addBooking({
+      updateBooking({
         ...booking,
         status: 'completed',
         completedAt: new Date().toISOString(),
@@ -507,16 +599,16 @@ export default function WorkerDashboard() {
               <span>Partner Pass Status</span>
             </div>
             <h2 className="font-display text-lg sm:text-xl font-black text-slate-950">
-              Plan: Launch Free Trial Active (0% Commission)
+              Plan: 0% Commission • ₹{LEAD_TOKEN_COST_INR} per accepted job
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-              Keep 100% of every customer payment. Standard Partner Pass: <strong>₹499/month</strong> after launch trial.
+              {SIGNUP_FREE_LEADS} free leads on signup. You keep 100% of every customer payment with 0% commission — 1 token (₹{LEAD_TOKEN_COST_INR}) is deducted only when you accept a job.
             </p>
           </div>
           <div className="shrink-0 flex items-center gap-2 self-start sm:self-center">
             <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-xs">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Active • ₹0/mo Trial</span>
+              <span>0% Commission • {SIGNUP_FREE_LEADS} Free Leads</span>
             </span>
           </div>
         </div>
@@ -542,20 +634,20 @@ export default function WorkerDashboard() {
             </div>
             <p className="mt-2 text-xs text-slate-300 max-w-md leading-relaxed">
               {isHi
-                ? '1 सिक्का = 1 ग्राहक का काम (₹10)। काम का 100% पैसा (₹150 - ₹350) सीधे ग्राहक से आपको मिलता है। 0% कमीशन।'
-                : '1 Token = 1 Confirmed Customer Lead (₹10). You keep 100% of customer payments (₹150 - ₹350) with Zero Commission.'}
+                ? `0% कमीशन। प्रति स्वीकार्य काम ₹${LEAD_TOKEN_COST_INR}। साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त लीड — टोकन केवल काम स्वीकार करने पर कटता है।`
+                : `0% commission. ₹${LEAD_TOKEN_COST_INR} per accepted job. ${SIGNUP_FREE_LEADS} free leads on signup — 1 token deducted only when you accept a job.`}
             </p>
 
             {/* Visual Token Fuel Gauge */}
             <div className="mt-3.5 max-w-xs">
               <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1">
                 <span>{isHi ? 'वॉलेट क्षमता' : 'Lead Capacity'}</span>
-                <span>{sikkaBalance} / 10</span>
+                <span>{sikkaBalance} / {Math.max(5, sikkaBalance)}</span>
               </div>
               <div className="w-full bg-white/15 rounded-full h-2 overflow-hidden">
                 <div
                   className="bg-amber-400 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, (sikkaBalance / 10) * 100)}%` }}
+                  style={{ width: `${Math.min(100, (sikkaBalance / Math.max(5, sikkaBalance)) * 100)}%` }}
                 />
               </div>
             </div>
@@ -567,7 +659,7 @@ export default function WorkerDashboard() {
               className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3 px-5 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>{isHi ? 'सिक्के रिचार्ज करें' : 'Buy Lead Tokens'}</span>
+              <span>{isHi ? 'टोकन रिचार्ज जानकारी' : 'Token Top-Up Info'}</span>
             </button>
             <button
               onClick={handleSimulateAlert}
@@ -588,16 +680,16 @@ export default function WorkerDashboard() {
           </div>
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-              {isHi ? 'आज की शिफ्ट' : "Today's Active Shift"}
+              {isHi ? 'आपका कार्य रिकॉर्ड' : 'Your Real Job Earnings'}
             </span>
             <p className="font-extrabold text-slate-900 text-sm sm:text-base">
-              {completedJobs} {isHi ? 'काम संपन्न' : 'Jobs Completed'} • ₹{completedJobs * 250 || 0} {isHi ? 'सीधे नकद' : 'Direct Cash In Hand'}
+              {completedJobs} {isHi ? 'काम संपन्न' : 'Jobs Completed'} • ₹{completedDirectEarnings.toLocaleString('en-IN')} {isHi ? 'सीधे नकद/UPI' : 'Direct Cash/UPI Earned'}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <span className="badge bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 text-xs">
-            {isHi ? '100% आपकी कमाई (0% कमीशन)' : '100% Kept by Worker (0% Cut)'}
+            {isHi ? '0% कमीशन • ₹10 प्रति स्वीकार्य काम' : '0% Commission • ₹10 per accepted job'}
           </span>
         </div>
       </div>
@@ -850,7 +942,7 @@ export default function WorkerDashboard() {
                   {me.verified && <BadgeCheck className="h-5 w-5 text-brand-600" />}
                 </div>
                 <p className="text-sm text-slate-500">
-                  {SERVICE_LABELS[me.service]} • {me.area} ({me.city || 'Agra'})
+                  {SERVICE_LABELS[me.service]} • {me.area} ({me.city || 'Deoria'})
                 </p>
                 <div className="mt-1 flex items-center gap-2 text-xs">
                   <span className="font-bold text-brand-700">₹{me.pricePerVisit} / {isHi ? 'विज़िट' : 'visit charge'}</span>
@@ -892,31 +984,100 @@ export default function WorkerDashboard() {
         language={language}
       />
 
-      {/* LOCAL HARDWARE KENDRA GUARANTOR BADGE */}
+      {/* PERSONAL UPI ID SETTINGS CARD */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700">
+              <Landmark className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                {isHi ? 'सीधे ग्राहक भुगतान के लिए व्यक्तिगत UPI ID' : 'Personal UPI ID for Direct Customer Payouts'}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {isHi
+                  ? 'ग्राहक के साथ केवल तभी साझा किया जाता है जब आप काम स्वीकार करते हैं।'
+                  : 'Kept private and revealed to customers only after you accept a booking.'}
+              </p>
+            </div>
+          </div>
+          {currentUser?.upi_id && (
+            <span className="badge bg-emerald-100 text-emerald-800 font-bold text-[10px] self-start sm:self-center">
+              Saved: {currentUser.upi_id}
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveHelperUpi} className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={upiInput}
+            onChange={(e) => {
+              setUpiInput(e.target.value.replace(/\s+/g, ''));
+              setUpiError('');
+              setUpiSavedNotice(false);
+            }}
+            placeholder="e.g. yourname@okaxis or 9876543210@ybl"
+            className="input flex-1 text-xs sm:text-sm font-mono"
+            aria-label="Helper Personal UPI ID"
+          />
+          <button
+            type="submit"
+            disabled={upiSaving}
+            className="btn-primary px-5 py-2.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+          >
+            {upiSaving ? 'Saving...' : isHi ? 'UPI ID सहेजें' : 'Save UPI ID'}
+          </button>
+        </form>
+
+        {upiError && (
+          <p className="mt-2 text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{upiError}</span>
+          </p>
+        )}
+        {upiSavedNotice && !upiError && (
+          <p className="mt-2 text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {isHi
+                ? 'UPI ID सहेज ली गई है। काम स्वीकार करने के बाद ग्राहक इस पर भुगतान कर सकते हैं।'
+                : 'UPI ID saved. Customers will see it only after you accept their booking.'}
+            </span>
+          </p>
+        )}
+      </div>
+
+      {/* PARTNER IDENTITY & PRICING SUMMARY */}
       <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2 border-b border-emerald-200/80 pb-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-emerald-700" />
             <h3 className="font-display text-sm font-black uppercase tracking-wider text-emerald-950">
-              {isHi ? 'हार्डवेयर स्टोर गारंटी व पहचान स्थिति' : 'Hardware Store Guarantor & Identity Status'}
+              {isHi ? 'पार्टनर पहचान व कमीशन स्थिति' : 'Deoria Partner Identity & Plan Status'}
             </h3>
           </div>
-          <span className="badge bg-emerald-600 text-white font-bold text-[10px] tracking-wide">
-            {isHi ? 'आधार सत्यापित' : 'AADHAAR VERIFIED'}
+          <span
+            className={`badge font-bold text-[10px] tracking-wide ${
+              me.verified ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'
+            }`}
+          >
+            {me.verified ? (isHi ? 'आधार सत्यापित' : 'AADHAAR VERIFIED') : (isHi ? 'केवाईसी लंबित' : 'KYC PENDING')}
           </span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div className="rounded-xl bg-white p-3 border border-emerald-200">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'हार्डवेयर स्टोर पार्टनर' : 'Nodal Hardware Store'}
+              {isHi ? 'सेवा शहर व क्षेत्र' : 'Service Hub'}
             </span>
             <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5 truncate">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span>{me.kyc?.kendraGuarantorName || 'Shri Ram Hardware'}</span>
+              <span>{me.area || 'Raghav Nagar'}, Deoria</span>
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'दुकानदार गारंटी प्रमाणित' : 'Vouched by Local Store'}
+              {isHi ? 'स्थानीय देवरिया सेवा साथी' : 'Deoria Local Partner Network'}
             </p>
           </div>
 
@@ -926,36 +1087,36 @@ export default function WorkerDashboard() {
             </span>
             <p className="mt-1 font-mono font-bold text-slate-900 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              •••• •••• {me.kyc?.aadhaarLastFour || '4819'}
+              {me.kyc?.aadhaarLastFour ? `•••• •••• ${me.kyc.aadhaarLastFour}` : 'Upload in KYC section'}
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'सहमति-आधारित ऑफलाइन जांच पूर्ण' : 'Consent-based KYC Verified'}
+              {isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-based KYC check'}
             </p>
           </div>
 
           <div className="rounded-xl bg-white p-3 border border-emerald-200">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'मोहल्ला ट्रस्ट रिकॉर्ड' : 'Mohalla Trust Record'}
+              {isHi ? 'पूर्ण कार्य रिकॉर्ड' : 'Completed Jobs'}
             </span>
             <p className="mt-1 font-bold text-slate-900 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {me.mohallaJobsCount || 18} {isHi ? 'घरों में सेवा' : 'Homes Served'}
+              {completedJobs} {isHi ? 'काम पूर्ण' : 'Jobs Completed'}
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'पड़ोसी द्वारा प्रमाणित' : 'Neighbor Vouched'}
+              {isHi ? 'वास्तविक बुकिंग से गणना' : 'Tracked from live bookings'}
             </p>
           </div>
 
           <div className="rounded-xl bg-white p-3 border border-emerald-200">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {isHi ? 'पार्टनर पास प्लान' : 'Partner Pass Plan'}
+              {isHi ? 'पार्टनर प्लान' : 'Partner Pricing'}
             </span>
             <p className="mt-1 font-bold text-emerald-700 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               0% Commission
             </p>
             <p className="text-[10px] text-emerald-700 font-medium mt-0.5">
-              {isHi ? 'लॉन्च ट्रायल सक्रिय • बाद में ₹499/माह' : 'Launch Free Trial • ₹499/mo after'}
+              ₹{LEAD_TOKEN_COST_INR}/accepted job • {SIGNUP_FREE_LEADS} free leads on signup
             </p>
           </div>
         </div>
@@ -1072,71 +1233,53 @@ export default function WorkerDashboard() {
           title={isHi ? 'सिक्के खरीदें' : 'Buy Lead Tokens (Sikka Packs)'}
         >
           <div className="py-2 space-y-4">
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 leading-relaxed">
               {isHi
-                ? 'प्रत्येक सिक्का (1 सिक्का = ₹10) से आपको 1 कन्फर्म ग्राहक का काम मिलता है। ग्राहक से मिलने वाली पूरी मजदूरी सीधे आपकी है।'
-                : '1 Lead Token (₹10) unlocks 1 confirmed household booking. You keep 100% of customer payments directly with Zero Commission.'}
+                ? `0% कमीशन। प्रति स्वीकार्य काम ₹${LEAD_TOKEN_COST_INR}। हर नए साथी को साइनअप पर ${SIGNUP_FREE_LEADS} मुफ़्त लीड मिलती हैं।`
+                : `0% commission. ₹${LEAD_TOKEN_COST_INR} per accepted job. Every new partner receives ${SIGNUP_FREE_LEADS} free leads on signup.`}
             </p>
 
-            <div className="space-y-3">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1.5">
+              <p className="font-extrabold">
+                {IS_PAYMENT_GATEWAY_LIVE
+                  ? 'Verified UPI Token Recharge'
+                  : 'Online Token Top-Up Requires Server-Verified Payment (Coming Soon)'}
+              </p>
+              <p className="leading-relaxed text-amber-900">
+                {IS_PAYMENT_GATEWAY_LIVE
+                  ? 'Select a token pack below to complete payment.'
+                  : `To keep wallet balances tamper-proof, online token top-ups are paused until gateway payment verification is live. You start with ${SIGNUP_FREE_LEADS} free leads on signup, and 1 token is deducted only when you accept a job (refunded automatically if a customer cancels an accepted booking).`}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
               {[
                 {
                   sikke: 10,
                   price: 100,
-                  tag: isHi ? 'सबसे लोकप्रिय' : 'Most Popular',
-                  label: isHi ? '10 सिक्के' : '10 Lead Tokens',
-                  sub: isHi ? '10 सीधे ग्राहक के काम' : '10 direct confirmed jobs',
-                },
-                {
-                  sikke: 25,
-                  price: 220,
-                  tag: isHi ? 'बचत पैक' : 'Saver Pack (+3 Bonus Tokens)',
-                  label: isHi ? '25 सिक्के' : '25 Lead Tokens',
-                  sub: isHi ? '25 सीधे ग्राहक के काम' : '25 direct confirmed jobs',
-                },
-                {
-                  sikke: 50,
-                  price: 400,
-                  tag: isHi ? 'सुपर सेवर पैक' : 'Super Saver Pack',
-                  label: isHi ? '50 सिक्के' : '50 Lead Tokens',
-                  sub: isHi ? '50 सीधे ग्राहक के काम' : '50 direct confirmed jobs',
+                  label: isHi ? '10 सिक्के पैक' : '10 Lead Tokens',
+                  sub: isHi ? '₹10 प्रति स्वीकार्य काम' : '10 accepted jobs (₹10/job)',
                 },
               ].map((pack) => (
                 <div
                   key={pack.sikke}
-                  className="flex items-center justify-between p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-400 hover:bg-amber-50/20 transition-all cursor-pointer"
-                  onClick={() => {
-                    setSikkaBalance((prev) => prev + pack.sikke);
-                    setShowRechargeModal(false);
-                    alert(
-                      isHi
-                        ? `बधाई! आपके खाते में ${pack.sikke} सिक्के जोड़ दिए गए हैं।`
-                        : `Success! ${pack.sikke} Lead Tokens added to your wallet.`
-                    );
-                  }}
+                  className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 bg-slate-50/70 opacity-85"
                 >
                   <div>
-                    <span className="text-[10px] font-extrabold text-amber-700 uppercase bg-amber-100 px-2 py-0.5 rounded-full">
-                      {pack.tag}
-                    </span>
-                    <h4 className="font-display font-extrabold text-slate-900 text-lg mt-1">
+                    <h4 className="font-display font-extrabold text-slate-900 text-base">
                       {pack.label}
                     </h4>
                     <p className="text-xs text-slate-500">{pack.sub}</p>
                   </div>
-                  <button className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-2.5 px-5 text-sm rounded-xl shadow-sm">
-                    ₹{pack.price} (UPI)
+                  <button
+                    type="button"
+                    disabled={!IS_PAYMENT_GATEWAY_LIVE}
+                    className="btn bg-slate-200 text-slate-600 font-bold py-2 px-4 text-xs rounded-xl cursor-not-allowed"
+                  >
+                    ₹{pack.price} • Coming Soon
                   </button>
                 </div>
               ))}
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600">
-              {isHi ? (
-                <>🏪 <strong>दुकान से रिचार्ज:</strong> आप अपने नजदीकी मदद मित्र हार्डवेयर केंद्र पर नकद ₹100 देकर भी 10 सिक्के डलवा सकते हैं।</>
-              ) : (
-                <>🏪 <strong>Offline Store Recharge:</strong> You can also pay ₹100 cash at any registered MadadMitra Hardware Partner Store to add 10 tokens.</>
-              )}
             </div>
           </div>
         </Modal>

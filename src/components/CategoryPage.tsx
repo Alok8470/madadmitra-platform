@@ -805,9 +805,9 @@ export default function CategoryPage() {
                             </>
                           )}
                         </div>
-                        {isRepairCategory ? (
+                        {isRepairCategory && w.kyc?.kendraGuarantorName ? (
                           <p className="text-[11px] text-emerald-800 font-medium mt-1">
-                            🏪 Vouched by {w.kyc?.kendraGuarantorName || 'Local Hardware Store'}
+                            ✓ Verified Partner Store: {w.kyc.kendraGuarantorName}
                           </p>
                         ) : isVerified ? (
                           <p className="text-[11px] text-emerald-800 font-medium mt-1 flex items-center gap-1">
