@@ -5,4 +5,4 @@ Disallow: /admin
 Disallow: /admin-login
 Disallow: /reset-password
 
-Sitemap: https://madadmitra.in/sitemap.xml
+Sitemap: https://madadmitra.work/sitemap.xml

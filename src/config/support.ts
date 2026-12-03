@@ -7,7 +7,7 @@ export const SUPPORT_CONFIG = {
   city: 'Deoria, Uttar Pradesh',
   whatsappNumber: '919454000119',
   phoneDisplay: '+91 94540 00119',
-  email: 'support@madadmitra.in',
+  email: 'support@madadmitra.work',
   hours: '8:00 AM – 8:00 PM IST (Deoria Desk)',
 } as const;
 
