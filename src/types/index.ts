@@ -210,6 +210,8 @@ export interface Booking {
   customerLat?: number;
   customerLng?: number;
   createdAt?: string;
+  acceptedAt?: string;
+  updatedAt?: string;
 }
 
 export interface HardwareMerchant {

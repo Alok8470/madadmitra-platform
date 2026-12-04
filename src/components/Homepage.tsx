@@ -1291,8 +1291,8 @@ export default function Homepage() {
               {
                 q: isHi ? '0% हेल्पर कमीशन और सीधा भुगतान कैसे काम करता है?' : 'How do 0% helper commission and direct payments work?',
                 a: isHi
-                  ? 'बुकिंग के समय आप केवल ₹29–₹199 का टियर बुकिंग/सुरक्षा शुल्क (या MADADDO कोड से ₹0) ऑनलाइन देते हैं। काम पूरा होने के बाद सेवा शुल्क का 100% पैसा सीधे मददगार को नकद या UPI से मिलता है — मदद मित्र कोई कमीशन नहीं काटता।'
-                  : 'You pay only the tiered ₹29–₹199 booking & Suraksha fee online (or ₹0 with MADADDO on your first booking). After service completion, you pay 100% of the service charge directly to your helper via Cash or helper UPI — MadadMitra takes 0% commission.',
+                  ? 'बुकिंग के समय आप केवल ₹29–₹199 का टियर बुकिंग शुल्क (या MADADDO कोड से ₹0) ऑनलाइन देते हैं। काम पूरा होने के बाद सेवा शुल्क का 100% पैसा सीधे मददगार को नकद या UPI से मिलता है — मदद मित्र कोई कमीशन नहीं काटता।'
+                  : 'You pay only the tiered ₹29–₹199 booking fee online (or ₹0 with MADADDO on your first booking). After service completion, you pay 100% of the service charge directly to your helper via Cash or helper UPI — MadadMitra takes 0% commission.',
               },
               {
                 q: isHi ? '48-घंटे की री-वर्क गारंटी क्या है?' : 'How does 48-hour re-work coordination work?',

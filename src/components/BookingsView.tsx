@@ -271,7 +271,7 @@ export default function BookingsView() {
                     <p className="font-display text-lg font-extrabold text-slate-900">
                       ₹{totalPayable}
                     </p>
-                    <p className="text-[11px] text-brand-700 font-semibold">₹{platformFee} Suraksha fee</p>
+                    <p className="text-[11px] text-brand-700 font-semibold">₹{platformFee} Booking Fee</p>
                   </div>
                 </div>
 
@@ -304,7 +304,7 @@ export default function BookingsView() {
                   <div className="flex items-start justify-between gap-2 pt-1.5 border-t border-slate-200/70">
                     <div>
                       <span className="font-bold text-brand-800">
-                        MadadMitra Platform &amp; Suraksha Fee
+                        MadadMitra Booking Fee
                       </span>
                       <span className="block text-[10px] text-slate-500 italic">
                         Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch
@@ -490,7 +490,7 @@ export default function BookingsView() {
         const invPlatformFee = invRawFee ?? getPlatformFee(invServiceAmt, Boolean(activeInvoiceModal.isUrgentSOS), invMonthly);
         const invTotal = activeInvoiceModal.totalAmount ?? (invServiceAmt + invPlatformFee);
         return (
-        <Modal open={true} onClose={() => setActiveInvoiceModal(null)} title="Official Bill & Suraksha Receipt">
+        <Modal open={true} onClose={() => setActiveInvoiceModal(null)} title="Official Bill & Booking Fee Receipt">
           <div className="space-y-4 py-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -523,7 +523,7 @@ export default function BookingsView() {
               </div>
               <div className="flex justify-between text-brand-800 gap-2">
                 <div>
-                  <span className="font-semibold">MadadMitra Platform &amp; Suraksha Fee</span>
+                  <span className="font-semibold">MadadMitra Booking Fee</span>
                   <span className="block text-[10px] text-slate-500">Includes 48-Hour Re-work Guarantee &amp; Aadhaar-verified dispatch</span>
                 </div>
                 <span className="font-bold text-brand-700 shrink-0">₹{invPlatformFee}</span>
@@ -539,7 +539,7 @@ export default function BookingsView() {
             </div>
 
             <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">
-              💡 Zero hidden charges. Your Suraksha fee unlocks Aadhaar-verified dispatch and our 48-Hour Re-work Guarantee.
+              💡 Zero hidden charges. Your Booking Fee unlocks Aadhaar-verified dispatch and our 48-Hour Re-work Guarantee.
             </div>
 
             <button onClick={() => setActiveInvoiceModal(null)} className="btn-primary w-full text-xs py-3">
@@ -619,7 +619,7 @@ export default function BookingsView() {
               <span className="font-semibold">{cancelTarget.time}</span>?
             </p>
             <div className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-800">
-              Free cancellation available up to 2 hours before scheduled slot. Your ₹{cancelTarget.platform_fee ?? cancelTarget.fee ?? 29} Suraksha fee
+              Free cancellation available up to 2 hours before scheduled slot. Your ₹{cancelTarget.platform_fee ?? cancelTarget.fee ?? 29} Booking Fee
               will be credited to your account.
             </div>
             <div className="flex gap-2 pt-2">

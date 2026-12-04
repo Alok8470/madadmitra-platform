@@ -53,3 +53,14 @@ CREATE POLICY "Admins can update all bookings"
       WHERE p.id = auth.uid() AND p.role = 'admin'
     )
   );
+
+DROP POLICY IF EXISTS "Admins can view all token ledger" ON public.token_ledger;
+CREATE POLICY "Admins can view all token ledger"
+  ON public.token_ledger FOR SELECT
+  USING (
+    auth.role() = 'service_role'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+  );

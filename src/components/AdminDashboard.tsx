@@ -32,12 +32,20 @@ import {
   VolumeX,
   Radio,
   UserCheck,
+  Download,
+  TrendingUp,
+  Gift,
+  CreditCard,
+  Calendar,
+  Copy,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { LEAD_TOKEN_COST_INR } from '../services/tokenLedgerService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
+import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
@@ -46,10 +54,10 @@ import AdminVerificationPanel from './AdminVerificationPanel';
 import Modal from './Modal';
 import AdminLoginPage from './AdminLoginPage';
 
-// Available localities in Deoria for area assignment
-const DEORIA_LOCALITIES = Object.keys(DEORIA_AREA_COORDINATES).map(
-  (k) => k.charAt(0).toUpperCase() + k.slice(1)
-);
+// Available localities in Deoria for area assignment (clean Title Case)
+const DEORIA_LOCALITIES = Object.keys(DEORIA_AREA_COORDINATES)
+  .filter((k) => k !== 'deoria')
+  .map((k) => toTitleCase(k));
 
 // Initial Promo Banners config editable by Admin
 interface PromoBanner {
@@ -192,6 +200,65 @@ function buildWhatsAppAlertUrl(
   return `https://wa.me/${targetDigits}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
+interface AdminTokenTopupEntry {
+  delta: number;
+  created_at: string;
+}
+
+function isBookingPromoWaived(b: Booking): boolean {
+  const rawFee = b.platform_fee ?? b.fee;
+  return (
+    b.paymentStatus === 'promo_waived' ||
+    b.paymentStatus === 'zero_fee_promo' ||
+    Number(rawFee ?? 0) === 0 ||
+    Boolean(b.notes && b.notes.toUpperCase().includes('MADADDO'))
+  );
+}
+
+function resolveBookingStandardFee(b: Booking): number {
+  const isMonthly =
+    b.time?.toUpperCase().includes('MONTHLY') ||
+    b.notes?.toLowerCase().includes('monthly');
+  return getPlatformFee(
+    b.amount ?? b.totalAmount ?? 250,
+    Boolean(b.isUrgentSOS),
+    Boolean(isMonthly)
+  );
+}
+
+function resolveBookingDateYmd(b: Booking): string {
+  if (b.createdAt) {
+    const dt = new Date(b.createdAt);
+    if (!Number.isNaN(dt.getTime())) {
+      return getLocalDateString(dt);
+    }
+  }
+  if (b.date && /^\d{4}-\d{2}-\d{2}$/.test(b.date.trim())) {
+    return b.date.trim();
+  }
+  return getLocalDateString();
+}
+
+function formatCompactDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins < 60) return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return `${hrs}h ${remMins}m`;
+}
+
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? '');
+  if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export default function AdminDashboard() {
   const {
     workers,
@@ -242,6 +309,10 @@ export default function AdminDashboard() {
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [syncingBookings, setSyncingBookings] = useState<boolean>(false);
+  const [tokenTopupEntries, setTokenTopupEntries] = useState<AdminTokenTopupEntry[]>([]);
+  const [showAllMatrixAreas, setShowAllMatrixAreas] = useState<boolean>(false);
+  const [bookingDateFrom, setBookingDateFrom] = useState<string>('');
+  const [bookingDateTo, setBookingDateTo] = useState<string>('');
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
     isSupabaseConfigured ? 'connecting' : 'offline'
   );
@@ -264,25 +335,38 @@ export default function AdminDashboard() {
     if (!isSupabaseConfigured || !supabase) return;
     setSyncingBookings(true);
     try {
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(200);
+      const [bookingsRes, topupRes] = await Promise.all([
+        supabase
+          .from('bookings')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('token_ledger')
+          .select('delta, created_at')
+          .eq('reason', 'verified_topup')
+          .limit(500),
+      ]);
 
-      if (error) {
-        console.warn('Admin bookings sync warning:', error.message);
-        return;
-      }
-
-      if (Array.isArray(data)) {
-        data.forEach((row) => {
+      if (bookingsRes.error) {
+        console.warn('Admin bookings sync warning:', bookingsRes.error.message);
+      } else if (Array.isArray(bookingsRes.data)) {
+        bookingsRes.data.forEach((row) => {
           const mapped = mapDbBookingRowToBooking(row as Record<string, any>);
           if (mapped.status === 'manual_needed') {
             seenManualIdsRef.current.add(mapped.id);
           }
           updateBooking(mapped);
         });
+      }
+
+      if (!topupRes.error && Array.isArray(topupRes.data)) {
+        setTokenTopupEntries(
+          topupRes.data.map((r: Record<string, any>) => ({
+            delta: Number(r.delta) || 0,
+            created_at: String(r.created_at || ''),
+          }))
+        );
       }
     } catch (err) {
       console.warn('Admin bookings sync error:', err);
@@ -518,7 +602,7 @@ export default function AdminDashboard() {
   }
 
   // ============================================================================
-  // 2. PRIORITY "NEEDS MANUAL ASSIGNMENT" QUEUE & LOGIC
+  // 2. PRIORITY "NEEDS MANUAL ASSIGNMENT" QUEUE, REVENUE & FUNNEL METRICS
   // ============================================================================
   const manualNeededBookings = bookings.filter((b) => b.status === 'manual_needed');
   const searchingBookings = bookings.filter((b) => b.status === 'searching_helper');
@@ -528,15 +612,105 @@ export default function AdminDashboard() {
   const completedBookings = bookings.filter((b) => b.status === 'completed');
   const cancelledBookings = bookings.filter((b) => b.status === 'cancelled');
 
-  const totalConvenienceFee = bookings.reduce((sum, b) => {
-    const isMonthly = b.time?.toUpperCase().includes('MONTHLY') || b.notes?.toLowerCase().includes('monthly');
-    const bookingFee =
-      b.platform_fee ??
-      (b.fee && b.fee >= 29
-        ? b.fee
-        : getPlatformFee(b.amount ?? b.totalAmount ?? 250, Boolean(b.isUrgentSOS), Boolean(isMonthly)));
-    return sum + Number(bookingFee || 0);
+  const todayYmd = getLocalDateString();
+  const weekAgoDate = new Date();
+  weekAgoDate.setDate(weekAgoDate.getDate() - 6);
+  const weekStartYmd = getLocalDateString(weekAgoDate);
+
+  // Verified Booking Fees Collected (Today / This Week / All Time) + Fees Waived via MADADDO
+  let verifiedBookingFeesToday = 0;
+  let verifiedBookingFeesWeek = 0;
+  let verifiedBookingFeesAllTime = 0;
+  let promoWaivedToday = 0;
+  let promoWaivedWeek = 0;
+  let promoWaivedAllTime = 0;
+  let promoWaivedCount = 0;
+
+  bookings.forEach((b) => {
+    if (b.status === 'cancelled') return;
+    const bDateYmd = resolveBookingDateYmd(b);
+    const isToday = bDateYmd === todayYmd;
+    const isThisWeek = bDateYmd >= weekStartYmd && bDateYmd <= todayYmd;
+
+    if (isBookingPromoWaived(b)) {
+      const waivedAmt = resolveBookingStandardFee(b);
+      promoWaivedCount += 1;
+      promoWaivedAllTime += waivedAmt;
+      if (isThisWeek) promoWaivedWeek += waivedAmt;
+      if (isToday) promoWaivedToday += waivedAmt;
+    } else {
+      const collectedAmt = Math.max(0, Number(b.platform_fee ?? b.fee ?? 0));
+      verifiedBookingFeesAllTime += collectedAmt;
+      if (isThisWeek) verifiedBookingFeesWeek += collectedAmt;
+      if (isToday) verifiedBookingFeesToday += collectedAmt;
+    }
+  });
+
+  // Helper Pass / Credit Revenue from verified_topup entries in public.token_ledger
+  let helperCreditRevenueToday = 0;
+  let helperCreditRevenueWeek = 0;
+  let helperCreditRevenueAllTime = 0;
+  let helperCreditsSoldAllTime = 0;
+  tokenTopupEntries.forEach((entry) => {
+    const units = Math.max(0, Number(entry.delta) || 0);
+    const amountInr = units * LEAD_TOKEN_COST_INR;
+    const dt = new Date(entry.created_at);
+    const entryYmd = Number.isNaN(dt.getTime()) ? '' : getLocalDateString(dt);
+    helperCreditsSoldAllTime += units;
+    helperCreditRevenueAllTime += amountInr;
+    if (entryYmd && entryYmd >= weekStartYmd && entryYmd <= todayYmd) {
+      helperCreditRevenueWeek += amountInr;
+    }
+    if (entryYmd === todayYmd) {
+      helperCreditRevenueToday += amountInr;
+    }
+  });
+
+  // Launch Funnel Metrics: Placed -> Accepted -> Completed, Avg Time to Accept, Timeouts, Manual-Queue Rate
+  const bookingsPlacedCount = bookings.length;
+  const acceptedOrBeyondBookings = bookings.filter(
+    (b) =>
+      b.status === 'accepted' ||
+      b.status === 'assigned' ||
+      b.status === 'in_progress' ||
+      b.status === 'completed'
+  );
+  const bookingsAcceptedCount = acceptedOrBeyondBookings.length;
+  const bookingsCompletedCount = completedBookings.length;
+
+  const acceptDurationsMs = acceptedOrBeyondBookings
+    .map((b) => {
+      const createdMs = b.createdAt ? new Date(b.createdAt).getTime() : NaN;
+      const acceptedRaw = b.acceptedAt || b.startedAt || b.updatedAt;
+      const acceptedMs = acceptedRaw ? new Date(acceptedRaw).getTime() : NaN;
+      if (Number.isNaN(createdMs) || Number.isNaN(acceptedMs) || acceptedMs <= createdMs) {
+        return null;
+      }
+      return acceptedMs - createdMs;
+    })
+    .filter((v): v is number => v !== null);
+
+  const avgAcceptTimeLabel =
+    acceptDurationsMs.length > 0
+      ? formatCompactDuration(
+          acceptDurationsMs.reduce((sum, ms) => sum + ms, 0) / acceptDurationsMs.length
+        )
+      : '—';
+
+  const helperTimeoutsCount = bookings.reduce((sum, b) => {
+    const rejectedCount = Array.isArray(b.rejected_helper_ids)
+      ? b.rejected_helper_ids.length
+      : 0;
+    if (rejectedCount > 0) return sum + rejectedCount;
+    if (b.status === 'manual_needed') return sum + Math.max(0, Number(b.attempt_count ?? 3));
+    return sum + Math.max(0, Number(b.attempt_count ?? 1) - 1);
   }, 0);
+
+  const manualQueueRateLabel =
+    bookingsPlacedCount > 0
+      ? `${((manualNeededBookings.length / bookingsPlacedCount) * 100).toFixed(1)}%`
+      : '0.0%';
+
   const verifiedHelpersCount = workers.filter(
     (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
   ).length;
@@ -947,19 +1121,84 @@ export default function AdminDashboard() {
     );
   };
 
-  // Filter Bookings Tab
+  // Filter Bookings Tab (status + date range + search)
   const filteredBookings = bookings.filter((b) => {
     if (bookingFilter !== 'all' && b.status !== bookingFilter) return false;
+    const bDateYmd = resolveBookingDateYmd(b);
+    if (bookingDateFrom && bDateYmd < bookingDateFrom) return false;
+    if (bookingDateTo && bDateYmd > bookingDateTo) return false;
     if (!bookingSearch.trim()) return true;
     const q = bookingSearch.toLowerCase();
     return (
       b.id.toLowerCase().includes(q) ||
+      (b.bookingCode || '').toLowerCase().includes(q) ||
       (b.customerName || '').toLowerCase().includes(q) ||
       b.workerName.toLowerCase().includes(q) ||
       b.area.toLowerCase().includes(q) ||
       b.service.toLowerCase().includes(q)
     );
   });
+
+  const handleExportBookingsCsv = () => {
+    const headers = [
+      'Booking ID',
+      'Booking Code',
+      'Date',
+      'Created At',
+      'Service',
+      'Status',
+      'Payment Status',
+      'City',
+      'Area',
+      'Landmark',
+      'Customer Name',
+      'Customer Phone',
+      'Assigned Helper',
+      'Service Charge (INR)',
+      'Booking Fee Collected (INR)',
+      'Promo Waived via MADADDO (INR)',
+      'Attempts Made',
+    ];
+
+    const rows = filteredBookings.map((b) => {
+      const waived = isBookingPromoWaived(b);
+      const feeCollected = waived ? 0 : Math.max(0, Number(b.platform_fee ?? b.fee ?? 0));
+      const feeWaived = waived ? resolveBookingStandardFee(b) : 0;
+      return [
+        b.id,
+        b.bookingCode || '',
+        resolveBookingDateYmd(b),
+        b.createdAt || '',
+        SERVICE_LABELS[b.service] || b.service,
+        b.status,
+        b.paymentStatus || '',
+        b.city || 'Deoria',
+        toTitleCase(b.area, 'Deoria'),
+        b.landmark || b.address || '',
+        b.customerName || '',
+        b.customerPhone || '',
+        b.workerName || '',
+        b.amount ?? b.totalAmount ?? 0,
+        feeCollected,
+        feeWaived,
+        b.attempt_count ?? 1,
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    });
+
+    const csvContent = [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `madadmitra-bookings-${getLocalDateString()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filteredBookings.length} booking(s) to CSV.`, 'success');
+  };
 
   // Filter Helpers Tab
   const filteredWorkers = workers.filter((w) => {
@@ -1398,12 +1637,187 @@ export default function AdminDashboard() {
 
             <div className="card p-4 sm:p-5 col-span-2 lg:col-span-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Convenience Fees
+                Booking Fees
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-emerald-600">
-                ₹{totalConvenienceFee}
+                ₹{verifiedBookingFeesAllTime}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">Tiered ₹29–₹199 Suraksha fee / booking</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Today ₹{verifiedBookingFeesToday} • Week ₹{verifiedBookingFeesWeek}
+              </p>
+            </div>
+          </div>
+
+          {/* REVENUE & PROMO COST BREAKDOWN */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div className="card p-4 sm:p-5 border-emerald-200 bg-emerald-50/30">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  Verified Booking Fees Collected
+                </span>
+                <IndianRupee className="h-4 w-4 text-emerald-600 shrink-0" />
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-white border border-emerald-100 px-2 py-2">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase">Today</span>
+                  <span className="font-display text-base font-extrabold text-slate-900">
+                    ₹{verifiedBookingFeesToday}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white border border-emerald-100 px-2 py-2">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase">This Week</span>
+                  <span className="font-display text-base font-extrabold text-slate-900">
+                    ₹{verifiedBookingFeesWeek}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white border border-emerald-200 px-2 py-2">
+                  <span className="block text-[10px] font-bold text-emerald-700 uppercase">All Time</span>
+                  <span className="font-display text-base font-extrabold text-emerald-700">
+                    ₹{verifiedBookingFeesAllTime}
+                  </span>
+                </div>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                Excludes promo-waived &amp; cancelled orders (tiered ₹29–₹199 booking fees).
+              </p>
+            </div>
+
+            <div className="card p-4 sm:p-5 border-amber-200 bg-amber-50/30">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                  Fees Waived via MADADDO
+                </span>
+                <Gift className="h-4 w-4 text-amber-600 shrink-0" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-2xl sm:text-3xl font-extrabold text-amber-800">
+                  ₹{promoWaivedAllTime}
+                </span>
+                <span className="text-xs font-bold text-amber-700">
+                  ({promoWaivedCount} promo {promoWaivedCount === 1 ? 'booking' : 'bookings'})
+                </span>
+              </div>
+              <p className="mt-2 text-[11px] text-amber-900/80 font-medium">
+                Promo acquisition cost • Today: ₹{promoWaivedToday} • This Week: ₹{promoWaivedWeek}
+              </p>
+            </div>
+
+            <div className="card p-4 sm:p-5 border-sky-200 bg-sky-50/30">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-900">
+                  Helper Pass / Credit Revenue
+                </span>
+                <CreditCard className="h-4 w-4 text-sky-600 shrink-0" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-2xl sm:text-3xl font-extrabold text-sky-800">
+                  ₹{helperCreditRevenueAllTime}
+                </span>
+                <span className="text-xs font-bold text-sky-700">
+                  ({helperCreditsSoldAllTime} paid credits)
+                </span>
+              </div>
+              <p className="mt-2 text-[11px] text-sky-900/80 font-medium">
+                Today: ₹{helperCreditRevenueToday} • This Week: ₹{helperCreditRevenueWeek} (excludes free signup credits)
+              </p>
+            </div>
+          </div>
+
+          {/* LAUNCH FUNNEL & DISPATCH HEALTH */}
+          <div className="card p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-brand-600 shrink-0" />
+                <h3 className="font-display text-base font-extrabold text-slate-900">
+                  Launch Conversion Funnel &amp; Dispatch SLA
+                </h3>
+              </div>
+              <span className="text-[11px] font-semibold text-slate-500">
+                Real-time conversion across Deoria bookings
+              </span>
+            </div>
+
+            {bookingsPlacedCount === 0 ? (
+              <div className="rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-extrabold text-brand-950">
+                    No bookings yet — share madadmitra.work in Raghav Nagar &amp; Civil Lines groups
+                  </p>
+                  <p className="text-xs text-brand-800/80">
+                    Funnel metrics (Placed → Accepted → Completed, Avg Time to Accept, Helper Timeouts, Manual-Queue Rate) will populate automatically as orders arrive.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                      navigator.clipboard.writeText('https://madadmitra.work');
+                      showToast('Copied https://madadmitra.work to clipboard!', 'success');
+                    }
+                  }}
+                  className="btn-secondary px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy madadmitra.work</span>
+                </button>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Placed -> Accepted -> Completed */}
+              <div className="col-span-2 lg:col-span-1 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Placed → Accepted → Completed
+                </span>
+                <div className="mt-1.5 flex items-center gap-1.5 font-display text-lg font-black text-slate-900">
+                  <span>{bookingsPlacedCount}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="text-brand-600">{bookingsAcceptedCount}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="text-emerald-600">{bookingsCompletedCount}</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {bookingsPlacedCount > 0
+                    ? `${Math.round((bookingsAcceptedCount / bookingsPlacedCount) * 100)}% accepted • ${Math.round((bookingsCompletedCount / bookingsPlacedCount) * 100)}% completed`
+                    : '0% accepted • 0% completed'}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Avg Time to Accept
+                </span>
+                <div className="mt-1.5 font-display text-lg font-black text-slate-900">
+                  {avgAcceptTimeLabel}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  From booking placed to helper accept
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Helper Timeouts
+                </span>
+                <div className="mt-1.5 font-display text-lg font-black text-amber-700">
+                  {helperTimeoutsCount}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Offer expiries / declines across attempts
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Manual-Queue Rate
+                </span>
+                <div className="mt-1.5 font-display text-lg font-black text-rose-600">
+                  {manualQueueRateLabel}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {manualNeededBookings.length} of {bookingsPlacedCount} bookings queued
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1507,40 +1921,118 @@ export default function AdminDashboard() {
             </Modal>
           )}
 
-          {/* MOHALLA COVERAGE MATRIX */}
-          <div className="card p-5">
-            <h3 className="font-display text-base font-extrabold text-slate-900 mb-3">
-              Deoria Mohalla Dispatch Coverage Matrix
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-              {DEORIA_LOCALITIES.slice(0, 12).map((loc) => {
-                const count = workers.filter((w) => {
-                  const pri = (w.primary_area || w.area || '').toLowerCase();
-                  const srv = (w.serviceable_areas || []).map((a) => a.toLowerCase());
-                  const match = pri.includes(loc.toLowerCase()) || srv.some((a) => a.includes(loc.toLowerCase()));
-                  const isVerifiedHelper = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-                  return match && isVerifiedHelper && (w.online || w.is_online);
-                }).length;
+          {/* MOHALLA COVERAGE MATRIX (Area x Service Category with Title Case & Legend) */}
+          <div className="card p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-slate-900">
+                  Deoria Mohalla Dispatch Coverage Matrix
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Exact KYC-verified helper count per Deoria mohalla/colony and service category
+                </p>
+              </div>
 
-                return (
-                  <div
-                    key={loc}
-                    className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs"
-                  >
-                    <span className="font-semibold text-slate-800">{loc}</span>
-                    <span
-                      className={`badge text-[10px] font-bold ${
-                        count > 0
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {count > 0 ? `${count} Active` : 'Gated'}
-                    </span>
-                  </div>
-                );
-              })}
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-1 font-bold">
+                  <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                  ACTIVE = Verified online helper(s) ready
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 px-2.5 py-1 font-bold border border-amber-300">
+                  <span className="h-2 w-2 rounded-full bg-amber-600" />
+                  GATED = No verified online helper in this area yet
+                </span>
+              </div>
             </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                  <tr>
+                    <th className="px-3.5 py-3 sticky left-0 bg-slate-50 z-10 min-w-[140px]">
+                      Deoria Mohalla / Area
+                    </th>
+                    {SERVICES.map((srv) => (
+                      <th key={srv.id} className="px-2.5 py-3 text-center whitespace-nowrap">
+                        {srv.shortTitle || srv.title}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {(showAllMatrixAreas ? DEORIA_LOCALITIES : DEORIA_LOCALITIES.slice(0, 14)).map((loc) => {
+                    const areaLower = loc.toLowerCase();
+                    const areaVerifiedOnlineTotal = workers.filter((w) => {
+                      const pri = (w.primary_area || w.area || '').toLowerCase();
+                      const srvAreas = (w.serviceable_areas || []).map((a) => a.toLowerCase());
+                      const areaMatch = pri.includes(areaLower) || srvAreas.some((a) => a.includes(areaLower));
+                      const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
+                      return areaMatch && isVer && (w.online || w.is_online);
+                    }).length;
+
+                    return (
+                      <tr key={loc} className="hover:bg-slate-50/70">
+                        <td className="px-3.5 py-2.5 sticky left-0 bg-white font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                          <div className="flex items-center justify-between gap-2">
+                            <span>{toTitleCase(loc)}</span>
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              ({areaVerifiedOnlineTotal} online)
+                            </span>
+                          </div>
+                        </td>
+                        {SERVICES.map((srv) => {
+                          const matchingVerified = workers.filter((w) => {
+                            const pri = (w.primary_area || w.area || '').toLowerCase();
+                            const srvAreas = (w.serviceable_areas || []).map((a) => a.toLowerCase());
+                            const areaMatch = pri.includes(areaLower) || srvAreas.some((a) => a.includes(areaLower));
+                            const wCat = (w.service_category || w.service || '').toLowerCase();
+                            const catMatch = wCat === srv.id || wCat.includes(srv.id);
+                            const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
+                            return areaMatch && catMatch && isVer;
+                          });
+                          const verifiedTotal = matchingVerified.length;
+                          const verifiedOnline = matchingVerified.filter((w) => w.online || w.is_online).length;
+
+                          return (
+                            <td key={srv.id} className="px-2 py-2.5 text-center whitespace-nowrap">
+                              {verifiedOnline > 0 ? (
+                                <span
+                                  className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold"
+                                  title={`${verifiedOnline} verified online (${verifiedTotal} verified total) in ${toTitleCase(loc)}`}
+                                >
+                                  {verifiedOnline} Verified
+                                </span>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 text-[10px] font-bold"
+                                  title={`GATED: No verified online helper in ${toTitleCase(loc)} yet (${verifiedTotal} verified offline)`}
+                                >
+                                  GATED ({verifiedTotal})
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {DEORIA_LOCALITIES.length > 14 && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMatrixAreas((prev) => !prev)}
+                  className="btn-ghost text-xs font-bold px-3 py-1.5 text-brand-700 cursor-pointer"
+                >
+                  {showAllMatrixAreas
+                    ? 'Show Core 14 Deoria Colonies'
+                    : `Show All ${DEORIA_LOCALITIES.length} Deoria Mohallas & Tehsils`}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1662,8 +2154,8 @@ export default function AdminDashboard() {
       {/* ==================================================================== */}
       {activeTab === 'bookings' && (
         <div className="mt-6 space-y-4">
-          {/* Filter Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Filter & Date-Range + CSV Export Bar */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
               {(
                 [
@@ -1678,7 +2170,7 @@ export default function AdminDashboard() {
                 <button
                   key={fKey}
                   onClick={() => setBookingFilter(fKey as any)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     bookingFilter === fKey
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
@@ -1689,42 +2181,111 @@ export default function AdminDashboard() {
               ))}
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search by ID, name, area..."
-                value={bookingSearch}
-                onChange={(e) => setBookingSearch(e.target.value)}
-                className="input pl-9 py-2 text-xs"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+                <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <input
+                  type="date"
+                  aria-label="Filter bookings from date"
+                  value={bookingDateFrom}
+                  onChange={(e) => setBookingDateFrom(e.target.value)}
+                  className="bg-transparent text-xs text-slate-700 outline-none"
+                />
+                <span className="text-slate-400">to</span>
+                <input
+                  type="date"
+                  aria-label="Filter bookings to date"
+                  value={bookingDateTo}
+                  onChange={(e) => setBookingDateTo(e.target.value)}
+                  className="bg-transparent text-xs text-slate-700 outline-none"
+                />
+                {(bookingDateFrom || bookingDateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookingDateFrom('');
+                      setBookingDateTo('');
+                    }}
+                    className="ml-1 text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search ID, name, area..."
+                  value={bookingSearch}
+                  onChange={(e) => setBookingSearch(e.target.value)}
+                  className="input pl-9 py-2 text-xs"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportBookingsCsv}
+                disabled={filteredBookings.length === 0}
+                className="btn bg-slate-900 hover:bg-slate-800 text-white py-2 px-3.5 text-xs font-bold rounded-xl inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Export CSV</span>
+              </button>
             </div>
           </div>
 
           {/* Bookings Table */}
           {filteredBookings.length === 0 ? (
-            <div className="card p-12 text-center text-slate-500 text-xs">
-              No bookings matching this filter.
+            <div className="card p-10 text-center space-y-2">
+              <p className="text-sm font-bold text-slate-800">
+                {bookings.length === 0
+                  ? 'No bookings yet — share madadmitra.work in Raghav Nagar & Civil Lines groups'
+                  : 'No bookings matching this filter or date range.'}
+              </p>
+              {bookings.length > 0 && (bookingDateFrom || bookingDateTo || bookingSearch || bookingFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBookingFilter('all');
+                    setBookingSearch('');
+                    setBookingDateFrom('');
+                    setBookingDateTo('');
+                  }}
+                  className="btn-ghost text-xs text-brand-700 font-bold cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="card overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Booking ID</th>
+                    <th className="px-4 py-3">Booking ID &amp; Date</th>
                     <th className="px-4 py-3">Service</th>
-                    <th className="px-4 py-3">Customer & Area</th>
+                    <th className="px-4 py-3">Customer &amp; Area</th>
                     <th className="px-4 py-3">Assigned Helper</th>
-                    <th className="px-4 py-3">Amount & Fee</th>
+                    <th className="px-4 py-3">Amount &amp; Booking Fees</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Admin Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredBookings.map((b) => (
+                  {filteredBookings.map((b) => {
+                    const promoWaived = isBookingPromoWaived(b);
+                    const bookingFeeDisplay = promoWaived
+                      ? 0
+                      : Math.max(0, Number(b.platform_fee ?? b.fee ?? 0));
+                    return (
                     <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-4 py-3 font-mono font-bold text-slate-700">
-                        {b.id}
+                        <div>{b.bookingCode || b.id}</div>
+                        <div className="text-[10px] text-slate-400 font-normal">
+                          {resolveBookingDateYmd(b)}
+                        </div>
                         {b.startJobOtp && (
                           <span className="block text-[10px] text-amber-700 font-semibold">
                             OTP: {b.startJobOtp}
@@ -1736,7 +2297,7 @@ export default function AdminDashboard() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{b.customerName || 'Customer'}</div>
-                        <div className="text-[11px] text-slate-500">📍 {b.area}</div>
+                        <div className="text-[11px] text-slate-500">📍 {toTitleCase(b.area, 'Deoria')}</div>
                       </td>
                       <td className="px-4 py-3">
                         {b.workerName ? (
@@ -1749,8 +2310,16 @@ export default function AdminDashboard() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono">
-                        <div className="font-bold text-slate-900">₹{b.totalAmount || 250}</div>
-                        <div className="text-[10px] text-brand-600">₹{b.fee || 10} fee</div>
+                        <div className="font-bold text-slate-900">₹{b.amount ?? b.totalAmount ?? 250}</div>
+                        {promoWaived ? (
+                          <div className="text-[10px] text-amber-700 font-bold">
+                            MADADDO (₹0 booking fee)
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-brand-600">
+                            ₹{bookingFeeDisplay} booking fee
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -1797,8 +2366,9 @@ export default function AdminDashboard() {
                           )}
                         </div>
                       </td>
-                    </tr>
-                  ))}
+                  </tr>
+                  );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2059,7 +2629,7 @@ export default function AdminDashboard() {
                   Service Categories & Pricing Controls
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Configure standard service rates, visiting fees, and platform convenience fee
+                  Configure standard service rates, visiting fees, and platform booking fees
                 </p>
               </div>
             </div>

@@ -116,6 +116,13 @@ export function mapDbBookingRowToBooking(row: any): Booking {
     attempt_count: row.attempt_count ?? 1,
     rejected_helper_ids: Array.isArray(row.rejected_helper_ids) ? row.rejected_helper_ids : [],
     createdAt: row.created_at || new Date().toISOString(),
+    acceptedAt:
+      row.accepted_at ||
+      row.assigned_at ||
+      (status === 'accepted' || status === 'assigned' || status === 'in_progress' || status === 'completed'
+        ? row.updated_at || undefined
+        : undefined),
+    updatedAt: row.updated_at || undefined,
   };
 }
 

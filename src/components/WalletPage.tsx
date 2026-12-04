@@ -506,7 +506,7 @@ export default function WalletPage() {
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <p className="font-bold text-slate-900 text-sm truncate">Madad Suraksha Fee</p>
+                            <p className="font-bold text-slate-900 text-sm truncate">MadadMitra Booking Fee</p>
                             <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                               Covered
                             </span>
@@ -522,7 +522,7 @@ export default function WalletPage() {
 
                       <div className="text-right shrink-0">
                         <span className="font-black text-slate-900 text-base">₹{receiptFee}</span>
-                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Suraksha Fee</p>
+                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Booking Fee</p>
                       </div>
                     </div>
                   );

@@ -124,7 +124,7 @@ export default function WorkerProfilePage({ worker, onBack }: Props) {
                     <div>
                         <p className="text-sm font-bold text-brand-900">48-Hour Re-work Guarantee &amp; Pay After Work</p>
                         <p className="text-xs text-brand-700 mt-1">
-                            Pay only the tiered ₹29–₹199 booking/Suraksha fee online (or ₹0 with MADADDO), and pay the task rate directly to {worker.name} after service completion.
+                            Pay only the tiered ₹29–₹199 booking fee online (or ₹0 with MADADDO), and pay the task rate directly to {worker.name} after service completion.
                         </p>
                     </div>
                 </div>

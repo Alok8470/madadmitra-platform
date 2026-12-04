@@ -181,7 +181,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   2. Transparent Split-Payment Model &amp; Partner Passes
                 </h2>
                 <p>
-                  Services start from ₹119. Customers pay only the tiered MadadMitra Booking &amp; Suraksha Fee
+                  Services start from ₹119. Customers pay only the tiered MadadMitra Booking Fee
                   (₹29 to ₹199 depending on order size/package, plus optional +₹30 priority dispatch for House Maid
                   &amp; Cleaning, or ₹0 when an eligible first-booking promo such as MADADDO is applied). 100% of the
                   service charge is settled directly between the customer and helper after service completion via Cash or
@@ -228,7 +228,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   Refund &amp; Re-work Policy
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Applies to MadadMitra Booking &amp; Suraksha Fees and Service Settlements • Last updated December 2026
+                  Applies to MadadMitra Booking Fees and Service Settlements • Last updated December 2026
                 </p>
               </div>
               {operatorBlock}
@@ -237,12 +237,12 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
             <section className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
               <div>
                 <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
-                  1. Tiered Booking &amp; Suraksha Fee (₹29–₹199)
+                  1. Tiered Booking Fees (₹29–₹199)
                 </h2>
                 <ul className="list-disc list-inside space-y-1">
-                  <li>Standard services up to ₹499: ₹29 booking/Suraksha fee</li>
-                  <li>Standard services ₹500 to ₹1,499: ₹49 booking/Suraksha fee</li>
-                  <li>Standard services ₹1,500+: ₹79 booking/Suraksha fee</li>
+                  <li>Standard services up to ₹499: ₹29 booking fee</li>
+                  <li>Standard services ₹500 to ₹1,499: ₹49 booking fee</li>
+                  <li>Standard services ₹1,500+: ₹79 booking fee</li>
                   <li>Monthly Cook / Maid packages: ₹199 placement &amp; verification fee</li>
                   <li>Priority Dispatch (House Maid &amp; Cleaning only): +₹30</li>
                   <li>First-booking MADADDO promo (when eligible): ₹0 booking fee</li>

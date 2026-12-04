@@ -407,7 +407,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                             <span className="font-bold text-slate-900">₹{serviceAmount}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-brand-700">MadadMitra Platform &amp; Suraksha Fee:</span>
+                            <span className="text-brand-700">MadadMitra Booking Fee:</span>
                             <span className="font-bold text-brand-700">₹{platformFee}</span>
                         </div>
                         <div className="flex justify-between font-black text-sm text-slate-950 pt-1 border-t border-slate-200">
