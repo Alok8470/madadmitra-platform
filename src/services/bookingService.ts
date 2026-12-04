@@ -100,6 +100,7 @@ export function mapDbBookingRowToBooking(row: any): Booking {
     time: row.booking_time || 'Scheduled Visit',
     status,
     paymentStatus: row.payment_status || (platformFee === 0 ? 'promo_waived' : 'booking_fee_paid'),
+    payment_ref: row.payment_ref || null,
     fee: platformFee,
     platform_fee: platformFee,
     amount,

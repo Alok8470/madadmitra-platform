@@ -82,6 +82,15 @@ export interface Worker {
   selfie_path?: string | null;
   rejection_reason?: string | null;
   verified_at?: string | null;
+  kyc_reviewed_at?: string | null;
+  kyc_reviewed_by?: string | null;
+  is_suspended?: boolean;
+  suspended_reason?: string | null;
+  suspended_at?: string | null;
+  timeouts_count?: number;
+  cancellations_count?: number;
+  reviews_count?: number;
+  lead_tokens_balance?: number;
   created_at?: string;
 }
 
@@ -177,7 +186,8 @@ export interface Booking {
   durationHours?: number;
   status: BookingStatus;
   paymentStatus?: PaymentStatus;
-  fee: number; // Tiered Madad Platform & Suraksha Fee (₹29–₹199)
+  payment_ref?: string | null;
+  fee: number; // Tiered Madad Booking Fee (₹29–₹199)
   platform_fee?: number; // Persisted platform_fee column in public.bookings
   amount?: number; // Direct helper service charge (100% goes to helper)
   totalAmount?: number; // Total payable (amount + platform_fee)

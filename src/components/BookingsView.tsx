@@ -18,6 +18,7 @@ import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import { isUpiVisibleForBookingStatus } from '../services/tokenLedgerService';
 import { isUpcomingBookingStatus } from '../services/bookingService';
+import { createReworkRequest } from '../services/reworkService';
 import { SUPPORT_CONFIG } from '../config/support';
 import type { Booking } from '../types';
 import Modal from './Modal';
@@ -50,7 +51,7 @@ const formatStatusLabel = (status: Booking['status']) => {
 };
 
 export default function BookingsView() {
-  const { bookings, workers, cancelBooking, updateBooking, refreshBookings, currentUser, setView } = useApp();
+  const { bookings, workers, cancelBooking, updateBooking, refreshBookings, currentUser, setView, showToast } = useApp();
   const [tab, setTab] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [activeCallModal, setActiveCallModal] = useState<Booking | null>(null);
@@ -412,8 +413,24 @@ export default function BookingsView() {
                   {b.status === 'completed' && (
                     <div className="flex flex-wrap items-center gap-2">
                       <button
-                        onClick={() => {
-                          alert(`48-Hour Re-work Support request raised for ${b.bookingCode || 'MM-JOB'} in ${b.area}. Our Deoria team will coordinate re-work with your helper.`);
+                        onClick={async () => {
+                          await createReworkRequest({
+                            bookingId: b.id,
+                            bookingCode: b.bookingCode || null,
+                            customerId: b.customerId || currentUser?.id || null,
+                            customerName: b.customerName || currentUser?.fullName || null,
+                            customerPhone: b.customerPhone || currentUser?.phone || null,
+                            helperId: b.assigned_helper_id || b.workerId || null,
+                            helperName: b.workerName || null,
+                            serviceName: SERVICE_LABELS[b.service] || b.service,
+                            area: b.area || 'Deoria',
+                            issueSummary: `48-Hour Re-work Support requested by customer for ${SERVICE_LABELS[b.service] || b.service}`,
+                          });
+                          showToast(
+                            `48-Hour Re-work Support request logged for ${b.bookingCode || b.id}. Our Deoria team will coordinate re-work with your helper.`,
+                            'success',
+                            6000
+                          );
                         }}
                         className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100 font-bold"
                       >

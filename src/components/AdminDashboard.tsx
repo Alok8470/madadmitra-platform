@@ -38,12 +38,23 @@ import {
   CreditCard,
   Calendar,
   Copy,
+  Ban,
+  Unlock,
+  PowerOff,
+  Coins,
+  Bell,
+  ShieldAlert,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
-import { LEAD_TOKEN_COST_INR } from '../services/tokenLedgerService';
+import {
+  LEAD_TOKEN_COST_INR,
+  getHelperTokenLedgerForAdmin,
+  adjustHelperTokensAsAdmin,
+  type TokenLedgerSummary,
+} from '../services/tokenLedgerService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -51,6 +62,11 @@ import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
 import type { Booking, Worker, BookingStatus, UserProfile } from '../types';
 import AdminVerificationPanel from './AdminVerificationPanel';
+import {
+  AdminWaitlistDemandView,
+  AdminPromoPaymentsView,
+  AdminDisputesAndCustomersView,
+} from './AdminOpsViews';
 import Modal from './Modal';
 import AdminLoginPage from './AdminLoginPage';
 
@@ -296,8 +312,26 @@ export default function AdminDashboard() {
 
   // Tabs state
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'manual_queue' | 'bookings' | 'workers' | 'services_banners' | 'aadhaar'
+    | 'overview'
+    | 'manual_queue'
+    | 'bookings'
+    | 'workers'
+    | 'waitlist'
+    | 'promos_payments'
+    | 'disputes_customers'
+    | 'services_banners'
+    | 'aadhaar'
   >('overview');
+
+  // Helper Ops Moderation & Credit Ledger Modal State
+  const [suspendingWorkerId, setSuspendingWorkerId] = useState<string | null>(null);
+  const [forcingOfflineId, setForcingOfflineId] = useState<string | null>(null);
+  const [ledgerModalWorker, setLedgerModalWorker] = useState<Worker | null>(null);
+  const [ledgerModalSummary, setLedgerModalSummary] = useState<TokenLedgerSummary | null>(null);
+  const [ledgerModalLoading, setLedgerModalLoading] = useState<boolean>(false);
+  const [creditAdjustDelta, setCreditAdjustDelta] = useState<string>('5');
+  const [creditAdjustReason, setCreditAdjustReason] = useState<string>('');
+  const [savingCreditAdjust, setSavingCreditAdjust] = useState<boolean>(false);
 
   // Manual Assignment & Real-Time Command Center State
   const [selectedHelpers, setSelectedHelpers] = useState<Record<string, string>>({});
@@ -1299,31 +1333,254 @@ export default function AdminDashboard() {
     alert(`Helper ${createdHelper.name} added successfully!`);
   };
 
-  // Save Edited Helper Areas directly to public.helpers
+  // Save Edited Helper Category, Areas & Rate directly to public.helpers
   const handleSaveWorkerAreas = async () => {
     if (!editingWorker) return;
+
+    const cleanCategory = editingWorker.service_category || editingWorker.service || 'cook';
+    const cleanPrimaryArea = toTitleCase(editingWorker.primary_area || editingWorker.area || 'Deoria', 'Deoria');
+    const cleanServiceable = Array.from(
+      new Set(
+        (editingWorker.serviceable_areas && editingWorker.serviceable_areas.length > 0
+          ? editingWorker.serviceable_areas
+          : [cleanPrimaryArea]
+        ).map((a) => toTitleCase(a, cleanPrimaryArea))
+      )
+    );
 
     if (isSupabaseConfigured && supabase) {
       try {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingWorker.id);
         const updatePayload = {
-          primary_area: editingWorker.primary_area,
-          serviceable_areas: editingWorker.serviceable_areas,
+          service_category: cleanCategory,
+          primary_area: cleanPrimaryArea,
+          serviceable_areas: cleanServiceable,
+          price_per_visit: Number(editingWorker.pricePerVisit) || 200,
           updated_at: new Date().toISOString(),
         };
 
         if (isUuid) {
           await supabase.from('helpers').update(updatePayload).eq('id', editingWorker.id);
-        } else {
+        } else if (editingWorker.phone) {
           await supabase.from('helpers').update(updatePayload).eq('phone', editingWorker.phone);
         }
+
+        await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'helper_category_areas_updated',
+            details: {
+              helper_id: editingWorker.id,
+              helper_name: editingWorker.name,
+              service_category: cleanCategory,
+              primary_area: cleanPrimaryArea,
+              serviceable_areas: cleanServiceable,
+            },
+          },
+        ]);
       } catch (err) {
         console.warn('Supabase helpers update error:', err);
       }
     }
 
-    updateWorker(editingWorker);
+    updateWorker({
+      ...editingWorker,
+      service: cleanCategory as any,
+      service_category: cleanCategory,
+      primary_area: cleanPrimaryArea,
+      area: cleanPrimaryArea,
+      serviceable_areas: cleanServiceable,
+    });
+    showToast(`Updated category & areas for ${editingWorker.name}.`, 'success');
     setEditingWorker(null);
+  };
+
+  // Force Helper Offline (Admin Ops control)
+  const handleForceHelperOffline = async (w: Worker) => {
+    setForcingOfflineId(w.id);
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(w.id);
+        const updatePayload = { is_online: false, updated_at: new Date().toISOString() };
+        if (isUuid) {
+          await supabase.from('helpers').update(updatePayload).eq('id', w.id);
+        } else if (w.phone) {
+          await supabase.from('helpers').update(updatePayload).eq('phone', w.phone);
+        }
+
+        await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'helper_forced_offline',
+            previous_value: w.online || w.is_online ? 'online' : 'offline',
+            new_value: 'offline',
+            details: { helper_id: w.id, helper_name: w.name },
+          },
+        ]);
+      }
+      updateWorker({ ...w, online: false, is_online: false });
+      showToast(`${w.name} forced offline.`, 'info');
+    } finally {
+      setForcingOfflineId(null);
+    }
+  };
+
+  // Suspend / Unsuspend Helper (also forces offline when suspended)
+  const handleToggleSuspendHelper = async (w: Worker) => {
+    const nextSuspended = !Boolean(w.is_suspended);
+    let reason = '';
+    if (nextSuspended) {
+      const entered = window.prompt(
+        `Enter reason for suspending ${w.name} (logged to admin audit logs):`,
+        'Policy / SLA violation'
+      );
+      if (entered === null) return;
+      reason = entered.trim() || 'Suspended by Admin Ops';
+    }
+
+    setSuspendingWorkerId(w.id);
+    const nowIso = new Date().toISOString();
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(w.id);
+        const updatePayload: Record<string, any> = {
+          is_suspended: nextSuspended,
+          suspended_reason: nextSuspended ? reason : null,
+          suspended_at: nextSuspended ? nowIso : null,
+          updated_at: nowIso,
+        };
+        if (nextSuspended) {
+          updatePayload.is_online = false;
+        }
+
+        if (isUuid) {
+          await supabase.from('helpers').update(updatePayload).eq('id', w.id);
+        } else if (w.phone) {
+          await supabase.from('helpers').update(updatePayload).eq('phone', w.phone);
+        }
+
+        await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: nextSuspended ? 'helper_suspended' : 'helper_unsuspended',
+            previous_value: w.is_suspended ? 'suspended' : 'active',
+            new_value: nextSuspended ? 'suspended' : 'active',
+            details: {
+              helper_id: w.id,
+              helper_name: w.name,
+              reason: nextSuspended ? reason : null,
+            },
+          },
+        ]);
+      }
+
+      updateWorker({
+        ...w,
+        is_suspended: nextSuspended,
+        suspended_reason: nextSuspended ? reason : null,
+        suspended_at: nextSuspended ? nowIso : null,
+        online: nextSuspended ? false : w.online,
+        is_online: nextSuspended ? false : w.is_online,
+      });
+      showToast(
+        nextSuspended ? `${w.name} suspended & taken offline.` : `${w.name} unsuspended.`,
+        nextSuspended ? 'error' : 'success'
+      );
+    } finally {
+      setSuspendingWorkerId(null);
+    }
+  };
+
+  const openHelperLedgerModal = async (w: Worker) => {
+    setLedgerModalWorker(w);
+    setLedgerModalSummary(null);
+    setCreditAdjustDelta('5');
+    setCreditAdjustReason('');
+    setLedgerModalLoading(true);
+    try {
+      const summary = await getHelperTokenLedgerForAdmin(w.id, w.user_id);
+      setLedgerModalSummary(summary);
+    } finally {
+      setLedgerModalLoading(false);
+    }
+  };
+
+  const handleSubmitCreditAdjustment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ledgerModalWorker) return;
+
+    const delta = parseInt(creditAdjustDelta, 10);
+    if (Number.isNaN(delta) || delta === 0) {
+      showToast('Enter a non-zero integer delta (+ or - credits).', 'error');
+      return;
+    }
+    if (!creditAdjustReason.trim() || creditAdjustReason.trim().length < 3) {
+      showToast('Mandatory reason (at least 3 chars) is required for any credit adjustment.', 'error');
+      return;
+    }
+
+    setSavingCreditAdjust(true);
+    try {
+      const res = await adjustHelperTokensAsAdmin({
+        helperKey: ledgerModalWorker.id,
+        helperUserId: ledgerModalWorker.user_id,
+        helperName: ledgerModalWorker.name,
+        delta,
+        reasonNote: creditAdjustReason,
+        adminId: currentUser?.id,
+        adminEmail: currentUser?.email,
+      });
+
+      if (!res.success || !res.summary) {
+        showToast(res.error || 'Could not apply credit adjustment.', 'error');
+        return;
+      }
+
+      setLedgerModalSummary(res.summary);
+      setCreditAdjustReason('');
+      updateWorker({
+        ...ledgerModalWorker,
+        lead_tokens_balance: res.summary.balance,
+      });
+      setLedgerModalWorker({
+        ...ledgerModalWorker,
+        lead_tokens_balance: res.summary.balance,
+      });
+      showToast(
+        `Adjusted ${delta > 0 ? `+${delta}` : delta} credits for ${ledgerModalWorker.name} (logged to token_ledger & admin_audit_logs).`,
+        'success'
+      );
+    } finally {
+      setSavingCreditAdjust(false);
+    }
+  };
+
+  const getHelperStatsSummary = (w: Worker) => {
+    const completedByBookings = bookings.filter(
+      (b) => (b.assigned_helper_id === w.id || b.workerId === w.id) && b.status === 'completed'
+    ).length;
+    const cancelledByBookings = bookings.filter(
+      (b) => (b.assigned_helper_id === w.id || b.workerId === w.id) && b.status === 'cancelled'
+    ).length;
+    const timeoutsByBookings = bookings.filter(
+      (b) => Array.isArray(b.rejected_helper_ids) && b.rejected_helper_ids.includes(w.id)
+    ).length;
+
+    const completedJobs = Math.max(Number(w.jobs || 0), completedByBookings);
+    const cancellations = Math.max(Number(w.cancellations_count || 0), cancelledByBookings);
+    const timeouts = Math.max(Number(w.timeouts_count || 0), timeoutsByBookings);
+    const reviewsCount = Number(w.reviews_count ?? w.reviewsCount ?? 0);
+
+    return {
+      completedJobs,
+      cancellations,
+      timeouts,
+      reviewsCount,
+      ratingLabel: reviewsCount >= 3 ? `★ ${(Number(w.rating) || 5.0).toFixed(1)} (${reviewsCount})` : `New (${reviewsCount}/3 rev)`,
+    };
   };
 
   // Confirm and Execute Helper Deletion
@@ -1579,6 +1836,42 @@ export default function AdminDashboard() {
         >
           <FileCheck className="h-4 w-4 shrink-0" />
           <span>Aadhaar KYC Review</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('waitlist')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            activeTab === 'waitlist'
+              ? 'border-amber-600 text-amber-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Bell className="h-4 w-4 shrink-0" />
+          <span>Waitlist Demand</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('promos_payments')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            activeTab === 'promos_payments'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Gift className="h-4 w-4 shrink-0" />
+          <span>Promos &amp; Payments</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('disputes_customers')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            activeTab === 'disputes_customers'
+              ? 'border-rose-600 text-rose-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>Re-work &amp; Customers</span>
         </button>
       </div>
 
@@ -2435,113 +2728,203 @@ export default function AdminDashboard() {
               <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Helper</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Primary & Serviceable Areas</th>
-                  <th className="px-4 py-3">Price/Visit</th>
-                  <th className="px-4 py-3">Online Status</th>
-                  <th className="px-4 py-3">KYC Verified</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">Category &amp; Areas</th>
+                  <th className="px-4 py-3">Performance Stats</th>
+                  <th className="px-4 py-3">KYC Status &amp; Reviewed</th>
+                  <th className="px-4 py-3">Online / Account</th>
+                  <th className="px-4 py-3 text-right">Admin Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredWorkers.map((w) => {
                   const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-                  const isOnline = w.online || w.is_online;
+                  const isOnline = !w.is_suspended && (w.online || w.is_online);
+                  const stats = getHelperStatsSummary(w);
+                  const verStatusLabel = isVer
+                    ? 'Approved'
+                    : w.verification_status === 'pending'
+                    ? 'Pending'
+                    : w.verification_status === 'rejected'
+                    ? 'Rejected'
+                    : 'Unsubmitted';
+                  const reviewedAtFormatted = w.kyc_reviewed_at
+                    ? new Date(w.kyc_reviewed_at).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : null;
 
                   return (
-                    <tr key={w.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={w.id}
+                      className={`transition-colors ${
+                        w.is_suspended ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'
+                      }`}
+                    >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${
+                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
                               w.avatarColor || 'bg-brand-600'
                             } text-white font-bold text-xs`}
                           >
                             {w.name.charAt(0)}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900 flex items-center gap-1">
+                            <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1">
                               <span>{w.name}</span>
                               {isVer && <BadgeCheck className="h-3.5 w-3.5 text-brand-600" />}
+                              {w.is_suspended && (
+                                <span className="badge bg-rose-600 text-white text-[9px] font-black uppercase">
+                                  Suspended
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[10px] text-slate-400">
-                              ⭐ {w.rating || 5.0} • {w.phone || 'No phone'}
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {w.phone || 'No phone'} • ₹{w.pricePerVisit || 200}/visit
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 font-semibold text-slate-700">
-                        {SERVICE_LABELS[w.service] || w.service}
-                      </td>
-
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-900">
-                          {w.primary_area || w.area || 'Deoria'}
+                          {SERVICE_LABELS[w.service] || w.service}
                         </div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[200px]">
-                          {(w.serviceable_areas || [w.area || 'Deoria']).join(', ')}
+                        <div className="text-[11px] text-slate-700 font-semibold">
+                          {toTitleCase(w.primary_area || w.area || 'Deoria', 'Deoria')}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate max-w-[180px]">
+                          {(w.serviceable_areas || [w.area || 'Deoria']).map((a) => toTitleCase(a)).join(', ')}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                        ₹{w.pricePerVisit || 200}
-                      </td>
-
-                      {/* Online Toggle */}
+                      {/* Per-Helper Stats: Completed Jobs, Timeouts, Cancellations, Rating (>= 3 reviews only) */}
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => toggleWorkerOnline(w.id)}
-                          className={`badge cursor-pointer px-2.5 py-1 text-[10px] font-bold ${
-                            isOnline
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full mr-1.5 inline-block ${
-                              isOnline ? 'bg-emerald-600 animate-pulse' : 'bg-slate-400'
-                            }`}
-                          />
-                          {isOnline ? 'Online' : 'Offline'}
-                        </button>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                          <span className="text-slate-600">
+                            Completed: <strong className="text-slate-900">{stats.completedJobs}</strong>
+                          </span>
+                          <span className="text-slate-600">
+                            Rating:{' '}
+                            <strong className={stats.reviewsCount >= 3 ? 'text-amber-700' : 'text-slate-500'}>
+                              {stats.ratingLabel}
+                            </strong>
+                          </span>
+                          <span className="text-slate-600">
+                            Timeouts: <strong className="text-amber-700">{stats.timeouts}</strong>
+                          </span>
+                          <span className="text-slate-600">
+                            Cancelled: <strong className="text-rose-700">{stats.cancellations}</strong>
+                          </span>
+                        </div>
                       </td>
 
-                      {/* Verified Toggle */}
+                      {/* Verification Status + Reviewer Timestamp */}
                       <td className="px-4 py-3">
                         <button
                           onClick={() => toggleWorkerVerified(w.id)}
                           className={`badge cursor-pointer px-2.5 py-1 text-[10px] font-bold ${
-                            isVer
-                              ? 'bg-brand-100 text-brand-800'
-                              : w.verification_status === 'rejected'
+                            verStatusLabel === 'Approved'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : verStatusLabel === 'Rejected'
                               ? 'bg-rose-100 text-rose-800'
-                              : 'bg-amber-100 text-amber-800'
+                              : verStatusLabel === 'Pending'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
                           }`}
                         >
-                          {isVer
-                            ? 'Verified'
-                            : w.verification_status === 'pending'
-                            ? 'KYC Pending'
-                            : w.verification_status === 'rejected'
-                            ? 'KYC Rejected'
-                            : 'Unsubmitted'}
+                          {verStatusLabel}
                         </button>
+                        <div className="mt-1 text-[10px] text-slate-500">
+                          {reviewedAtFormatted ? `Reviewed: ${reviewedAtFormatted}` : 'Not reviewed yet'}
+                        </div>
+                      </td>
+
+                      {/* Online & Force Offline */}
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            disabled={Boolean(w.is_suspended)}
+                            onClick={() => toggleWorkerOnline(w.id)}
+                            className={`badge px-2.5 py-1 text-[10px] font-bold ${
+                              w.is_suspended ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                            } ${
+                              isOnline
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full mr-1.5 inline-block ${
+                                isOnline ? 'bg-emerald-600 animate-pulse' : 'bg-slate-400'
+                              }`}
+                            />
+                            {isOnline ? 'Online' : 'Offline'}
+                          </button>
+
+                          {isOnline && (
+                            <button
+                              type="button"
+                              disabled={forcingOfflineId === w.id}
+                              onClick={() => handleForceHelperOffline(w)}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 hover:underline cursor-pointer"
+                            >
+                              <PowerOff className="h-3 w-3" />
+                              <span>{forcingOfflineId === w.id ? 'Updating...' : 'Force Offline'}</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       {/* Actions */}
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <button
+                            type="button"
                             onClick={() => setEditingWorker(w)}
-                            className="btn py-1 px-2.5 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg inline-flex items-center gap-1"
+                            className="btn py-1 px-2 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Edit className="h-3 w-3" />
-                            <span>Edit Areas</span>
+                            <span>Edit Cat/Area</span>
                           </button>
                           <button
+                            type="button"
+                            onClick={() => openHelperLedgerModal(w)}
+                            className="btn py-1 px-2 text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Coins className="h-3 w-3" />
+                            <span>Ledger / Credits</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={suspendingWorkerId === w.id}
+                            onClick={() => handleToggleSuspendHelper(w)}
+                            className={`btn py-1 px-2 text-[10px] font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer ${
+                              w.is_suspended
+                                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                            }`}
+                          >
+                            {w.is_suspended ? (
+                              <>
+                                <Unlock className="h-3 w-3" />
+                                <span>Unsuspend</span>
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="h-3 w-3" />
+                                <span>Suspend</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setDeletingWorker(w)}
-                            className="btn py-1 px-2.5 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="btn py-1 px-2 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
                             title="Remove Helper"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -2676,15 +3059,80 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* MODAL: EDIT HELPER PRIMARY & SERVICEABLE AREAS                       */}
+      {/* TAB 7: WAITLIST DEMAND EXPLORER                                      */}
+      {/* ==================================================================== */}
+      {activeTab === 'waitlist' && <AdminWaitlistDemandView showToast={showToast} />}
+
+      {/* ==================================================================== */}
+      {/* TAB 8: PROMO REDEMPTIONS & PAYMENT RECONCILIATION                    */}
+      {/* ==================================================================== */}
+      {activeTab === 'promos_payments' && <AdminPromoPaymentsView bookings={bookings} />}
+
+      {/* ==================================================================== */}
+      {/* TAB 9: 48-HOUR RE-WORK / DISPUTES & CUSTOMER MODERATION               */}
+      {/* ==================================================================== */}
+      {activeTab === 'disputes_customers' && (
+        <AdminDisputesAndCustomersView
+          bookings={bookings}
+          adminId={currentUser?.id}
+          adminEmail={currentUser?.email}
+          showToast={showToast}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: EDIT HELPER CATEGORY, AREAS & RATE                            */}
       {/* ==================================================================== */}
       {editingWorker && (
         <Modal
           open={!!editingWorker}
           onClose={() => setEditingWorker(null)}
-          title={`Edit Areas — ${editingWorker.name}`}
+          title={`Edit Category & Areas — ${editingWorker.name}`}
         >
           <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Service Category:
+                </label>
+                <select
+                  value={editingWorker.service_category || editingWorker.service || 'cook'}
+                  onChange={(e) =>
+                    setEditingWorker({
+                      ...editingWorker,
+                      service: e.target.value as any,
+                      service_category: e.target.value,
+                    })
+                  }
+                  className="input text-xs"
+                >
+                  {SERVICES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Visit Rate (₹):
+                </label>
+                <input
+                  type="number"
+                  min={99}
+                  value={editingWorker.pricePerVisit || 200}
+                  onChange={(e) =>
+                    setEditingWorker({
+                      ...editingWorker,
+                      pricePerVisit: Number(e.target.value),
+                    })
+                  }
+                  className="input text-xs"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
                 Primary Base Operating Area (Mohalla):
@@ -2715,7 +3163,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 border border-slate-200 rounded-xl bg-slate-50 text-xs">
                 {DEORIA_LOCALITIES.map((loc) => {
                   const currentAreas = editingWorker.serviceable_areas || [editingWorker.area || 'Deoria'];
-                  const isChecked = currentAreas.includes(loc);
+                  const isChecked = currentAreas.some((a) => a.toLowerCase() === loc.toLowerCase());
 
                   return (
                     <label key={loc} className="flex items-center gap-2 cursor-pointer">
@@ -2731,7 +3179,9 @@ export default function AdminDashboard() {
                           } else {
                             setEditingWorker({
                               ...editingWorker,
-                              serviceable_areas: currentAreas.filter((a) => a !== loc),
+                              serviceable_areas: currentAreas.filter(
+                                (a) => a.toLowerCase() !== loc.toLowerCase()
+                              ),
                             });
                           }
                         }}
@@ -2757,8 +3207,136 @@ export default function AdminDashboard() {
                 onClick={handleSaveWorkerAreas}
                 className="btn-primary text-xs py-2 px-5 font-bold"
               >
-                Save Area Settings
+                Save Category &amp; Area Settings
               </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: HELPER TOKEN LEDGER & AUDITED CREDIT ADJUSTMENT               */}
+      {/* ==================================================================== */}
+      {ledgerModalWorker && (
+        <Modal
+          open={!!ledgerModalWorker}
+          onClose={() => {
+            if (!savingCreditAdjust) setLedgerModalWorker(null);
+          }}
+          title={`Token Ledger & Credits — ${ledgerModalWorker.name}`}
+          size="md"
+        >
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
+                  Current Lead Token Balance
+                </p>
+                <p className="font-display text-2xl font-black text-slate-900 mt-0.5">
+                  {ledgerModalLoading
+                    ? 'Loading...'
+                    : `${ledgerModalSummary?.balance ?? ledgerModalWorker.lead_tokens_balance ?? 0} Credits`}
+                </p>
+              </div>
+              <div className="text-right text-xs text-slate-600">
+                <div>Accepted: <strong>{ledgerModalSummary?.totalLeadsAccepted ?? 0}</strong></div>
+                <div>Used This Month: <strong>{ledgerModalSummary?.usedThisMonth ?? 0}</strong></div>
+              </div>
+            </div>
+
+            {/* Audited Manual Adjustment Form */}
+            <form
+              onSubmit={handleSubmitCreditAdjustment}
+              className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
+            >
+              <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wide">
+                Manual Credit Adjustment (Logged to token_ledger &amp; admin_audit_logs)
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Credit Delta (+/-) *
+                  </label>
+                  <input
+                    type="number"
+                    step={1}
+                    value={creditAdjustDelta}
+                    onChange={(e) => setCreditAdjustDelta(e.target.value)}
+                    placeholder="e.g. 5 or -2"
+                    className="input text-xs py-2 font-mono font-bold"
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Mandatory Adjustment Reason *
+                  </label>
+                  <input
+                    type="text"
+                    value={creditAdjustReason}
+                    onChange={(e) => setCreditAdjustReason(e.target.value)}
+                    placeholder="e.g. Goodwill refund for customer no-show"
+                    className="input text-xs py-2"
+                    required
+                    minLength={3}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={
+                    savingCreditAdjust ||
+                    !creditAdjustReason.trim() ||
+                    creditAdjustReason.trim().length < 3 ||
+                    !Number(creditAdjustDelta)
+                  }
+                  className="btn bg-slate-900 hover:bg-slate-800 text-white text-xs py-2 px-4 font-bold rounded-xl disabled:opacity-40 cursor-pointer"
+                >
+                  {savingCreditAdjust ? 'Applying & Auditing...' : 'Apply Credit Adjustment'}
+                </button>
+              </div>
+            </form>
+
+            {/* Token Ledger History */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-extrabold text-slate-700">
+                Recent <code className="font-mono">token_ledger</code> Entries
+              </h4>
+              {ledgerModalLoading ? (
+                <div className="text-xs text-slate-500 py-4 text-center">Loading ledger history...</div>
+              ) : !ledgerModalSummary || ledgerModalSummary.entries.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                  No token_ledger rows recorded for this helper yet.
+                </div>
+              ) : (
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 text-xs">
+                  {ledgerModalSummary.entries.map((entry) => (
+                    <div key={entry.id} className="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+                      <div className="min-w-0">
+                        <span className="font-mono font-bold text-slate-800">{entry.reason}</span>
+                        {entry.booking_id && (
+                          <p className="text-[10px] text-slate-500 truncate">
+                            Ref: {entry.booking_id}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-slate-400">
+                          {new Date(entry.created_at).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono font-black text-sm shrink-0 ${
+                          entry.delta > 0 ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </Modal>

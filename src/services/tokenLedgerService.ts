@@ -324,3 +324,145 @@ export async function saveHelperUpiId(
 
   return { success: true, upi_id: clean };
 }
+
+/**
+ * Read-only token_ledger summary for Admin inspection (does not mint signup bonuses).
+ */
+export async function getHelperTokenLedgerForAdmin(
+  helperKey: string,
+  helperUserId?: string | null
+): Promise<TokenLedgerSummary> {
+  if (!helperKey) {
+    return { balance: 0, usedThisMonth: 0, totalLeadsAccepted: 0, entries: [] };
+  }
+
+  const validHelperUuid = helperUserId && UUID_REGEX.test(helperUserId) ? helperUserId : null;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const baseQuery = supabase
+        .from('token_ledger')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      const { data, error } = validHelperUuid
+        ? await baseQuery.or(`helper_id.eq.${helperKey},user_id.eq.${validHelperUuid}`)
+        : await baseQuery.eq('helper_id', helperKey);
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const mapped: TokenLedgerEntry[] = data.map((row: any) => ({
+          id: String(row.id),
+          helper_id: String(row.helper_id),
+          user_id: row.user_id || null,
+          delta: Number(row.delta) || 0,
+          reason: row.reason as TokenLedgerReason,
+          booking_id: row.booking_id || null,
+          created_at: row.created_at || new Date().toISOString(),
+        }));
+        writeLocalLedger(helperKey, mapped);
+        return summarizeEntries(mapped);
+      }
+    } catch (err) {
+      console.warn('getHelperTokenLedgerForAdmin fallback:', err);
+    }
+  }
+
+  return summarizeEntries(readLocalLedger(helperKey));
+}
+
+/**
+ * Admin-only audited manual credit adjustment (+ or - tokens) with mandatory reason.
+ * Writes directly to public.token_ledger (reason='admin_adjustment') and public.admin_audit_logs.
+ */
+export async function adjustHelperTokensAsAdmin(params: {
+  helperKey: string;
+  helperUserId?: string | null;
+  helperName?: string;
+  delta: number;
+  reasonNote: string;
+  adminId?: string | null;
+  adminEmail?: string | null;
+}): Promise<{ success: boolean; summary?: TokenLedgerSummary; error?: string }> {
+  const { helperKey, helperUserId, helperName, delta, reasonNote, adminId, adminEmail } = params;
+  const trimmedReason = reasonNote.trim();
+  const intDelta = Math.trunc(Number(delta));
+
+  if (!helperKey) {
+    return { success: false, error: 'Missing helper identifier.' };
+  }
+  if (!Number.isFinite(intDelta) || intDelta === 0) {
+    return { success: false, error: 'Credit adjustment delta must be a non-zero integer.' };
+  }
+  if (!trimmedReason || trimmedReason.length < 3) {
+    return { success: false, error: 'A mandatory reason (at least 3 characters) is required for any credit adjustment.' };
+  }
+
+  const validHelperUuid = helperUserId && UUID_REGEX.test(helperUserId) ? helperUserId : null;
+  const bookingRef = `ADMIN_ADJ:${trimmedReason.slice(0, 120)}`;
+  const previousSummary = await getTokenLedgerSummary(helperKey, helperUserId);
+
+  if (isSupabaseConfigured && supabase) {
+    const { error: ledgerErr } = await supabase.from('token_ledger').insert({
+      helper_id: helperKey,
+      user_id: validHelperUuid,
+      delta: intDelta,
+      reason: 'admin_adjustment',
+      booking_id: bookingRef,
+    });
+
+    if (ledgerErr) {
+      return {
+        success: false,
+        error: ledgerErr.message || 'Could not record manual credit adjustment in token_ledger.',
+      };
+    }
+
+    const { error: auditErr } = await supabase.from('admin_audit_logs').insert([
+      {
+        admin_id: adminId || null,
+        admin_email: adminEmail || null,
+        action: 'manual_token_adjustment',
+        previous_value: String(previousSummary.balance),
+        new_value: String(previousSummary.balance + intDelta),
+        details: {
+          helper_id: helperKey,
+          helper_name: helperName || null,
+          delta: intDelta,
+          reason: trimmedReason,
+        },
+      },
+    ]);
+
+    if (auditErr) {
+      console.warn('admin_audit_logs token adjustment warning:', auditErr.message);
+    }
+
+    // Best-effort sync of cached lead_tokens_balance column on public.helpers
+    if (UUID_REGEX.test(helperKey)) {
+      await supabase
+        .from('helpers')
+        .update({
+          lead_tokens_balance: Math.max(0, previousSummary.balance + intDelta),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', helperKey);
+    }
+  }
+
+  const local = readLocalLedger(helperKey);
+  const nextLocal: TokenLedgerEntry[] = [
+    {
+      id: `tl_admin_${Date.now()}`,
+      helper_id: helperKey,
+      user_id: validHelperUuid,
+      delta: intDelta,
+      reason: 'admin_adjustment',
+      booking_id: bookingRef,
+      created_at: new Date().toISOString(),
+    },
+    ...local,
+  ];
+  writeLocalLedger(helperKey, nextLocal);
+
+  const updatedSummary = await getTokenLedgerSummary(helperKey, helperUserId);
+  return { success: true, summary: updatedSummary };
+}
