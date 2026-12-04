@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -27,11 +27,17 @@ import {
   RefreshCw,
   ExternalLink,
   Trash2,
+  MessageCircle,
+  Volume2,
+  VolumeX,
+  Radio,
+  UserCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, SERVICES } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
@@ -100,6 +106,92 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
   },
 ];
 
+function playManualQueueChime() {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const playTone = (freq: number, startOffset: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + startOffset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration + 0.02);
+    };
+
+    playTone(880, 0, 0.22);
+    playTone(1174.66, 0.16, 0.3);
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 700);
+  } catch {
+    // Browser autoplay policy or unavailable AudioContext — ignore gracefully
+  }
+}
+
+function formatWaitingDuration(createdAt?: string, nowMs = Date.now()): string {
+  if (!createdAt) return '00:00';
+  const startedMs = new Date(createdAt).getTime();
+  if (Number.isNaN(startedMs)) return '00:00';
+  const totalSeconds = Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function getWaitingElapsedSeconds(createdAt?: string, nowMs = Date.now()): number {
+  if (!createdAt) return 0;
+  const startedMs = new Date(createdAt).getTime();
+  if (Number.isNaN(startedMs)) return 0;
+  return Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+}
+
+function normalizeWhatsAppDigits(phone?: string): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  if (digits.length >= 12 && digits.startsWith('91')) return digits.slice(0, 12);
+  return digits.length >= 10 ? `91${digits.slice(-10)}` : null;
+}
+
+function buildWhatsAppAlertUrl(
+  booking: Booking,
+  serviceLabel: string,
+  preferredHelper?: Worker
+): string {
+  const customerDigits = normalizeWhatsAppDigits(booking.customerPhone);
+  const targetDigits = customerDigits || '917905418332';
+  const bookingRef = booking.bookingCode || booking.id;
+  const lines = [
+    `🚨 *MadadMitra Manual Dispatch Alert*`,
+    `Booking: ${bookingRef}`,
+    `Service: ${serviceLabel}`,
+    `Area: ${booking.area || 'Deoria'}${booking.landmark ? ` (${booking.landmark})` : ''}`,
+    `Customer: ${booking.customerName || 'Resident'}${booking.customerPhone ? ` (${booking.customerPhone})` : ''}`,
+    `Attempts Made: ${booking.attempt_count || 3}`,
+    preferredHelper
+      ? `Preferred Helper: ${preferredHelper.name} (${preferredHelper.primary_area || preferredHelper.area || 'Deoria'})`
+      : null,
+    customerDigits
+      ? `Namaste! Our Deoria dispatch desk is assigning a verified ${serviceLabel} specialist for your booking right now.`
+      : `Urgent manual dispatch needed from MadadMitra Ops.`,
+  ].filter(Boolean);
+
+  return `https://wa.me/${targetDigits}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 export default function AdminDashboard() {
   const {
     workers,
@@ -140,10 +232,120 @@ export default function AdminDashboard() {
     'overview' | 'manual_queue' | 'bookings' | 'workers' | 'services_banners' | 'aadhaar'
   >('overview');
 
-  // Manual Assignment selection state: bookingId -> helperId
+  // Manual Assignment & Real-Time Command Center State
   const [selectedHelpers, setSelectedHelpers] = useState<Record<string, string>>({});
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignmentSuccessMsg, setAssignmentSuccessMsg] = useState<string>('');
+  const [assignModalBooking, setAssignModalBooking] = useState<Booking | null>(null);
+  const [assignModalHelperId, setAssignModalHelperId] = useState<string>('');
+  const [assignModalNote, setAssignModalNote] = useState<string>('');
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [syncingBookings, setSyncingBookings] = useState<boolean>(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
+    isSupabaseConfigured ? 'connecting' : 'offline'
+  );
+  const soundEnabledRef = useRef<boolean>(true);
+  const seenManualIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    const timer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isAuthorized]);
+
+  const syncAdminBookings = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    setSyncingBookings(true);
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      if (error) {
+        console.warn('Admin bookings sync warning:', error.message);
+        return;
+      }
+
+      if (Array.isArray(data)) {
+        data.forEach((row) => {
+          const mapped = mapDbBookingRowToBooking(row as Record<string, any>);
+          if (mapped.status === 'manual_needed') {
+            seenManualIdsRef.current.add(mapped.id);
+          }
+          updateBooking(mapped);
+        });
+      }
+    } catch (err) {
+      console.warn('Admin bookings sync error:', err);
+    } finally {
+      setSyncingBookings(false);
+    }
+  }, [updateBooking]);
+
+  useEffect(() => {
+    if (!isAuthorized || !isSupabaseConfigured || !supabase) {
+      setRealtimeStatus('offline');
+      return;
+    }
+
+    syncAdminBookings();
+
+    const channel = supabase
+      .channel('admin-manual-queue-bookings')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bookings' },
+        (payload) => {
+          const rawRow = (payload.new || null) as Record<string, any> | null;
+          if (!rawRow || !rawRow.id) return;
+
+          const mapped = mapDbBookingRowToBooking(rawRow);
+          updateBooking(mapped);
+
+          if (mapped.status === 'manual_needed') {
+            const alreadySeen = seenManualIdsRef.current.has(mapped.id);
+            if (!alreadySeen) {
+              seenManualIdsRef.current.add(mapped.id);
+              if (soundEnabledRef.current) {
+                playManualQueueChime();
+              }
+              const srvName = SERVICE_LABELS[mapped.service] || mapped.service;
+              showToast(
+                `Manual Queue Alert: ${srvName} in ${mapped.area || 'Deoria'} needs immediate helper dispatch!`,
+                'error',
+                7000
+              );
+            }
+          } else {
+            seenManualIdsRef.current.delete(mapped.id);
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          setRealtimeStatus('live');
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setRealtimeStatus('offline');
+        } else {
+          setRealtimeStatus('connecting');
+        }
+      });
+
+    return () => {
+      if (supabase) {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [isAuthorized, syncAdminBookings, updateBooking, showToast]);
 
   // Delete Helper state
   const [deletingWorker, setDeletingWorker] = useState<Worker | null>(null);
@@ -383,34 +585,78 @@ export default function AdminDashboard() {
     }
   };
 
-  // Handle Manual Helper Assignment
-  const handleAssignHelperManually = async (booking: Booking) => {
-    const helperId = selectedHelpers[booking.id];
+  // Handle Manual Helper Assignment (logged in public.admin_audit_logs)
+  const handleAssignHelperManually = async (
+    booking: Booking,
+    explicitHelperId?: string,
+    assignmentNote?: string
+  ) => {
+    const helperId = explicitHelperId || selectedHelpers[booking.id];
     if (!helperId) {
-      alert('Please select a verified helper from the dropdown first.');
+      showToast('Please select a verified helper first.', 'error');
       return;
     }
 
     const helper = workers.find((w) => w.id === helperId);
-    if (!helper) return;
+    if (!helper) {
+      showToast('Selected helper record not found.', 'error');
+      return;
+    }
+
+    const isVerifiedHelper =
+      helper.verification_status === 'verified' &&
+      (helper.verified === true || helper.is_verified === true);
+    if (!isVerifiedHelper) {
+      showToast('Only KYC-verified helpers can be assigned manually.', 'error');
+      return;
+    }
 
     setAssigningId(booking.id);
 
     try {
-      // 1. Update Supabase
+      // 1. Update Supabase public.bookings (valid schema columns)
       if (isSupabaseConfigured && supabase) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from('bookings')
           .update({
             status: 'assigned',
             assigned_helper_id: helper.id,
-            worker_id: helper.id,
-            worker_name: helper.name,
             current_offer_helper_id: null,
             offer_expires_at: null,
             updated_at: new Date().toISOString(),
           })
           .eq('id', booking.id);
+
+        if (updateErr) {
+          throw new Error(updateErr.message || 'Database update failed for booking assignment.');
+        }
+
+        // Log manual assignment to public.admin_audit_logs
+        const { error: auditErr } = await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'manual_booking_assigned',
+            previous_value: booking.status,
+            new_value: 'assigned',
+            details: {
+              booking_id: booking.id,
+              booking_code: booking.bookingCode || booking.id,
+              helper_id: helper.id,
+              helper_name: helper.name,
+              helper_phone: helper.phone || null,
+              service: booking.service,
+              area: booking.area,
+              attempts_made: booking.attempt_count || 3,
+              preferred_helper_id: booking.preferred_helper_id || null,
+              note: assignmentNote?.trim() || null,
+            },
+          },
+        ]);
+
+        if (auditErr) {
+          console.warn('admin_audit_logs manual assignment warning:', auditErr.message);
+        }
 
         // Broadcast to customer and helper channels
         const channel = supabase.channel(`booking_updates:${booking.id}`);
@@ -430,13 +676,15 @@ export default function AdminDashboard() {
         });
       }
 
-      // 2. Update local state
+      // 2. Update local state & clear seen manual ref
+      seenManualIdsRef.current.delete(booking.id);
       const updated: Booking = {
         ...booking,
         status: 'assigned',
         assigned_helper_id: helper.id,
         workerId: helper.id,
         workerName: helper.name,
+        workerPhone: helper.phone || booking.workerPhone,
         current_offer_helper_id: null,
         offer_expires_at: null,
       };
@@ -451,38 +699,252 @@ export default function AdminDashboard() {
         );
       }
 
+      setAssignModalBooking(null);
+      setAssignModalHelperId('');
+      setAssignModalNote('');
+      showToast(
+        `${helper.name} assigned to ${booking.bookingCode || booking.id} & logged to audit trail.`,
+        'success'
+      );
       setAssignmentSuccessMsg(
-        `✓ ${helper.name} successfully assigned to Booking #${booking.id}! Customer notified.`
+        `✓ ${helper.name} successfully assigned to Booking #${booking.bookingCode || booking.id}! Customer notified & audit logged.`
       );
       setTimeout(() => setAssignmentSuccessMsg(''), 6000);
-    } catch (err) {
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Could not update booking status. Please try again.';
       console.error('Manual assignment error:', err);
-      alert('Could not update booking status. Please try again.');
+      showToast(`Assignment failed: ${message}`, 'error');
     } finally {
       setAssigningId(null);
     }
   };
 
-  // Helper options for a booking: verified helpers in city / category (even if offline)
+  const openAssignModal = (booking: Booking) => {
+    const eligible = getEligibleHelpersForBooking(booking);
+    const currentChoice =
+      selectedHelpers[booking.id] ||
+      (booking.preferred_helper_id &&
+      eligible.some((h) => h.id === booking.preferred_helper_id)
+        ? booking.preferred_helper_id
+        : eligible[0]?.id || '');
+    setAssignModalHelperId(currentChoice);
+    setAssignModalNote('');
+    setAssignModalBooking(booking);
+  };
+
+  // Helper options for a booking: ONLY KYC-verified helpers, ranked by preference, online & Deoria area match
   const getEligibleHelpersForBooking = (b: Booking): Worker[] => {
     const srv = (b.service || '').toLowerCase();
-    const city = (b.area || '').toLowerCase();
+    const bookingArea = (b.area || '').toLowerCase();
 
-    // Prioritize verified helpers in that category
-    let matches = workers.filter((w) => {
+    const verifiedOnly = workers.filter(
+      (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
+    );
+
+    // Prioritize verified helpers matching service category
+    let matches = verifiedOnly.filter((w) => {
       const wSrv = (w.service_category || w.service || '').toLowerCase();
-      const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-      return isVer && (wSrv === srv || srv.includes(wSrv) || wSrv.includes(srv));
+      return wSrv === srv || srv.includes(wSrv) || wSrv.includes(srv);
     });
 
-    // If no exact category match, show all verified helpers so admin has options
     if (matches.length === 0) {
-      matches = workers.filter(
-        (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
-      );
+      matches = verifiedOnly;
     }
 
-    return matches;
+    return [...matches].sort((a, c) => {
+      const aPref = b.preferred_helper_id && a.id === b.preferred_helper_id ? 1 : 0;
+      const cPref = b.preferred_helper_id && c.id === b.preferred_helper_id ? 1 : 0;
+      if (aPref !== cPref) return cPref - aPref;
+
+      const aOnline = a.online || a.is_online ? 1 : 0;
+      const cOnline = c.online || c.is_online ? 1 : 0;
+      if (aOnline !== cOnline) return cOnline - aOnline;
+
+      const aArea = (a.primary_area || a.area || '').toLowerCase().includes(bookingArea) ? 1 : 0;
+      const cArea = (c.primary_area || c.area || '').toLowerCase().includes(bookingArea) ? 1 : 0;
+      return cArea - aArea;
+    });
+  };
+
+  const renderManualQueueCard = (b: Booking, isTopAlert = false) => {
+    const eligibleHelpers = getEligibleHelpersForBooking(b);
+    const selectedHelperId = selectedHelpers[b.id] || '';
+    const serviceLabel = SERVICE_LABELS[b.service] || b.service;
+    const preferredHelper = b.preferred_helper_id
+      ? workers.find((w) => w.id === b.preferred_helper_id)
+      : undefined;
+    const waitingFormatted = formatWaitingDuration(b.createdAt, nowTick);
+    const waitingSeconds = getWaitingElapsedSeconds(b.createdAt, nowTick);
+    const isCriticalWait = waitingSeconds >= 120;
+    const telHref = b.customerPhone ? `tel:${b.customerPhone.replace(/\s+/g, '')}` : null;
+    const whatsappHref = buildWhatsAppAlertUrl(b, serviceLabel, preferredHelper);
+
+    return (
+      <div
+        key={b.id}
+        className={`rounded-2xl bg-white p-4 sm:p-5 shadow-xs space-y-4 ${
+          isTopAlert ? 'border border-rose-200' : 'border-2 border-rose-300'
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-2.5 flex-1 min-w-0">
+            {/* Top Meta Row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="badge bg-slate-900 text-white font-mono text-xs px-2.5 py-0.5 font-bold">
+                {b.bookingCode || b.id}
+              </span>
+              <span className="badge bg-amber-100 text-amber-900 font-extrabold text-xs">
+                {serviceLabel}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black font-mono ${
+                  isCriticalWait
+                    ? 'bg-rose-600 text-white animate-pulse'
+                    : 'bg-amber-500/15 text-amber-900 border border-amber-300'
+                }`}
+                title="Live Time Waiting since booking creation"
+              >
+                <Clock className="h-3 w-3" />
+                <span>Waiting {waitingFormatted}</span>
+              </span>
+              <span className="badge bg-rose-100 text-rose-800 font-bold text-[11px]">
+                Attempts Made: {b.attempt_count || 3}
+              </span>
+              <span className="text-xs font-black text-slate-900 ml-auto lg:ml-0">
+                ₹{b.amount ?? b.totalAmount ?? 250} (COD)
+              </span>
+            </div>
+
+            {/* Area, Customer, Preferred Helper Details */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-slate-700 pt-1">
+              <div className="flex items-start gap-1.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80">
+                <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide font-bold text-slate-400">
+                    Deoria Area / Colony
+                  </p>
+                  <p className="font-bold text-slate-900 truncate">
+                    {b.area || 'Deoria'}
+                  </p>
+                  {(b.landmark || b.address) && (
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {b.landmark || b.address}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-start gap-1.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80">
+                <UserCheck className="h-3.5 w-3.5 text-brand-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide font-bold text-slate-400">
+                    Preferred Helper
+                  </p>
+                  <p className="font-bold text-slate-900 truncate">
+                    {preferredHelper
+                      ? `${preferredHelper.name} (${preferredHelper.primary_area || preferredHelper.area || 'Deoria'})`
+                      : b.preferred_helper_id
+                      ? `Helper #${b.preferred_helper_id.slice(0, 8)}`
+                      : 'None specified (Any Verified)'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-1.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80 sm:col-span-2 lg:col-span-1">
+                <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide font-bold text-slate-400">
+                    Customer Contact
+                  </p>
+                  <p className="font-bold text-slate-900 truncate">
+                    {b.customerName || 'Deoria Resident'}
+                  </p>
+                  <p className="text-[11px] font-mono text-slate-600">
+                    {b.customerPhone || 'Phone not attached'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* One-Click Actions Row */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            {telHref ? (
+              <a
+                href={telHref}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-2 text-xs font-bold transition-colors"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>Call Customer</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Customer phone number not available on this record"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 px-3 py-2 text-xs font-bold cursor-not-allowed"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>Call Customer (No Phone)</span>
+              </button>
+            )}
+
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-2 text-xs font-bold transition-colors"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>WhatsApp Alert</span>
+            </a>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <select
+              value={selectedHelperId}
+              onChange={(e) =>
+                setSelectedHelpers((prev) => ({
+                  ...prev,
+                  [b.id]: e.target.value,
+                }))
+              }
+              aria-label={`Select verified helper for booking ${b.bookingCode || b.id}`}
+              className="input text-xs font-semibold py-2 pl-3 pr-8 min-w-[230px] bg-slate-50 border-slate-300 rounded-xl"
+            >
+              <option value="">-- Choose Verified Helper ({eligibleHelpers.length}) --</option>
+              {eligibleHelpers.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.primary_area || h.area || 'Deoria'}) • {h.online || h.is_online ? 'Online' : 'Offline'}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => openAssignModal(b)}
+              disabled={assigningId === b.id || eligibleHelpers.length === 0}
+              className="btn bg-rose-600 hover:bg-rose-500 text-white py-2 px-4 text-xs font-bold rounded-xl shadow-soft disabled:opacity-40 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              {assigningId === b.id ? (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  <span>Assigning...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Assign to Verified Helper</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   // Filter Bookings Tab
@@ -784,96 +1246,7 @@ export default function AdminDashboard() {
 
           {/* List of Manual Needed Bookings */}
           <div className="mt-4 space-y-4">
-            {manualNeededBookings.map((b) => {
-              const eligibleHelpers = getEligibleHelpersForBooking(b);
-              const selectedHelperId = selectedHelpers[b.id] || '';
-
-              return (
-                <div
-                  key={b.id}
-                  className="rounded-2xl border border-rose-200 bg-white p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                >
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="badge bg-slate-900 text-white font-mono text-xs px-2.5 py-0.5 font-bold">
-                        {b.id}
-                      </span>
-                      <span className="badge bg-amber-100 text-amber-900 font-extrabold text-xs">
-                        {SERVICE_LABELS[b.service] || b.service}
-                      </span>
-                      <span className="badge bg-rose-100 text-rose-800 font-bold text-[11px]">
-                        Failed 3 Attempts ({b.attempt_count || 3}/3)
-                      </span>
-                      <span className="text-xs font-black text-slate-900 ml-auto lg:ml-0">
-                        ₹{b.totalAmount || 250} (COD / Cash)
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-                        <span className="font-semibold">{b.area}</span>
-                        {b.address && <span className="text-slate-400">({b.address})</span>}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">Customer:</span>
-                        <span>{b.customerName || 'Resident'}</span>
-                        {b.customerPhone && (
-                          <a
-                            href={`tel:${b.customerPhone}`}
-                            className="inline-flex items-center gap-1 text-brand-600 font-bold hover:underline"
-                          >
-                            <Phone className="h-3 w-3" />
-                            {b.customerPhone}
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Manual Assignment Controls */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-                    <div className="relative min-w-[240px]">
-                      <select
-                        value={selectedHelperId}
-                        onChange={(e) =>
-                          setSelectedHelpers((prev) => ({
-                            ...prev,
-                            [b.id]: e.target.value,
-                          }))
-                        }
-                        className="input text-xs font-semibold py-2.5 pl-3 pr-8 w-full bg-slate-50 border-slate-300 rounded-xl"
-                      >
-                        <option value="">-- Choose Verified Helper --</option>
-                        {eligibleHelpers.map((h) => (
-                          <option key={h.id} value={h.id}>
-                            {h.name} ({h.primary_area || h.area}) — ⭐{h.rating} [{h.online ? 'Online' : 'Offline'}]
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <button
-                      onClick={() => handleAssignHelperManually(b)}
-                      disabled={!selectedHelperId || assigningId === b.id}
-                      className="btn bg-rose-600 hover:bg-rose-500 text-white py-2.5 px-4 text-xs font-bold rounded-xl shadow-soft disabled:opacity-40 flex items-center justify-center gap-1.5"
-                    >
-                      {assigningId === b.id ? (
-                        <>
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                          <span>Assigning...</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>Assign Now</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {manualNeededBookings.map((b) => renderManualQueueCard(b, true))}
           </div>
         </div>
       )}
@@ -892,11 +1265,15 @@ export default function AdminDashboard() {
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>Manual Queue</span>
-          {manualNeededBookings.length > 0 && (
-            <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
-              {manualNeededBookings.length}
-            </span>
-          )}
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black transition-colors ${
+              manualNeededBookings.length > 0
+                ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-xs animate-pulse'
+                : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {manualNeededBookings.length}
+          </span>
         </button>
 
         <button
@@ -1169,10 +1546,89 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 2: MANUAL QUEUE ONLY                                             */}
+      {/* TAB 2: MANUAL QUEUE REAL-TIME DISPATCH COMMAND CENTER                */}
       {/* ==================================================================== */}
       {activeTab === 'manual_queue' && (
-        <div className="mt-6">
+        <div className="mt-6 space-y-5">
+          {/* Command Center Telemetry & Audio Alert Bar */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <span
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                  manualNeededBookings.length > 0
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                <Radio className={`h-5 w-5 ${realtimeStatus === 'live' ? 'animate-pulse' : ''}`} />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                    Deoria Real-Time Dispatch Command Center
+                  </h3>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                      realtimeStatus === 'live'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : realtimeStatus === 'connecting'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        realtimeStatus === 'live'
+                          ? 'bg-emerald-600'
+                          : realtimeStatus === 'connecting'
+                          ? 'bg-amber-500'
+                          : 'bg-slate-400'
+                      }`}
+                    />
+                    {realtimeStatus === 'live'
+                      ? 'Realtime Connected'
+                      : realtimeStatus === 'connecting'
+                      ? 'Connecting Realtime...'
+                      : 'Local Fallback'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Instant alerts when fallback bookings enter <code className="font-mono">manual_needed</code> •{' '}
+                  <strong className="text-slate-700">{verifiedOnlineHelpersCount} Verified Online</strong> ({verifiedHelpersCount} Verified Total)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playManualQueueChime();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  soundEnabled
+                    ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                    : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                <span>{soundEnabled ? 'Chime Alerts On' : 'Chime Muted'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={syncAdminBookings}
+                disabled={syncingBookings}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingBookings ? 'animate-spin' : ''}`} />
+                <span>{syncingBookings ? 'Syncing...' : 'Sync Queue'}</span>
+              </button>
+            </div>
+          </div>
+
           {manualNeededBookings.length === 0 ? (
             <div className="card p-12 text-center space-y-3">
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
@@ -1182,69 +1638,20 @@ export default function AdminDashboard() {
                 Manual Queue is Currently Empty
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                All customer bookings have been matched with verified helpers, assigned, or completed. Whenever an auto-dispatch fails 3 attempts, it will surface here.
+                All customer bookings have been matched with verified helpers, assigned, or completed. Whenever an auto-dispatch fails 3 attempts, it will surface here instantly via Realtime with an audio alert.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-xs text-slate-500 font-bold">
-                Showing {manualNeededBookings.length} urgent manual requests
-              </p>
-              {manualNeededBookings.map((b) => {
-                const eligibleHelpers = getEligibleHelpersForBooking(b);
-                const selectedHelperId = selectedHelpers[b.id] || '';
-
-                return (
-                  <div
-                    key={b.id}
-                    className="card p-5 border-2 border-rose-300 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="badge bg-rose-600 text-white font-mono text-xs font-bold">
-                          {b.id}
-                        </span>
-                        <span className="badge bg-amber-100 text-amber-900 font-extrabold">
-                          {SERVICE_LABELS[b.service] || b.service}
-                        </span>
-                        <span className="text-xs font-bold text-slate-900">
-                          ₹{b.totalAmount || 250}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700">
-                        📍 <strong>Area:</strong> {b.area} • <strong>Customer:</strong> {b.customerName} ({b.customerPhone})
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={selectedHelperId}
-                        onChange={(e) =>
-                          setSelectedHelpers((prev) => ({
-                            ...prev,
-                            [b.id]: e.target.value,
-                          }))
-                        }
-                        className="input text-xs py-2"
-                      >
-                        <option value="">-- Select Helper --</option>
-                        {eligibleHelpers.map((h) => (
-                          <option key={h.id} value={h.id}>
-                            {h.name} ({h.primary_area}) - ⭐{h.rating} [{h.online ? 'Online' : 'Offline'}]
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        onClick={() => handleAssignHelperManually(b)}
-                        disabled={!selectedHelperId || assigningId === b.id}
-                        className="btn bg-rose-600 hover:bg-rose-500 text-white py-2 px-4 text-xs font-bold rounded-xl whitespace-nowrap"
-                      >
-                        Assign Now
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-rose-700 font-extrabold uppercase tracking-wide">
+                  Active Queue: {manualNeededBookings.length} booking{manualNeededBookings.length === 1 ? '' : 's'} awaiting manual dispatch
+                </p>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  All manual assignments are logged in admin audit trail
+                </span>
+              </div>
+              {manualNeededBookings.map((b) => renderManualQueueCard(b, false))}
             </div>
           )}
         </div>
@@ -2056,6 +2463,144 @@ export default function AdminDashboard() {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* Modal: Assign Verified Helper & Log to Audit Trail */}
+      {assignModalBooking && (
+        <Modal
+          open={true}
+          onClose={() => {
+            if (assigningId !== assignModalBooking.id) {
+              setAssignModalBooking(null);
+            }
+          }}
+          title={`Assign Verified Helper • ${assignModalBooking.bookingCode || assignModalBooking.id}`}
+          size="md"
+        >
+          {(() => {
+            const eligible = getEligibleHelpersForBooking(assignModalBooking);
+            const selectedHelper = eligible.find((h) => h.id === assignModalHelperId);
+            const serviceLabel =
+              SERVICE_LABELS[assignModalBooking.service] || assignModalBooking.service;
+            return (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">{serviceLabel}</span>
+                    <span className="font-mono font-bold text-rose-700">
+                      Waiting {formatWaitingDuration(assignModalBooking.createdAt, nowTick)}
+                    </span>
+                  </div>
+                  <p className="text-slate-600">
+                    <strong>Area:</strong> {assignModalBooking.area || 'Deoria'}
+                    {assignModalBooking.landmark ? ` (${assignModalBooking.landmark})` : ''} •{' '}
+                    <strong>Attempts Made:</strong> {assignModalBooking.attempt_count || 3}
+                  </p>
+                  <p className="text-slate-600">
+                    <strong>Customer:</strong> {assignModalBooking.customerName || 'Resident'}{' '}
+                    {assignModalBooking.customerPhone ? `(${assignModalBooking.customerPhone})` : ''}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Select KYC-Verified Helper ({eligible.length} eligible)
+                  </label>
+                  <select
+                    value={assignModalHelperId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAssignModalHelperId(val);
+                      setSelectedHelpers((prev) => ({
+                        ...prev,
+                        [assignModalBooking.id]: val,
+                      }));
+                    }}
+                    className="input w-full text-xs font-semibold py-2.5"
+                  >
+                    <option value="">-- Choose Verified Helper --</option>
+                    {eligible.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name} ({h.primary_area || h.area || 'Deoria'}) • {SERVICE_LABELS[h.service] || h.service} •{' '}
+                        {h.online || h.is_online ? 'Online' : 'Offline'}
+                        {assignModalBooking.preferred_helper_id === h.id ? ' ★ Preferred' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedHelper && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-950 flex items-center gap-1.5">
+                        <BadgeCheck className="h-4 w-4 text-emerald-600" />
+                        {selectedHelper.name}
+                      </span>
+                      <span className="font-mono text-emerald-800">
+                        {selectedHelper.phone || 'Verified Partner'}
+                      </span>
+                    </div>
+                    <p className="text-emerald-800">
+                      Locality: {selectedHelper.primary_area || selectedHelper.area || 'Deoria'} • Completed Jobs:{' '}
+                      {selectedHelper.completedJobs ?? 0}
+                    </p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Dispatch / Audit Note (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={assignModalNote}
+                    onChange={(e) => setAssignModalNote(e.target.value)}
+                    placeholder="e.g. Confirmed availability over phone call"
+                    className="input w-full text-xs py-2"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Confirming logs this assignment to <code className="font-mono">public.admin_audit_logs</code>.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={assigningId === assignModalBooking.id}
+                    onClick={() => setAssignModalBooking(null)}
+                    className="btn-ghost text-xs py-2 px-4 rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!assignModalHelperId || assigningId === assignModalBooking.id}
+                    onClick={() =>
+                      handleAssignHelperManually(
+                        assignModalBooking,
+                        assignModalHelperId,
+                        assignModalNote
+                      )
+                    }
+                    className="btn bg-rose-600 hover:bg-rose-500 text-white text-xs py-2 px-4 font-bold rounded-xl shadow-soft flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    {assigningId === assignModalBooking.id ? (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        <span>Assigning &amp; Logging...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Confirm &amp; Log Assignment</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </Modal>
       )}
     </div>

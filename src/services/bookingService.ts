@@ -115,6 +115,7 @@ export function mapDbBookingRowToBooking(row: any): Booking {
     offer_expires_at: row.offer_expires_at || null,
     attempt_count: row.attempt_count ?? 1,
     rejected_helper_ids: Array.isArray(row.rejected_helper_ids) ? row.rejected_helper_ids : [],
+    createdAt: row.created_at || new Date().toISOString(),
   };
 }
 

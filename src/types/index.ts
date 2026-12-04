@@ -209,6 +209,7 @@ export interface Booking {
   offer_expires_at?: string | null;
   customerLat?: number;
   customerLng?: number;
+  createdAt?: string;
 }
 
 export interface HardwareMerchant {
