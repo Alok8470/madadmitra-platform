@@ -67,6 +67,50 @@ const MOCK_DATA: HelperVerification[] = [
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+const KYC_RETENTION_POLICY_NOTE =
+  'Documents retained strictly for verification and purged/archived per retention policy';
+
+const REJECTION_REASON_PRESETS = [
+  'Document image was blurry or unreadable',
+  'Aadhaar last-4 digits or name mismatch',
+  'Live selfie does not match ID photo',
+  'Incomplete front/back Aadhaar upload',
+];
+
+function maskAadhaarLast4(raw?: string | null): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  const last4 = digits.length >= 4 ? digits.slice(-4) : '••••';
+  return `XXXX-XXXX-${last4}`;
+}
+
+async function writeKycAuditLog(params: {
+  adminId?: string | null;
+  adminEmail?: string | null;
+  action: 'kyc_doc_viewed' | 'kyc_approved' | 'kyc_rejected';
+  previousValue?: string | null;
+  newValue?: string | null;
+  details?: Record<string, any>;
+}) {
+  if (!isSupabaseConfigured || !supabase) return;
+  try {
+    const { error } = await supabase.from('admin_audit_logs').insert([
+      {
+        admin_id: params.adminId || null,
+        admin_email: params.adminEmail || null,
+        action: params.action,
+        previous_value: params.previousValue || null,
+        new_value: params.newValue || null,
+        details: params.details || {},
+      },
+    ]);
+    if (error) {
+      console.warn('admin_audit_logs KYC log warning:', error.message);
+    }
+  } catch (err) {
+    console.warn('admin_audit_logs KYC log fallback:', err);
+  }
+}
+
 function formatDate(iso: string | null): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-IN', {
@@ -129,16 +173,20 @@ function statusBadge(status: VerificationStatus) {
 
 interface ViewButtonProps {
   label: string;
+  docType: 'aadhaar_front' | 'aadhaar_back' | 'selfie';
+  helperId: string;
+  helperName?: string;
   path: string | null;
   onPreview?: (url: string) => void;
 }
 
-function ViewDocButton({ label, path, onPreview }: ViewButtonProps) {
+function ViewDocButton({ label, docType, helperId, helperName, path, onPreview }: ViewButtonProps) {
+  const { currentUser } = useApp();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleView() {
-    if (!path) return;
+    if (!path || !isSupabaseConfigured || !supabase) return;
     setLoading(true);
     setError(null);
     try {
@@ -146,13 +194,28 @@ function ViewDocButton({ label, path, onPreview }: ViewButtonProps) {
         .from('helper-documents')
         .createSignedUrl(path, 300);
       if (signedErr || !data?.signedUrl) {
-        setError(signedErr?.message ?? 'Could not generate URL');
+        setError(signedErr?.message ?? 'Could not generate signed URL');
         return;
       }
+
+      // Audit log every time an admin views a private KYC document
+      await writeKycAuditLog({
+        adminId: currentUser?.id,
+        adminEmail: currentUser?.email,
+        action: 'kyc_doc_viewed',
+        newValue: docType,
+        details: {
+          helper_id: helperId,
+          helper_name: helperName || 'Helper',
+          document: label,
+          signed_url_ttl_seconds: 300,
+        },
+      });
+
       if (onPreview) {
         onPreview(data.signedUrl);
       } else {
-        window.open(data.signedUrl, '_blank');
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Unknown error');
@@ -198,28 +261,48 @@ function RejectForm({ onConfirm, onCancel, submitting }: RejectFormProps) {
   const tooShort = reason.trim().length > 0 && reason.trim().length < 10;
 
   return (
-    <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 space-y-2">
-      <p className="text-xs font-medium text-red-700">Rejection reason (required, min 10 chars)</p>
+    <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 space-y-2.5">
+      <p className="text-xs font-bold text-red-800">
+        Rejection reason (required, min 10 chars)
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {REJECTION_REASON_PRESETS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            onClick={() => setReason(preset)}
+            className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              reason === preset
+                ? 'border-red-500 bg-red-600 text-white'
+                : 'border-red-200 bg-white text-red-800 hover:bg-red-100'
+            }`}
+          >
+            {preset}
+          </button>
+        ))}
+      </div>
       <textarea
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         rows={2}
-        placeholder="e.g. Document image was blurry and unreadable."
+        placeholder="Select a quick preset above or write a detailed rejection note..."
         className="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-400 resize-none"
       />
-      {tooShort && <p className="text-xs text-red-500">Please enter at least 10 characters.</p>}
+      {tooShort && <p className="text-xs text-red-600 font-medium">Please enter at least 10 characters.</p>}
       <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={() => onConfirm(reason.trim())}
           disabled={reason.trim().length < 10 || submitting}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
         >
           {submitting ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={12} />}
           Confirm Reject
         </button>
         <button
+          type="button"
           onClick={onCancel}
-          className="text-xs text-slate-500 hover:text-slate-700 underline underline-offset-2"
+          className="text-xs text-slate-500 hover:text-slate-700 underline underline-offset-2 cursor-pointer"
         >
           Cancel
         </button>
@@ -236,7 +319,7 @@ interface VerificationCardProps {
 }
 
 function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: VerificationCardProps) {
-  const { setWorkerVerified } = useApp();
+  const { setWorkerVerified, currentUser } = useApp();
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<string | null>(null);
   const [showRejectForm, setShowRejectForm] = useState(false);
@@ -244,18 +327,24 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [cleanUpStorageOnApprove, setCleanUpStorageOnApprove] = useState(false);
 
+  const reviewerActor = currentUser?.email || currentUser?.id || 'admin';
+
   async function handleApprove() {
     setApproving(true);
     setApproveError(null);
+    const nowIso = new Date().toISOString();
     try {
       if (isSupabaseConfigured && supabase) {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.id || '');
         const updatePayload: Record<string, any> = {
           verification_status: 'verified',
           is_verified: true,
-          verified_at: new Date().toISOString(),
+          verified_at: nowIso,
           rejection_reason: null,
-          updated_at: new Date().toISOString(),
+          kyc_rejection_reason: null,
+          kyc_reviewed_by: reviewerActor,
+          kyc_reviewed_at: nowIso,
+          updated_at: nowIso,
         };
 
         // Optionally delete raw ID images from storage to save space & protect privacy
@@ -294,11 +383,26 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
             .from('helper_verifications')
             .update({
               verification_status: 'verified',
-              verified_at: new Date().toISOString(),
+              verified_at: nowIso,
               rejection_reason: null,
             })
             .eq('id', record.id as string);
         } catch {}
+
+        await writeKycAuditLog({
+          adminId: currentUser?.id,
+          adminEmail: currentUser?.email,
+          action: 'kyc_approved',
+          previousValue: record.verification_status,
+          newValue: 'verified',
+          details: {
+            helper_id: record.helper_id,
+            helper_name: record.helper_name || 'Helper',
+            aadhaar_masked: maskAadhaarLast4(record.aadhaar_last4),
+            purged_raw_docs: cleanUpStorageOnApprove,
+            reviewed_at: nowIso,
+          },
+        });
       }
       // Reflect verified status on the helper's public profile immediately
       setWorkerVerified(record.helper_id || record.id || record.helper_phone || record.helper_name || '', true, 'verified');
@@ -312,6 +416,12 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
   }
 
   async function handleReject(reason: string) {
+    if (!reason || reason.trim().length < 10) {
+      setRejectError('A rejection reason of at least 10 characters is required.');
+      return;
+    }
+    const cleanReason = reason.trim();
+    const nowIso = new Date().toISOString();
     setRejecting(true);
     setRejectError(null);
     try {
@@ -320,8 +430,11 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
         const updatePayload = {
           verification_status: 'rejected',
           is_verified: false,
-          rejection_reason: reason,
-          updated_at: new Date().toISOString(),
+          rejection_reason: cleanReason,
+          kyc_rejection_reason: cleanReason,
+          kyc_reviewed_by: reviewerActor,
+          kyc_reviewed_at: nowIso,
+          updated_at: nowIso,
         };
 
         if (isUuid) {
@@ -338,14 +451,29 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
             .from('helper_verifications')
             .update({
               verification_status: 'rejected',
-              rejection_reason: reason,
+              rejection_reason: cleanReason,
             })
             .eq('id', record.id as string);
         } catch {}
+
+        await writeKycAuditLog({
+          adminId: currentUser?.id,
+          adminEmail: currentUser?.email,
+          action: 'kyc_rejected',
+          previousValue: record.verification_status,
+          newValue: 'rejected',
+          details: {
+            helper_id: record.helper_id,
+            helper_name: record.helper_name || 'Helper',
+            aadhaar_masked: maskAadhaarLast4(record.aadhaar_last4),
+            reason: cleanReason,
+            reviewed_at: nowIso,
+          },
+        });
       }
       // Reflect rejected status on the helper's public profile
-      setWorkerVerified(record.helper_id || record.id || record.helper_phone || record.helper_name || '', false, 'rejected', reason);
-      onMockUpdate?.(record.id as string, 'rejected', reason);
+      setWorkerVerified(record.helper_id || record.id || record.helper_phone || record.helper_name || '', false, 'rejected', cleanReason);
+      onMockUpdate?.(record.id as string, 'rejected', cleanReason);
       setShowRejectForm(false);
       onRefresh();
     } catch (e: unknown) {
@@ -371,25 +499,34 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
       {/* Meta */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
         <div>
-          <span className="text-slate-400">Aadhaar</span>
-          <p className="font-mono font-medium tracking-widest text-slate-700">
-            XXXX&nbsp;XXXX&nbsp;XXXX&nbsp;{record.aadhaar_last4}
+          <span className="text-slate-400">Masked Aadhaar</span>
+          <p className="font-mono font-semibold tracking-wider text-slate-800">
+            {maskAadhaarLast4(record.aadhaar_last4)}
           </p>
         </div>
         <div>
           <span className="text-slate-400">Submitted</span>
           <p>{formatDate(record.submitted_at)}</p>
         </div>
+        {record.kyc_reviewed_at && (
+          <div className="col-span-2">
+            <span className="text-slate-400">Last Reviewed</span>
+            <p className="text-slate-700">
+              {formatDate(record.kyc_reviewed_at)}
+              {record.kyc_reviewed_by ? ` by ${record.kyc_reviewed_by}` : ''}
+            </p>
+          </div>
+        )}
         {record.verification_status === 'verified' && record.verified_at && (
           <div className="col-span-2">
             <span className="text-slate-400">Verified at</span>
             <p>{formatDate(record.verified_at)}</p>
           </div>
         )}
-        {record.verification_status === 'rejected' && record.rejection_reason && (
+        {record.verification_status === 'rejected' && (record.kyc_rejection_reason || record.rejection_reason) && (
           <div className="col-span-2">
             <span className="text-slate-400">Rejection reason</span>
-            <p className="text-red-600">{record.rejection_reason}</p>
+            <p className="text-red-600">{record.kyc_rejection_reason || record.rejection_reason}</p>
           </div>
         )}
       </div>
@@ -398,16 +535,25 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
       <div className="flex flex-wrap gap-2">
         <ViewDocButton
           label="View Front"
+          docType="aadhaar_front"
+          helperId={record.helper_id}
+          helperName={record.helper_name}
           path={record.aadhaar_front_path}
           onPreview={(url) => onPreview?.(`${record.helper_name ?? 'Helper'} — Aadhaar Front`, url)}
         />
         <ViewDocButton
           label="View Back"
+          docType="aadhaar_back"
+          helperId={record.helper_id}
+          helperName={record.helper_name}
           path={record.aadhaar_back_path}
           onPreview={(url) => onPreview?.(`${record.helper_name ?? 'Helper'} — Aadhaar Back`, url)}
         />
         <ViewDocButton
           label="View Selfie"
+          docType="selfie"
+          helperId={record.helper_id}
+          helperName={record.helper_name}
           path={record.selfie_path}
           onPreview={(url) => onPreview?.(`${record.helper_name ?? 'Helper'} — Live Selfie`, url)}
         />
@@ -526,7 +672,10 @@ export default function AdminVerificationPanel() {
           aadhaar_back_path: row.aadhaar_back_path || null,
           selfie_path: row.selfie_path || null,
           verification_status: (row.verification_status as VerificationStatus) || 'unsubmitted',
-          rejection_reason: row.rejection_reason || null,
+          rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
+          kyc_rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
+          kyc_reviewed_by: row.kyc_reviewed_by || null,
+          kyc_reviewed_at: row.kyc_reviewed_at || null,
           submitted_at: row.submitted_at || row.updated_at || row.created_at || null,
           verified_at: row.verified_at || null,
         }));
@@ -626,8 +775,15 @@ export default function AdminVerificationPanel() {
         </div>
       )}
 
+      {/* Retention & Privacy Policy Notice */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-slate-600">
+        <span>
+          <strong className="text-slate-800">Privacy &amp; Retention:</strong> {KYC_RETENTION_POLICY_NOTE}. Every document preview and review decision is logged to <code className="font-mono text-[11px]">admin_audit_logs</code>.
+        </span>
+      </div>
+
       {/* Tab filter bar */}
-      <div className="flex gap-0 border-b border-slate-200">
+      <div className="flex flex-nowrap gap-0 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
         {TABS.map((tab) => {
           const count = countFor(tab.key);
           const isActive = activeTab === tab.key;
@@ -692,7 +848,7 @@ export default function AdminVerificationPanel() {
 
       {/* Lightbox Document Preview Modal */}
       {previewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fade-in">
           <div className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between p-3.5 border-b border-slate-100 bg-slate-50">
               <div className="flex items-center gap-2">
@@ -725,8 +881,8 @@ export default function AdminVerificationPanel() {
                 className="max-h-[66vh] w-auto object-contain rounded-lg shadow-sm"
               />
             </div>
-            <div className="p-3 border-t border-slate-100 bg-slate-50 flex justify-between items-center text-xs text-slate-500">
-              <span>Secure preview generated via Supabase signed URL (300s expiry)</span>
+            <div className="p-3 border-t border-slate-100 bg-slate-50 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
+              <span>Private bucket signed URL (300s expiry) • {KYC_RETENTION_POLICY_NOTE}</span>
               <button
                 onClick={() => setPreviewModal(null)}
                 className="btn py-1 px-3 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg"

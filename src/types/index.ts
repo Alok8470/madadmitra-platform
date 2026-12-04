@@ -301,6 +301,9 @@ export interface HelperVerification {
   selfie_path: string | null;
   verification_status: VerificationStatus;
   rejection_reason: string | null;
+  kyc_rejection_reason?: string | null;
+  kyc_reviewed_by?: string | null;
+  kyc_reviewed_at?: string | null;
   submitted_at: string | null;
   verified_at: string | null;
   helper_name?: string;            // denormalized for admin list view
