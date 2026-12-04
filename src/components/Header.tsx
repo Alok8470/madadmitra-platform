@@ -15,6 +15,7 @@ import {
   Wallet,
   Navigation,
   Search,
+  ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -185,6 +186,52 @@ export default function Header() {
       )}
     </button>
   );
+
+  if (view === 'admin') {
+    return (
+      <header className="sticky top-0 inset-x-0 z-40 bg-slate-950 text-white border-b border-slate-800 shadow-sm box-border pt-[env(safe-area-inset-top,0px)]">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 w-full box-border">
+          <div className="flex h-14 sm:h-16 items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl bg-amber-400 text-slate-950 shadow-soft shrink-0">
+                <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <div className="font-display text-sm sm:text-base font-black tracking-tight text-white truncate">
+                  MadadMitra Ops <span className="text-amber-300">• Deoria</span>
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:block">
+                  Administrator Command Center
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setView('home')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ExternalLink className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span>View Live Site</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  setView('admin-login');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">

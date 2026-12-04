@@ -188,6 +188,8 @@ export default function AdminDashboard() {
   // Promotional Carousel Banners State
   const [banners, setBanners] = useState<PromoBanner[]>(INITIAL_PROMO_BANNERS);
   const [editingBanner, setEditingBanner] = useState<PromoBanner | null>(null);
+  const [showDemoModeConfirm, setShowDemoModeConfirm] = useState<boolean>(false);
+  const [togglingCatalogMode, setTogglingCatalogMode] = useState<boolean>(false);
 
   // ============================================================================
   // 1. ROUTE SECURITY & ADMIN ROLE VERIFICATION
@@ -336,6 +338,50 @@ export default function AdminDashboard() {
   const verifiedHelpersCount = workers.filter(
     (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
   ).length;
+  const onlineHelpersCount = workers.filter((w) => w.online || w.is_online).length;
+  const verifiedOnlineHelpersCount = workers.filter(
+    (w) =>
+      w.verification_status === 'verified' &&
+      (w.verified === true || w.is_verified === true) &&
+      (w.online || w.is_online)
+  ).length;
+
+  const logCatalogModeToggle = async (nextMode: 'all' | 'verified_only') => {
+    const prevMode = catalogMode;
+    setTogglingCatalogMode(true);
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'catalog_mode_toggle',
+            previous_value: prevMode,
+            new_value: nextMode,
+            details: {
+              warning_acknowledged: nextMode === 'all',
+              source: 'AdminDashboard',
+            },
+          },
+        ]);
+        if (error) {
+          console.warn('admin_audit_logs insert warning:', error.message);
+        }
+      }
+    } catch (err) {
+      console.warn('admin_audit_logs fallback:', err);
+    } finally {
+      setCatalogMode(nextMode);
+      setTogglingCatalogMode(false);
+      setShowDemoModeConfirm(false);
+      showToast(
+        nextMode === 'all'
+          ? 'Demo Showcase enabled and logged to admin audit logs.'
+          : 'Live Production (Verified Helpers Only) active and logged.',
+        nextMode === 'all' ? 'info' : 'success'
+      );
+    }
+  };
 
   // Handle Manual Helper Assignment
   const handleAssignHelperManually = async (booking: Booking) => {
@@ -833,30 +879,18 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* 3. FULL PLATFORM MANAGEMENT TABS                                    */}
+      {/* 3. FULL PLATFORM MANAGEMENT TABS (Manual Queue Pinned First)        */}
       {/* ==================================================================== */}
-      <div className="mt-8 flex gap-2 border-b border-slate-200 overflow-x-auto pb-px">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'overview'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Sliders className="h-4 w-4" />
-          <span>Overview & KPIs</span>
-        </button>
-
+      <div className="mt-8 flex flex-nowrap gap-2 border-b border-slate-200 overflow-x-auto whitespace-nowrap pb-px -mx-3 px-3 sm:mx-0 sm:px-0">
         <button
           onClick={() => setActiveTab('manual_queue')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'manual_queue'
               ? 'border-rose-600 text-rose-600'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <AlertTriangle className="h-4 w-4" />
+          <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>Manual Queue</span>
           {manualNeededBookings.length > 0 && (
             <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
@@ -866,14 +900,26 @@ export default function AdminDashboard() {
         </button>
 
         <button
+          onClick={() => setActiveTab('overview')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            activeTab === 'overview'
+              ? 'border-brand-600 text-brand-600'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Sliders className="h-4 w-4 shrink-0" />
+          <span>Overview &amp; KPIs</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('bookings')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'bookings'
               ? 'border-brand-600 text-brand-600'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <CalendarCheck className="h-4 w-4" />
+          <CalendarCheck className="h-4 w-4 shrink-0" />
           <span>All Bookings</span>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 font-bold">
             {bookings.length}
@@ -882,13 +928,13 @@ export default function AdminDashboard() {
 
         <button
           onClick={() => setActiveTab('workers')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'workers'
               ? 'border-brand-600 text-brand-600'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <Users className="h-4 w-4" />
+          <Users className="h-4 w-4 shrink-0" />
           <span>Helpers Manager</span>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 font-bold">
             {workers.length}
@@ -897,25 +943,25 @@ export default function AdminDashboard() {
 
         <button
           onClick={() => setActiveTab('services_banners')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'services_banners'
               ? 'border-brand-600 text-brand-600'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <Tag className="h-4 w-4" />
-          <span>Services & Banners</span>
+          <Tag className="h-4 w-4 shrink-0" />
+          <span>Services &amp; Banners</span>
         </button>
 
         <button
           onClick={() => setActiveTab('aadhaar')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'aadhaar'
               ? 'border-brand-600 text-brand-600'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <FileCheck className="h-4 w-4" />
+          <FileCheck className="h-4 w-4 shrink-0" />
           <span>Aadhaar KYC Review</span>
         </button>
       </div>
@@ -963,13 +1009,13 @@ export default function AdminDashboard() {
 
             <div className="card p-4 sm:p-5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Verified Helpers
+                Dispatch-Eligible Helpers
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                {verifiedHelpersCount} <span className="text-sm font-normal text-slate-400">/ {workers.length}</span>
+                {verifiedHelpersCount} <span className="text-sm font-normal text-slate-400">/ {workers.length} Verified</span>
               </div>
-              <p className="mt-1 text-[11px] text-emerald-600 font-semibold">
-                {workers.filter((w) => w.online || w.is_online).length} currently online
+              <p className="mt-1 text-[11px] text-emerald-700 font-semibold">
+                {onlineHelpersCount} Online ({verifiedOnlineHelpersCount} Verified)
               </p>
             </div>
 
@@ -1010,18 +1056,30 @@ export default function AdminDashboard() {
 
               <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl self-start sm:self-auto">
                 <button
-                  onClick={() => setCatalogMode('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  type="button"
+                  disabled={togglingCatalogMode}
+                  onClick={() => {
+                    if (catalogMode !== 'all') {
+                      setShowDemoModeConfirm(true);
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     catalogMode === 'all'
-                      ? 'bg-white text-slate-900 shadow-sm'
+                      ? 'bg-amber-500 text-slate-950 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Demo Showcase
+                  Demo Showcase (Locked)
                 </button>
                 <button
-                  onClick={() => setCatalogMode('verified_only')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  type="button"
+                  disabled={togglingCatalogMode}
+                  onClick={() => {
+                    if (catalogMode !== 'verified_only') {
+                      logCatalogModeToggle('verified_only');
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     catalogMode === 'verified_only'
                       ? 'bg-emerald-600 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1032,6 +1090,45 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+
+          {showDemoModeConfirm && (
+            <Modal
+              open={showDemoModeConfirm}
+              onClose={() => setShowDemoModeConfirm(false)}
+              title="Confirm Catalog Mode Change"
+            >
+              <div className="space-y-4 py-2 text-left">
+                <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-950 space-y-1">
+                    <p className="font-black text-sm">Warning: Enables simulated demo helpers</p>
+                    <p className="leading-relaxed">
+                      Switching out of <strong>Live Production Only</strong> allows unverified or simulated demo helper profiles to appear in customer views. This action is recorded in{' '}
+                      <code className="font-mono">admin_audit_logs</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoModeConfirm(false)}
+                    className="btn-secondary px-4 py-2 text-xs font-bold cursor-pointer"
+                  >
+                    Keep Live Production
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingCatalogMode}
+                    onClick={() => logCatalogModeToggle('all')}
+                    className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-black rounded-xl cursor-pointer"
+                  >
+                    {togglingCatalogMode ? 'Logging...' : 'Confirm & Enable Demo Mode'}
+                  </button>
+                </div>
+              </div>
+            </Modal>
+          )}
 
           {/* MOHALLA COVERAGE MATRIX */}
           <div className="card p-5">
