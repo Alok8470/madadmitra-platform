@@ -128,19 +128,20 @@ export default function Header() {
     }
   };
 
+  const trimmedCitySearch = citySearch.trim();
+  const hasLocationSearch = trimmedCitySearch.length >= 2;
+
   const filteredDeoria = useMemo(() => {
-    let list = DEORIA_AREAS;
-    if (city && !DEORIA_AREAS.includes(city) && !COMING_SOON_CITIES.includes(city)) {
-      list = [city, ...DEORIA_AREAS];
-    }
-    if (!citySearch.trim()) return list;
-    return list.filter((a) => a.toLowerCase().includes(citySearch.toLowerCase()));
-  }, [citySearch, city]);
+    if (!hasLocationSearch) return [];
+    const q = trimmedCitySearch.toLowerCase();
+    return DEORIA_AREAS.filter((a) => a.toLowerCase().includes(q));
+  }, [hasLocationSearch, trimmedCitySearch]);
 
   const filteredUpcoming = useMemo(() => {
-    if (!citySearch.trim()) return COMING_SOON_CITIES;
-    return COMING_SOON_CITIES.filter((c) => c.toLowerCase().includes(citySearch.toLowerCase()));
-  }, [citySearch]);
+    if (!hasLocationSearch) return [];
+    const q = trimmedCitySearch.toLowerCase();
+    return COMING_SOON_CITIES.filter((c) => c.toLowerCase().includes(q));
+  }, [hasLocationSearch, trimmedCitySearch]);
 
   const userDisplayName = useMemo(() => {
     // 1. Always prioritize real full_name from public.profiles
@@ -304,12 +305,19 @@ export default function Header() {
                       <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                       <input
                         type="text"
+                        autoFocus
                         value={citySearch}
                         onChange={(e) => setCitySearch(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && citySearch.trim().length >= 2) {
+                          if (e.key === 'Enter' && hasLocationSearch) {
                             e.preventDefault();
-                            handleSelectLocation(toTitleCase(citySearch.trim()));
+                            if (filteredDeoria.length > 0) {
+                              handleSelectLocation(filteredDeoria[0]);
+                            } else if (filteredUpcoming.length > 0) {
+                              handleSelectLocation(filteredUpcoming[0]);
+                            } else {
+                              handleSelectLocation(toTitleCase(trimmedCitySearch));
+                            }
                           }
                         }}
                         placeholder={language === 'hi' ? 'शहर या कॉलोनी खोजें...' : 'Search city, colony, or locality...'}
@@ -318,84 +326,117 @@ export default function Header() {
                     </div>
                   </div>
 
-                  {/* Scrollable Area List */}
-                  <div className="overflow-y-auto overscroll-contain p-2 space-y-1 max-h-64">
-                    {citySearch.trim().length >= 2 &&
-                      !filteredDeoria.some((a) => a.toLowerCase() === citySearch.trim().toLowerCase()) &&
-                      !filteredUpcoming.some(
-                        (c) => c.replace(' (Coming Soon)', '').toLowerCase() === citySearch.trim().toLowerCase()
-                      ) && (
+                  {/* Dynamic Matching Area List (only shown when user types 2+ chars) */}
+                  <div className="overflow-y-auto overscroll-contain p-2.5 space-y-1.5 max-h-64">
+                    {!hasLocationSearch ? (
+                      <div className="py-3 px-2 text-center space-y-2.5">
+                        <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                          {language === 'hi'
+                            ? 'मिलान वाले क्षेत्र खोजने के लिए शहर या कॉलोनी का नाम लिखें'
+                            : 'Type a city or locality name to search matching areas'}
+                        </p>
                         <button
                           type="button"
-                          onClick={() => handleSelectLocation(toTitleCase(citySearch.trim()))}
-                          className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-bold bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-200 mb-1.5 cursor-pointer"
+                          onClick={handleDetectLocation}
+                          disabled={isLocating}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 px-3 py-2 min-h-[44px] text-xs font-bold text-brand-800 transition-colors cursor-pointer disabled:opacity-60"
                         >
-                          <span className="flex items-center gap-2 truncate">
-                            <Search className="h-3.5 w-3.5 text-brand-700 shrink-0" />
-                            <span>Use &ldquo;{toTitleCase(citySearch.trim())}&rdquo;</span>
+                          <Navigation className={`h-3.5 w-3.5 shrink-0 ${isLocating ? 'animate-spin' : ''}`} />
+                          <span>
+                            {isLocating
+                              ? language === 'hi'
+                                ? 'स्थान खोजा जा रहा है...'
+                                : 'Detecting location...'
+                              : language === 'hi'
+                              ? 'मेरा वर्तमान स्थान पहचानें'
+                              : 'Detect current location'}
                           </span>
-                          <span className="text-[10px] font-extrabold uppercase text-brand-700">Check</span>
                         </button>
-                      )}
+                      </div>
+                    ) : (
+                      <>
+                        {!filteredDeoria.some(
+                          (a) => a.toLowerCase() === trimmedCitySearch.toLowerCase()
+                        ) &&
+                          !filteredUpcoming.some(
+                            (c) =>
+                              c.replace(' (Coming Soon)', '').toLowerCase() ===
+                              trimmedCitySearch.toLowerCase()
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectLocation(toTitleCase(trimmedCitySearch))}
+                              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-bold bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-200 cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2 truncate">
+                                <Search className="h-3.5 w-3.5 text-brand-700 shrink-0" />
+                                <span>Select &ldquo;{toTitleCase(trimmedCitySearch)}&rdquo;</span>
+                              </span>
+                              <span className="text-[10px] font-extrabold uppercase text-brand-700 shrink-0">
+                                Check
+                              </span>
+                            </button>
+                          )}
 
-                    <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 rounded-lg flex items-center justify-between">
-                      <span>{language === 'hi' ? '📍 सक्रिय क्षेत्र • देवरिया' : '📍 Active Launch Hub • Deoria'}</span>
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    </div>
-
-                    <div className="space-y-0.5">
-                      {filteredDeoria.map((areaName) => (
-                        <button
-                          key={areaName}
-                          onClick={() => handleSelectLocation(areaName)}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs transition-colors active:scale-98 ${
-                            areaName === city
-                              ? 'bg-brand-50 font-bold text-brand-700'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2 truncate">
-                            <MapPin
-                              className={`h-3.5 w-3.5 shrink-0 ${areaName === city ? 'text-brand-600' : 'text-slate-300'}`}
-                            />
-                            {areaName}
-                          </span>
-                          {areaName === city && <Check className="h-3.5 w-3.5 text-brand-600 shrink-0" />}
-                        </button>
-                      ))}
-                    </div>
-
-                    {filteredUpcoming.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-slate-100">
-                        <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 rounded-lg flex items-center justify-between">
-                          <span>{language === 'hi' ? '🚀 आगामी शहर' : '🚀 Upcoming Hubs'}</span>
-                          <Sparkles className="h-3 w-3 text-amber-600" />
-                        </div>
-                        <div className="mt-1 space-y-0.5">
-                          {filteredUpcoming.map((cName) => {
-                            const cleanName = cName.replace(' (Coming Soon)', '');
-                            return (
+                        {filteredDeoria.length > 0 && (
+                          <div className="space-y-0.5">
+                            <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 rounded-lg flex items-center justify-between">
+                              <span>{language === 'hi' ? '📍 मिलान वाले सक्रिय क्षेत्र' : '📍 Matching Active Areas'}</span>
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            </div>
+                            {filteredDeoria.map((areaName) => (
                               <button
-                                key={cName}
-                                onClick={() => handleSelectLocation(cName)}
-                                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs transition-colors ${
-                                  cName === city
-                                    ? 'bg-amber-50 font-bold text-amber-900'
-                                    : 'text-slate-600 hover:bg-slate-50'
+                                key={areaName}
+                                onClick={() => handleSelectLocation(areaName)}
+                                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs transition-colors active:scale-98 cursor-pointer ${
+                                  areaName === city
+                                    ? 'bg-brand-50 font-bold text-brand-700'
+                                    : 'text-slate-700 hover:bg-slate-50'
                                 }`}
                               >
-                                <span className="flex items-center gap-2">
-                                  <MapPin className="h-3.5 w-3.5 text-slate-300" />
-                                  {cleanName}
+                                <span className="flex items-center gap-2 truncate">
+                                  <MapPin
+                                    className={`h-3.5 w-3.5 shrink-0 ${areaName === city ? 'text-brand-600' : 'text-slate-500'}`}
+                                  />
+                                  {areaName}
                                 </span>
-                                <span className="rounded-full bg-amber-100 text-amber-800 font-extrabold text-[9px] px-2 py-0.5">
-                                  Coming Soon
-                                </span>
+                                {areaName === city && <Check className="h-3.5 w-3.5 text-brand-600 shrink-0" />}
                               </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {filteredUpcoming.length > 0 && (
+                          <div className="pt-1.5 border-t border-slate-100 space-y-0.5">
+                            <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 rounded-lg flex items-center justify-between">
+                              <span>{language === 'hi' ? '🚀 आगामी शहर' : '🚀 Upcoming Cities'}</span>
+                              <Sparkles className="h-3 w-3 text-amber-700" />
+                            </div>
+                            {filteredUpcoming.map((cName) => {
+                              const cleanName = cName.replace(' (Coming Soon)', '');
+                              return (
+                                <button
+                                  key={cName}
+                                  onClick={() => handleSelectLocation(cName)}
+                                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs transition-colors cursor-pointer ${
+                                    cName === city
+                                      ? 'bg-amber-50 font-bold text-amber-900'
+                                      : 'text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <MapPin className="h-3.5 w-3.5 text-slate-500" />
+                                    {cleanName}
+                                  </span>
+                                  <span className="rounded-full bg-amber-100 text-amber-800 font-extrabold text-[9px] px-2 py-0.5">
+                                    Coming Soon
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
