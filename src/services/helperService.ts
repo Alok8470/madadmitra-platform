@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { toTitleCase } from '../utils/formatters';
+import { toTitleCase, normalizeUniqueAreas } from '../utils/formatters';
 import type { Worker, VerificationStatus, ServiceId } from '../types';
 
 /**
@@ -31,9 +31,10 @@ export function mapHelperRowToWorker(row: any): Worker {
     (row.is_verified === true || row.verified === true);
 
   const normalizedPrimaryArea = toTitleCase(row.primary_area || row.area || 'Deoria', 'Deoria');
-  const normalizedServiceable = Array.isArray(row.serviceable_areas)
-    ? row.serviceable_areas.map((a: string) => toTitleCase(a, normalizedPrimaryArea))
-    : [normalizedPrimaryArea];
+  const normalizedServiceable = normalizeUniqueAreas(
+    Array.isArray(row.serviceable_areas) ? row.serviceable_areas : [normalizedPrimaryArea],
+    normalizedPrimaryArea
+  );
 
   return {
     id: row.id,

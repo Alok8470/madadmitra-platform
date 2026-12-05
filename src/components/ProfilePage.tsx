@@ -481,7 +481,10 @@ export default function ProfilePage() {
         city: 'Deoria',
         area: resolvedArea,
         primary_area: resolvedArea,
-        serviceable_areas: [resolvedArea, 'Deoria (All Areas)'],
+        serviceable_areas:
+          resolvedArea.toLowerCase() === 'deoria (all areas)'
+            ? ['Deoria (All Areas)']
+            : Array.from(new Set([resolvedArea, 'Deoria (All Areas)'])),
         pricePerVisit: 200,
         online: true,
         is_online: true,

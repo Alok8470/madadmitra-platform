@@ -107,6 +107,35 @@ export function toTitleCase(value?: string | null, fallback = ''): string {
 }
 
 /**
+ * Formats and case-insensitively deduplicates helper/customer area arrays
+ * (prevents "Deoria (All Areas), Deoria (All Areas)" repetition).
+ */
+export function normalizeUniqueAreas(
+  areas?: Array<string | null | undefined> | null,
+  fallback = 'Deoria'
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  if (Array.isArray(areas)) {
+    for (const raw of areas) {
+      const formatted = toTitleCase(raw);
+      if (!formatted) continue;
+      const key = formatted.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(formatted);
+      }
+    }
+  }
+
+  if (result.length === 0 && fallback) {
+    result.push(toTitleCase(fallback, fallback));
+  }
+  return result;
+}
+
+/**
  * Determines whether a helper should display the honest "New Helper" pill instead of rating/jobs count.
  */
 export function isNewHelper(helper: { jobs?: number; reviewsCount?: number }): boolean {

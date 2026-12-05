@@ -61,7 +61,7 @@ import {
   type ServiceLaunchStatus,
 } from '../services/catalogConfigService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
-import { getLocalDateString, toTitleCase } from '../utils/formatters';
+import { getLocalDateString, toTitleCase, normalizeUniqueAreas } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
@@ -367,6 +367,9 @@ export default function AdminDashboard() {
 
   // Helper Ops Moderation & Credit Ledger Modal State
   const [suspendingWorkerId, setSuspendingWorkerId] = useState<string | null>(null);
+  const [suspendTargetWorker, setSuspendTargetWorker] = useState<Worker | null>(null);
+  const [suspendReasonInput, setSuspendReasonInput] = useState<string>('');
+  const [confirmDeleteAcknowledged, setConfirmDeleteAcknowledged] = useState<boolean>(false);
   const [forcingOfflineId, setForcingOfflineId] = useState<string | null>(null);
   const [ledgerModalWorker, setLedgerModalWorker] = useState<Worker | null>(null);
   const [ledgerModalSummary, setLedgerModalSummary] = useState<TokenLedgerSummary | null>(null);
@@ -1557,17 +1560,21 @@ export default function AdminDashboard() {
     }
   };
 
-  // Suspend / Unsuspend Helper (also forces offline when suspended)
-  const handleToggleSuspendHelper = async (w: Worker) => {
+  // Suspend / Unsuspend Helper Modal Trigger
+  const openSuspendModal = (w: Worker) => {
+    setSuspendTargetWorker(w);
+    setSuspendReasonInput(w.is_suspended ? '' : 'Policy / SLA violation');
+  };
+
+  // Confirmed Suspend / Unsuspend Helper (also forces offline when suspended, logged to admin_audit_logs)
+  const handleConfirmSuspendToggle = async () => {
+    const w = suspendTargetWorker;
+    if (!w) return;
     const nextSuspended = !Boolean(w.is_suspended);
-    let reason = '';
-    if (nextSuspended) {
-      const entered = window.prompt(
-        `Enter reason for suspending ${w.name} (logged to admin audit logs):`,
-        'Policy / SLA violation'
-      );
-      if (entered === null) return;
-      reason = entered.trim() || 'Suspended by Admin Ops';
+    const reason = nextSuspended ? suspendReasonInput.trim() : '';
+    if (nextSuspended && reason.length < 3) {
+      showToast('Enter a short reason (min 3 characters) before suspending a helper.', 'error');
+      return;
     }
 
     setSuspendingWorkerId(w.id);
@@ -1601,6 +1608,7 @@ export default function AdminDashboard() {
             details: {
               helper_id: w.id,
               helper_name: w.name,
+              helper_phone: w.phone || null,
               reason: nextSuspended ? reason : null,
             },
           },
@@ -1615,8 +1623,10 @@ export default function AdminDashboard() {
         online: nextSuspended ? false : w.online,
         is_online: nextSuspended ? false : w.is_online,
       });
+      setSuspendTargetWorker(null);
+      setSuspendReasonInput('');
       showToast(
-        nextSuspended ? `${w.name} suspended & taken offline.` : `${w.name} unsuspended.`,
+        nextSuspended ? `${w.name} suspended, forced offline & audit-logged.` : `${w.name} unsuspended & audit-logged.`,
         nextSuspended ? 'error' : 'success'
       );
     } finally {
@@ -1751,6 +1761,23 @@ export default function AdminDashboard() {
         if (!deleteResult.success) {
           throw new Error(deleteResult.error || 'Failed to remove helper from database');
         }
+
+        await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'helper_permanently_removed',
+            previous_value: deletingWorker.verification_status || 'unsubmitted',
+            new_value: 'deleted',
+            details: {
+              helper_id: deletingWorker.id,
+              helper_name: deletingWorker.name,
+              helper_phone: deletingWorker.phone || null,
+              service: deletingWorker.service,
+              primary_area: deletingWorker.primary_area || deletingWorker.area || 'Deoria',
+            },
+          },
+        ]);
       }
 
       // 3. Update local state immediately
@@ -1758,9 +1785,10 @@ export default function AdminDashboard() {
 
       // 4. Success Toast Notification
       setAssignmentSuccessMsg(
-        `Helper ${deletingWorker.name} removed successfully. KYC documents purged & account role reset to customer.`
+        `Helper ${deletingWorker.name} removed permanently & logged to admin audit logs. KYC documents purged & account role reset.`
       );
       setTimeout(() => setAssignmentSuccessMsg(''), 5000);
+      setConfirmDeleteAcknowledged(false);
       setDeletingWorker(null);
     } catch (err: any) {
       console.error('Failed to remove helper:', err);
@@ -2914,7 +2942,7 @@ export default function AdminDashboard() {
                               )}
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono">
-                              {w.phone || 'No phone'} • ₹{w.pricePerVisit || 200}/visit
+                              {w.phone || 'No phone'} • Rate Card (0% cut) • {w.lead_tokens_balance ?? 0} Credits
                             </div>
                           </div>
                         </div>
@@ -2924,12 +2952,25 @@ export default function AdminDashboard() {
                         <div className="font-bold text-slate-900">
                           {SERVICE_LABELS[w.service] || w.service}
                         </div>
-                        <div className="text-[11px] text-slate-700 font-semibold">
-                          {toTitleCase(w.primary_area || w.area || 'Deoria', 'Deoria')}
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[180px]">
-                          {(w.serviceable_areas || [w.area || 'Deoria']).map((a) => toTitleCase(a)).join(', ')}
-                        </div>
+                        {(() => {
+                          const primaryAreaDisplay = toTitleCase(w.primary_area || w.area || 'Deoria', 'Deoria');
+                          const uniqueAreas = normalizeUniqueAreas(w.serviceable_areas, primaryAreaDisplay);
+                          const secondaryAreas = uniqueAreas.filter(
+                            (a) => a.toLowerCase() !== primaryAreaDisplay.toLowerCase()
+                          );
+                          return (
+                            <>
+                              <div className="text-[11px] text-slate-700 font-semibold">
+                                {primaryAreaDisplay}
+                              </div>
+                              {secondaryAreas.length > 0 && (
+                                <div className="text-[10px] text-slate-500 truncate max-w-[190px]">
+                                  Also covers: {secondaryAreas.join(', ')}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
 
                       {/* Per-Helper Stats: Completed Jobs, Timeouts, Cancellations, Rating (>= 3 reviews only) */}
@@ -3015,56 +3056,68 @@ export default function AdminDashboard() {
                         </div>
                       </td>
 
-                      {/* Actions */}
+                      {/* Actions (Account Moderation clearly separated from Permanent Removal Danger Zone) */}
                       <td className="px-4 py-3 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setEditingWorker(w)}
-                            className="btn py-1 px-2 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Edit className="h-3 w-3" />
-                            <span>Edit Cat/Area</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openHelperLedgerModal(w)}
-                            className="btn py-1 px-2 text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Coins className="h-3 w-3" />
-                            <span>Ledger / Credits</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={suspendingWorkerId === w.id}
-                            onClick={() => handleToggleSuspendHelper(w)}
-                            className={`btn py-1 px-2 text-[10px] font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer ${
-                              w.is_suspended
-                                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
-                                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
-                            }`}
-                          >
-                            {w.is_suspended ? (
-                              <>
-                                <Unlock className="h-3 w-3" />
-                                <span>Unsuspend</span>
-                              </>
-                            ) : (
-                              <>
-                                <Ban className="h-3 w-3" />
-                                <span>Suspend</span>
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingWorker(w)}
-                            className="btn py-1 px-2 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            title="Remove Helper"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span>Remove</span>
-                          </button>
+                        <div className="flex flex-col items-end gap-2">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditingWorker(w)}
+                              className="btn py-1 px-2 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Edit className="h-3 w-3" />
+                              <span>Edit Cat/Area</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openHelperLedgerModal(w)}
+                              className="btn py-1 px-2 text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Coins className="h-3 w-3" />
+                              <span>Ledger / Credits</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={suspendingWorkerId === w.id}
+                              onClick={() => openSuspendModal(w)}
+                              className={`btn py-1 px-2 text-[10px] font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer ${
+                                w.is_suspended
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                              }`}
+                            >
+                              {w.is_suspended ? (
+                                <>
+                                  <Unlock className="h-3 w-3" />
+                                  <span>Unsuspend</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Ban className="h-3 w-3" />
+                                  <span>Suspend</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          {/* Destructive Action Separated */}
+                          <div className="pt-1.5 border-t border-slate-200/80 flex items-center justify-end gap-1.5 w-full">
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-rose-500">
+                              Danger Zone
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteAcknowledged(false);
+                                setDeletingWorker(w);
+                              }}
+                              className="btn py-1 px-2 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Permanently delete helper & purge KYC documents"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Permanent Remove</span>
+                            </button>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -3358,7 +3411,7 @@ export default function AdminDashboard() {
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Visit Rate (₹):
+                  Rate Card Base (₹):
                 </label>
                 <input
                   type="number"
@@ -3658,7 +3711,7 @@ export default function AdminDashboard() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Rate per Visit (₹)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Rate Card Base (₹)</label>
                 <input
                   type="number"
                   value={newHelper.pricePerVisit}
@@ -3784,23 +3837,120 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* MODAL: CONFIRM DELETE HELPER                                         */}
+      {/* MODAL: CONFIRM SUSPEND / UNSUSPEND HELPER                            */}
+      {/* ==================================================================== */}
+      {suspendTargetWorker && (
+        <Modal
+          open={!!suspendTargetWorker}
+          onClose={() => !suspendingWorkerId && setSuspendTargetWorker(null)}
+          title={
+            suspendTargetWorker.is_suspended
+              ? `Unsuspend Helper — ${suspendTargetWorker.name}`
+              : `Suspend Helper — ${suspendTargetWorker.name}`
+          }
+        >
+          <div className="space-y-4">
+            <div
+              className={`rounded-2xl border p-3.5 text-xs flex items-start gap-3 ${
+                suspendTargetWorker.is_suspended
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                  : 'border-amber-300 bg-amber-50 text-amber-950'
+              }`}
+            >
+              {suspendTargetWorker.is_suspended ? (
+                <Unlock className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <Ban className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+              )}
+              <div>
+                <p className="font-bold text-sm">
+                  {suspendTargetWorker.is_suspended
+                    ? `Restore dispatch eligibility for ${suspendTargetWorker.name}?`
+                    : `Temporarily suspend ${suspendTargetWorker.name} and force offline?`}
+                </p>
+                <p className="mt-1 opacity-85 leading-relaxed">
+                  {suspendTargetWorker.is_suspended
+                    ? 'The helper account will become active again (stays offline until the helper goes online). This decision is written to admin_audit_logs.'
+                    : 'Suspending immediately forces the helper offline and blocks new job offers without deleting KYC documents or ledger history. This action is logged to admin_audit_logs.'}
+                </p>
+              </div>
+            </div>
+
+            {!suspendTargetWorker.is_suspended && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Mandatory Suspension Reason *
+                </label>
+                <input
+                  type="text"
+                  value={suspendReasonInput}
+                  onChange={(e) => setSuspendReasonInput(e.target.value)}
+                  placeholder="e.g. Repeated no-shows / customer complaint"
+                  className="input text-xs py-2"
+                />
+              </div>
+            )}
+
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={Boolean(suspendingWorkerId)}
+                onClick={() => setSuspendTargetWorker(null)}
+                className="btn-ghost text-xs py-2 px-4 rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  Boolean(suspendingWorkerId) ||
+                  (!suspendTargetWorker.is_suspended && suspendReasonInput.trim().length < 3)
+                }
+                onClick={handleConfirmSuspendToggle}
+                className={`btn text-xs py-2 px-4 font-bold rounded-xl shadow-soft flex items-center gap-1.5 disabled:opacity-40 cursor-pointer ${
+                  suspendTargetWorker.is_suspended
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-amber-600 hover:bg-amber-500 text-white'
+                }`}
+              >
+                {suspendingWorkerId ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : suspendTargetWorker.is_suspended ? (
+                  <Unlock className="h-3.5 w-3.5" />
+                ) : (
+                  <Ban className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {suspendingWorkerId
+                    ? 'Updating...'
+                    : suspendTargetWorker.is_suspended
+                    ? 'Confirm Unsuspend'
+                    : 'Confirm Suspend & Log'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: CONFIRM PERMANENT HELPER REMOVAL                              */}
       {/* ==================================================================== */}
       {deletingWorker && (
         <Modal
           open={!!deletingWorker}
           onClose={() => !isDeleting && setDeletingWorker(null)}
-          title="Confirm Helper Removal"
+          title="Confirm Permanent Helper Removal"
         >
           <div className="space-y-4">
             <div className="flex items-start gap-3 p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-950 text-xs">
               <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold text-sm text-rose-900">
-                  Are you sure you want to remove {deletingWorker.name}? This action cannot be undone.
+                  Permanently remove {deletingWorker.name}? This action cannot be undone.
                 </p>
                 <p className="mt-1 text-slate-600 text-xs leading-relaxed">
-                  All database records, KYC verifications, and partner links for this helper will be permanently removed from the system.
+                  All database records, KYC verifications, and partner links for this helper will be permanently removed and logged in <code className="font-mono">admin_audit_logs</code>. Consider using <strong>Suspend</strong> instead for temporary pauses.
                 </p>
               </div>
             </div>
@@ -3819,25 +3969,40 @@ export default function AdminDashboard() {
               <div className="flex justify-between">
                 <span className="text-slate-500">Primary Area:</span>
                 <span className="font-semibold text-slate-900">
-                  {deletingWorker.primary_area || deletingWorker.area || 'Deoria'}
+                  {toTitleCase(deletingWorker.primary_area || deletingWorker.area || 'Deoria', 'Deoria')}
                 </span>
               </div>
             </div>
+
+            <label className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/50 p-3 text-xs text-rose-950 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={confirmDeleteAcknowledged}
+                onChange={(e) => setConfirmDeleteAcknowledged(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded text-rose-600 focus:ring-rose-500"
+              />
+              <span>
+                I confirm permanent deletion of <strong>{deletingWorker.name}</strong> and its KYC files (logged to <code className="font-mono">admin_audit_logs</code>).
+              </span>
+            </label>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={() => setDeletingWorker(null)}
+                onClick={() => {
+                  setConfirmDeleteAcknowledged(false);
+                  setDeletingWorker(null);
+                }}
                 className="btn-ghost text-xs py-2 px-4 rounded-xl"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={isDeleting}
+                disabled={isDeleting || !confirmDeleteAcknowledged}
                 onClick={handleConfirmDeleteHelper}
-                className="btn bg-rose-600 hover:bg-rose-500 text-white text-xs py-2 px-4 font-bold rounded-xl shadow-soft flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="btn bg-rose-600 hover:bg-rose-500 text-white text-xs py-2 px-4 font-bold rounded-xl shadow-soft flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
                 {isDeleting ? (
                   <>
@@ -3847,7 +4012,7 @@ export default function AdminDashboard() {
                 ) : (
                   <>
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Yes, Remove Helper</span>
+                    <span>Yes, Permanently Remove</span>
                   </>
                 )}
               </button>

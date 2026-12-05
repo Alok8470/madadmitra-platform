@@ -356,7 +356,10 @@ export default function AuthModal({
       if (role === 'worker') {
         const helperId = ensureValidUuid();
         const primaryArea = selectedArea;
-        const serviceableAreas = [primaryArea, 'Deoria (All Areas)'];
+        const serviceableAreas =
+          primaryArea.toLowerCase() === 'deoria (all areas)'
+            ? ['Deoria (All Areas)']
+            : Array.from(new Set([primaryArea, 'Deoria (All Areas)']));
         const validUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
           ? userId
           : null;
