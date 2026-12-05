@@ -656,19 +656,29 @@ export default function Homepage() {
             </div>
 
             {/* ── RIGHT COLUMN: hero illustration (desktop only) ── */}
-            <div className="hidden lg:flex items-center justify-center relative select-none">
-              {/* Main illustration card */}
-              <div className="relative w-full max-w-sm">
-                {/* Background glow */}
-                <div className="absolute inset-0 rounded-3xl bg-white/10 backdrop-blur-sm border border-white/20 pointer-events-none" />
+            <div className="hidden lg:flex flex-col items-center justify-center relative select-none">
+              <div className="w-full max-w-md flex flex-col gap-3">
+                {/* Top-Right Pricing Callout (clear of 3x2 icon grid at all widths) */}
+                <div className="self-end z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-4 py-2.5 shadow-xl">
+                  <p className="text-xs font-black text-slate-950">Services starting from ₹119</p>
+                  <p className="text-[11px] font-semibold text-emerald-700">Booking fee from ₹29 (₹29–₹199)</p>
+                </div>
 
-                {/* Central icon hub */}
-                <div className="relative z-10 p-8 flex flex-col items-center gap-5">
+                {/* Main illustration card */}
+                <div className="relative z-10 w-full rounded-3xl bg-white/10 backdrop-blur-sm border border-white/20 p-6 xl:p-7 flex flex-col items-center gap-5 shadow-2xl">
                   {/* Top row of service icons */}
-                  <div className="flex gap-4">
+                  <div className="grid grid-cols-3 gap-5 w-full max-w-xs justify-items-center">
                     {[
                       { id: 'cook' as ServiceId,        icon: ChefHat,    label: isHi ? 'रसोइया' : 'Cook',        bg: 'from-orange-400 to-amber-500',  glow: '#f97316' },
-                      { id: 'cleaner' as ServiceId,     icon: Sparkles,   label: isHi ? 'सफाई (लाइव)' : 'Maid (Live)', bg: 'from-sky-400 to-blue-500', glow: '#0ea5e9' },
+                      {
+                        id: 'cleaner' as ServiceId,
+                        icon: Sparkles,
+                        label: dynamicLiveCategoryIds.has('cleaner')
+                          ? isHi ? 'सफाई (लाइव)' : 'Maid (Live)'
+                          : isHi ? 'सफाई सेवा' : 'Maid',
+                        bg: 'from-sky-400 to-blue-500',
+                        glow: '#0ea5e9',
+                      },
                       { id: 'electrician' as ServiceId, icon: Zap,        label: isHi ? 'इलेक्ट्रीशियन' : 'Electrician', bg: 'from-amber-400 to-yellow-500', glow: '#f59e0b' },
                     ].map(({ id, icon: Icon, label, bg, glow }) => {
                       const isLive = dynamicLiveCategoryIds.has(id);
@@ -685,7 +695,7 @@ export default function Homepage() {
                           >
                             <Icon className="h-7 w-7 text-white" />
                             {isLive ? (
-                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-500 border-2 border-white px-1.5 py-0.2 text-[8px] font-black text-white">
+                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-600 border-2 border-white px-1.5 py-0.2 text-[8px] font-black text-white">
                                 LIVE
                               </span>
                             ) : (
@@ -694,7 +704,7 @@ export default function Homepage() {
                               </span>
                             )}
                           </div>
-                          <span className="text-xs font-bold text-white">{label}</span>
+                          <span className="text-xs font-bold text-white whitespace-nowrap">{label}</span>
                         </button>
                       );
                     })}
@@ -702,8 +712,8 @@ export default function Homepage() {
 
                   {/* Center trust badge */}
                   <div className="flex items-center gap-3 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-5 py-3.5 shadow-xl">
-                    <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
-                      <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                    <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="h-5 w-5 text-emerald-700" />
                     </div>
                     <div>
                       <p className="text-xs font-black text-slate-950 leading-tight">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</p>
@@ -712,7 +722,7 @@ export default function Homepage() {
                   </div>
 
                   {/* Bottom row of service icons */}
-                  <div className="flex gap-4">
+                  <div className="grid grid-cols-3 gap-5 w-full max-w-xs justify-items-center">
                     {[
                       { id: 'plumber' as ServiceId,     icon: Wrench,     label: isHi ? 'प्लंबर' : 'Plumber',   bg: 'from-blue-500 to-indigo-600',  glow: '#3b82f6' },
                       { id: 'all-rounder' as ServiceId, icon: Users,      label: isHi ? 'ऑल-राउंडर' : 'All-Rounder', bg: 'from-emerald-500 to-teal-600', glow: '#10b981' },
@@ -731,13 +741,17 @@ export default function Homepage() {
                             style={{ boxShadow: `0 12px 32px -6px ${glow}66` }}
                           >
                             <Icon className="h-7 w-7 text-white" />
-                            {!isLive && (
+                            {isLive ? (
+                              <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-600 border-2 border-white px-1.5 py-0.2 text-[8px] font-black text-white">
+                                LIVE
+                              </span>
+                            ) : (
                               <span className="absolute -top-1.5 -right-1.5 rounded-full bg-amber-300 border border-white px-1.5 py-0.2 text-[8px] font-black text-slate-900">
                                 Soon
                               </span>
                             )}
                           </div>
-                          <span className="text-xs font-bold text-white">{label}</span>
+                          <span className="text-xs font-bold text-white whitespace-nowrap">{label}</span>
                         </button>
                       );
                     })}
@@ -752,16 +766,14 @@ export default function Homepage() {
                     </div>
                   )}
                 </div>
-              </div>
 
-              {/* Floating accent cards (High-contrast frosted cards) */}
-              <div className="absolute -top-4 -right-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
-                <p className="text-xs font-black text-slate-950">Services starting from ₹119</p>
-                <p className="text-[11px] font-semibold text-emerald-700">Booking fee from ₹29 (₹29–₹199)</p>
-              </div>
-              <div className="absolute -bottom-4 -left-4 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-3.5 py-2.5 shadow-xl">
-                <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
-                <p className="text-[11px] font-semibold text-slate-600">Serving Deoria colonies</p>
+                {/* Bottom-Left Response Callout (clear of 3x2 icon grid at all widths) */}
+                <div className="self-start z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-4 py-2.5 shadow-xl">
+                  <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    Checking helpers in {cleanLocation}
+                  </p>
+                </div>
               </div>
             </div>
 
