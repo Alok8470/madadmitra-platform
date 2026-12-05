@@ -169,14 +169,14 @@ function Shell() {
                 </p>
               </div>
 
-              <nav aria-label="Legal and policy links" className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-700">
+              <nav aria-label="Legal and policy links" className="flex flex-wrap items-center justify-center sm:justify-end gap-x-2 gap-y-1 text-xs font-semibold text-slate-700">
                 <button
                   type="button"
                   onClick={() => {
                     setView('privacy-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center px-2 py-2 hover:text-brand-700 underline decoration-slate-400 underline-offset-4 cursor-pointer"
                 >
                   Privacy Policy
                 </button>
@@ -186,7 +186,7 @@ function Shell() {
                     setView('terms-of-service');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center px-2 py-2 hover:text-brand-700 underline decoration-slate-400 underline-offset-4 cursor-pointer"
                 >
                   Terms of Service
                 </button>
@@ -196,7 +196,7 @@ function Shell() {
                     setView('refund-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-brand-700 underline decoration-slate-300 underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center px-2 py-2 hover:text-brand-700 underline decoration-slate-400 underline-offset-4 cursor-pointer"
                 >
                   Refund &amp; Re-work Policy
                 </button>

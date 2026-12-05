@@ -156,7 +156,7 @@ export default function PartnerPassPage() {
             <h1 className="font-display text-2xl sm:text-3xl font-black text-white">
               Partner Pass &amp; Acceptance Credits
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
               Every verified helper receives <strong>{SIGNUP_FREE_LEADS} Free Acceptance Credits</strong> on signup to
               accept initial Deoria customer requests with <strong>0% commission</strong>.{' '}
               <strong className="text-amber-300">1 Credit = 1 Accepted Customer Job.</strong>
@@ -168,7 +168,7 @@ export default function PartnerPassPage() {
               Remaining Credits
             </span>
             <p className="font-display text-4xl font-black text-amber-400 mt-0.5">{creditsBalance}</p>
-            <span className="text-[11px] text-slate-300">
+            <span className="text-[11px] text-slate-200">
               {creditsBalance > 0 ? 'Ready to accept jobs' : 'Free signup quota used'}
             </span>
           </div>

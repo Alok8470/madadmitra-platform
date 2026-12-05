@@ -36,7 +36,7 @@ export function AadhaarVerifyExplainer({
         }}
         title={explainerText}
         aria-expanded={open}
-        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 py-2 text-xs font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
           dark
             ? 'text-emerald-100 hover:text-white bg-slate-950/70 border border-emerald-300/40'
             : 'text-brand-800 hover:text-brand-950 bg-brand-50 border border-brand-200'

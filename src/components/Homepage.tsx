@@ -460,9 +460,9 @@ export default function Homepage() {
                         setNotifyTargetService(null);
                         setNotifyModalOpen(true);
                       }}
-                      className="ml-auto text-[10px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                      className="ml-auto text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-3 py-2 min-h-[44px] rounded-lg flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                     >
-                      <Sparkles className="h-3 w-3 text-amber-700" />
+                      <Sparkles className="h-3.5 w-3.5 text-amber-800" />
                       <span>{isHi ? 'जल्द आ रहा है • सूचित करें' : 'Coming Soon • Notify Me'}</span>
                     </button>
                   )}
@@ -490,8 +490,8 @@ export default function Homepage() {
                 </div>
 
                 {/* Suggested Chips */}
-                <div className="mt-2.5 flex flex-wrap gap-1.5 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-600 self-center shrink-0">
+                <div className="mt-2.5 flex flex-wrap gap-2 min-w-0">
+                  <span className="text-[11px] font-bold text-slate-700 self-center shrink-0">
                     {isHi ? 'सुझाव:' : 'Try:'}
                   </span>
                   {CHIPS.map((chip) => {
@@ -501,10 +501,10 @@ export default function Homepage() {
                         key={chip.text}
                         type="button"
                         onClick={() => openCategoryOrWaitlist(chip.filterKey)}
-                        className={`px-2.5 py-1 rounded-lg active:scale-95 text-[11px] font-semibold border transition-all break-words cursor-pointer ${
+                        className={`inline-flex items-center min-h-[44px] px-3 py-2 rounded-xl active:scale-95 text-xs font-semibold border transition-all break-words cursor-pointer ${
                           isChipLive
                             ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50/70 hover:bg-amber-100 text-amber-900 border-amber-200'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
                         }`}
                       >
                         {chip.text}
@@ -936,8 +936,8 @@ export default function Homepage() {
             <div>
               <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
-                    <Bell className="h-3 w-3 text-amber-600" />
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-800">
+                    <Bell className="h-3 w-3 text-amber-700" />
                     {isHi ? 'देवरिया में जल्द शुरू हो रहा है' : 'Launching Soon in Deoria (Notify Me)'}
                   </span>
                   <h2 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
@@ -1083,7 +1083,7 @@ export default function Homepage() {
                   setNotifyTargetService(null);
                   setNotifyModalOpen(true);
                 }}
-                className="btn-primary py-3 px-5 text-xs sm:text-sm font-black rounded-xl shadow-soft flex items-center gap-2 shrink-0 active:scale-95"
+                className="btn-primary py-3 px-5 min-h-[44px] text-xs sm:text-sm font-black rounded-xl shadow-soft flex items-center gap-2 shrink-0 active:scale-95"
               >
                 <Bell className="h-4 w-4" />
                 <span>{isHi ? 'लॉन्च पर मुझे सूचित करें' : 'Notify Me When Live'}</span>
@@ -1091,7 +1091,7 @@ export default function Homepage() {
               <button
                 type="button"
                 onClick={() => openAuthModal('worker', 'signup')}
-                className="btn bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 py-3 px-4 text-xs font-bold rounded-xl shadow-xs shrink-0"
+                className="btn bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 py-3 px-4 min-h-[44px] text-xs font-bold rounded-xl shadow-xs shrink-0"
               >
                 {isHi ? 'पार्टनर बनें' : 'Pre-Register as Partner'}
               </button>

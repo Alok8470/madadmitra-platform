@@ -408,7 +408,7 @@ export default function CategoryPage() {
           </div>
           <button
             onClick={() => setShowNotifyModal(true)}
-            className="btn bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 text-xs rounded-xl shadow-soft shrink-0 self-start sm:self-auto flex items-center gap-1.5 active:scale-95 transition-transform"
+            className="btn bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 min-h-[44px] text-xs rounded-xl shadow-soft shrink-0 self-start sm:self-auto flex items-center gap-1.5 active:scale-95 transition-transform"
           >
             <Bell className="h-4 w-4" />
             <span>{isHi ? 'लॉन्च पर मुझे सूचित करें' : 'Notify Me When Live'}</span>
@@ -669,7 +669,7 @@ export default function CategoryPage() {
                     {!areaAvailability.isAvailable ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-bold rounded-xl shadow-soft min-h-[40px] flex items-center gap-1.5 active:scale-95"
+                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
                       >
                         <Bell className="h-3.5 w-3.5" />
                         <span>Notify When Live</span>
@@ -784,7 +784,7 @@ export default function CategoryPage() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                              <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                              <MapPin className="h-3 w-3 text-slate-600 shrink-0" />
                               {distInfo.displayLabel}
                             </span>
                           )}
@@ -921,7 +921,7 @@ export default function CategoryPage() {
                     {!areaAvailability.isAvailable ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 px-3.5 text-xs font-bold rounded-xl shadow-soft min-h-[38px] flex items-center gap-1.5 active:scale-95"
+                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3.5 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
                       >
                         <Bell className="h-3.5 w-3.5" />
                         <span>Notify When Live</span>
@@ -972,7 +972,7 @@ export default function CategoryPage() {
                     {totalCartCount} {totalCartCount === 1 ? 'Item' : 'Items'} • Pay ₹{cartPlatformFee} Now
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                <p className="text-[11px] text-slate-200 mt-0.5 leading-snug">
                   {isHi
                     ? `कुल अनुमानित ₹${grandTotal} • ₹${serviceCartSubtotal} काम के बाद`
                     : `Est. total ₹${grandTotal} • ₹${serviceCartSubtotal} to helper after work`}

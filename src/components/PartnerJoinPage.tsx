@@ -81,12 +81,12 @@ export default function PartnerJoinPage() {
           </div>
 
           <div className="rounded-2xl bg-slate-900 text-white p-4 text-center shrink-0">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+            <p className="text-[10px] uppercase font-bold tracking-wider text-slate-200">
               {isHi ? 'संभावित कमाई (अनुमान)' : 'POTENTIAL EARNINGS (ESTIMATE)'}
             </p>
             <p className="font-display text-3xl font-black text-emerald-400">
               ₹{monthlyEarnings.toLocaleString('en-IN')}
-              <span className="text-xs text-slate-400 font-normal"> / month</span>
+              <span className="text-xs text-slate-200 font-normal"> / month</span>
             </p>
           </div>
         </div>

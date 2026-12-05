@@ -200,7 +200,7 @@ export default function Header() {
                 <div className="font-display text-sm sm:text-base font-black tracking-tight text-white truncate">
                   MadadMitra Ops <span className="text-amber-300">• Deoria</span>
                 </div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:block">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-200 hidden sm:block">
                   Administrator Command Center
                 </div>
               </div>
@@ -262,13 +262,13 @@ export default function Header() {
             <button
               onClick={toggleLanguage}
               title="Toggle हिंदी / EN"
-              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
-              <Languages className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+              <Languages className="h-3.5 w-3.5 text-brand-700 shrink-0" />
               <span>
-                <span className={language === 'hi' ? 'text-brand-700' : 'text-slate-600'}>हिंदी</span>
-                <span className="text-slate-300 mx-0.5">/</span>
-                <span className={language === 'en' ? 'text-brand-700' : 'text-slate-600'}>EN</span>
+                <span className={language === 'hi' ? 'text-brand-700' : 'text-slate-700'}>हिंदी</span>
+                <span className="text-slate-500 mx-0.5">/</span>
+                <span className={language === 'en' ? 'text-brand-700' : 'text-slate-700'}>EN</span>
               </span>
             </button>
 
@@ -276,9 +276,9 @@ export default function Header() {
             <div ref={cityRef} className="hidden sm:block relative min-w-0 shrink">
               <button
                 onClick={() => setCityOpen((o) => !o)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[116px] sm:max-w-[165px] lg:max-w-[190px]"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[116px] sm:max-w-[165px] lg:max-w-[190px]"
               >
-                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-600 shrink-0" />
+                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-700 shrink-0" />
                 {city === 'Deoria (All Areas)' ? (
                   <>
                     <span className="sm:hidden truncate">All Deoria</span>
@@ -288,7 +288,7 @@ export default function Header() {
                   <span className="truncate">{city.replace(' (Coming Soon)', '')}</span>
                 )}
                 <ChevronDown
-                  className={`h-2.5 w-2.5 sm:h-3 sm:w-3 text-slate-400 transition-transform duration-200 shrink-0 ${
+                  className={`h-2.5 w-2.5 sm:h-3 sm:w-3 text-slate-600 transition-transform duration-200 shrink-0 ${
                     cityOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -299,13 +299,13 @@ export default function Header() {
                   {/* Search bar inside location dropdown */}
                   <div className="p-2.5 border-b border-slate-100 bg-slate-50/70">
                     <div className="relative">
-                      <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                       <input
                         type="text"
                         value={citySearch}
                         onChange={(e) => setCitySearch(e.target.value)}
                         placeholder={language === 'hi' ? 'देवरिया का इलाका खोजें...' : 'Search Deoria area / colony...'}
-                        className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 bg-white placeholder:text-slate-400 outline-none focus:border-brand-500"
+                        className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 bg-white placeholder:text-slate-500 outline-none focus:border-brand-500"
                       />
                     </div>
                   </div>
