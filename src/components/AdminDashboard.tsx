@@ -63,6 +63,14 @@ import {
   savePlatformCatalogConfig,
   type ServiceLaunchStatus,
 } from '../services/catalogConfigService';
+import {
+  fetchPromoCodesForAdmin,
+  savePromoCodeAsAdmin,
+  togglePromoCodeActiveAsAdmin,
+  DEFAULT_SEED_PROMO_CODES,
+  type PromoCodeRecord,
+  type PromoDiscountType,
+} from '../services/promoCodeService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { getLocalDateString, toTitleCase, normalizeUniqueAreas, maskPhoneNumber } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -124,16 +132,28 @@ function doesHelperCoverLocality(w: Worker, locality: string): boolean {
   );
 }
 
-// Initial Promo Banners config editable by Admin
+// Initial Promo Banners config editable by Admin (promo badges resolved from public.promo_codes)
 interface PromoBanner {
   id: string;
   label: string;
   title: string;
   subtitle: string;
   cta: string;
-  promoCode?: string;
+  promo_code_id?: string | null;
   active: boolean;
   bg: string;
+}
+
+interface PromoCodeDraft {
+  id?: string;
+  code: string;
+  discount_type: PromoDiscountType;
+  discount_value: string;
+  max_total_uses: string;
+  per_account_limit: string;
+  starts_at: string;
+  expires_at: string;
+  is_active: boolean;
 }
 
 const INITIAL_PROMO_BANNERS: PromoBanner[] = [
@@ -141,9 +161,9 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
     id: 'b1',
     label: 'LAUNCH OFFER',
     title: 'First Booking Free Platform Fee',
-    subtitle: 'Use code MADADDO — ₹0 Booking Fee on your first Deoria booking',
-    cta: 'Apply MADADDO',
-    promoCode: 'MADADDO',
+    subtitle: 'First booking platform fee waiver on Deoria services',
+    cta: 'Apply Launch Offer',
+    promo_code_id: DEFAULT_SEED_PROMO_CODES[0].id,
     active: true,
     bg: 'from-violet-600 via-purple-600 to-indigo-700',
   },
@@ -397,9 +417,8 @@ export default function AdminDashboard() {
   const [showAllMatrixAreas, setShowAllMatrixAreas] = useState<boolean>(false);
   const [bookingDateFrom, setBookingDateFrom] = useState<string>('');
   const [bookingDateTo, setBookingDateTo] = useState<string>('');
-  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
-    isSupabaseConfigured ? 'connecting' : 'offline'
-  );
+  const [realtimeStatus, setRealtimeStatus] = useState<'live' | 'reconnecting'>('reconnecting');
+  const [realtimeReconnectKey, setRealtimeReconnectKey] = useState<number>(0);
   const soundEnabledRef = useRef<boolean>(true);
   const seenManualIdsRef = useRef<Set<string>>(new Set());
 
@@ -461,10 +480,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isAuthorized || !isSupabaseConfigured || !supabase) {
-      setRealtimeStatus('offline');
+      setRealtimeStatus('reconnecting');
       return;
     }
 
+    setRealtimeStatus('reconnecting');
     syncAdminBookings();
 
     const channel = supabase
@@ -501,10 +521,8 @@ export default function AdminDashboard() {
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setRealtimeStatus('live');
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          setRealtimeStatus('offline');
         } else {
-          setRealtimeStatus('connecting');
+          setRealtimeStatus('reconnecting');
         }
       });
 
@@ -513,7 +531,17 @@ export default function AdminDashboard() {
         supabase.removeChannel(channel);
       }
     };
-  }, [isAuthorized, syncAdminBookings, updateBooking, showToast]);
+  }, [isAuthorized, realtimeReconnectKey, syncAdminBookings, updateBooking, showToast]);
+
+  useEffect(() => {
+    if (!isAuthorized || !isSupabaseConfigured || !supabase || realtimeStatus === 'live') {
+      return;
+    }
+    const retryTimer = window.setTimeout(() => {
+      setRealtimeReconnectKey((prev) => prev + 1);
+    }, 6000);
+    return () => window.clearTimeout(retryTimer);
+  }, [isAuthorized, realtimeStatus]);
 
   // Delete Helper state
   const [deletingWorker, setDeletingWorker] = useState<Worker | null>(null);
@@ -643,11 +671,176 @@ export default function AdminDashboard() {
     }
   };
 
-  // Promotional Carousel Banners State
+  // Promotional Carousel Banners & Database-Backed Promo Codes State (public.promo_codes)
   const [banners, setBanners] = useState<PromoBanner[]>(INITIAL_PROMO_BANNERS);
   const [editingBanner, setEditingBanner] = useState<PromoBanner | null>(null);
+  const [promoCodes, setPromoCodes] = useState<PromoCodeRecord[]>(DEFAULT_SEED_PROMO_CODES);
+  const [loadingPromoCodes, setLoadingPromoCodes] = useState<boolean>(false);
+  const [editingPromoDraft, setEditingPromoDraft] = useState<PromoCodeDraft | null>(null);
+  const [savingPromoCode, setSavingPromoCode] = useState<boolean>(false);
+  const [togglingPromoId, setTogglingPromoId] = useState<string | null>(null);
   const [showDemoModeConfirm, setShowDemoModeConfirm] = useState<boolean>(false);
   const [togglingCatalogMode, setTogglingCatalogMode] = useState<boolean>(false);
+
+  const loadPromoCodes = useCallback(async () => {
+    setLoadingPromoCodes(true);
+    try {
+      const list = await fetchPromoCodesForAdmin();
+      setPromoCodes(list);
+      // Remap initial seeded banner link if the DB row has a real UUID for MADADDO
+      const madaddoDb = list.find((p) => p.code.toUpperCase() === 'MADADDO');
+      if (madaddoDb) {
+        setBanners((prev) =>
+          prev.map((b) =>
+            b.promo_code_id === DEFAULT_SEED_PROMO_CODES[0].id
+              ? { ...b, promo_code_id: madaddoDb.id }
+              : b
+          )
+        );
+      }
+    } finally {
+      setLoadingPromoCodes(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    loadPromoCodes();
+  }, [isAuthorized, loadPromoCodes]);
+
+  const resolvePromoForBanner = useCallback(
+    (banner: PromoBanner): PromoCodeRecord | null => {
+      if (!banner.promo_code_id) return null;
+      return (
+        promoCodes.find((p) => p.id === banner.promo_code_id) ||
+        (banner.promo_code_id === DEFAULT_SEED_PROMO_CODES[0].id
+          ? promoCodes.find((p) => p.code.toUpperCase() === 'MADADDO') || null
+          : null)
+      );
+    },
+    [promoCodes]
+  );
+
+  const toLocalDateTimeInput = (iso: string | null | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+      d.getHours()
+    )}:${pad(d.getMinutes())}`;
+  };
+
+  const openNewPromoModal = () => {
+    setEditingPromoDraft({
+      code: '',
+      discount_type: 'flat',
+      discount_value: '29',
+      max_total_uses: '250',
+      per_account_limit: '1',
+      starts_at: toLocalDateTimeInput(new Date().toISOString()),
+      expires_at: '',
+      is_active: true,
+    });
+  };
+
+  const openEditPromoModal = (promo: PromoCodeRecord) => {
+    setEditingPromoDraft({
+      id: promo.id,
+      code: promo.code,
+      discount_type: promo.discount_type,
+      discount_value: String(promo.discount_value),
+      max_total_uses: promo.max_total_uses !== null ? String(promo.max_total_uses) : '',
+      per_account_limit: String(promo.per_account_limit || 1),
+      starts_at: toLocalDateTimeInput(promo.starts_at),
+      expires_at: toLocalDateTimeInput(promo.expires_at),
+      is_active: promo.is_active,
+    });
+  };
+
+  const handleSavePromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPromoDraft) return;
+    const normalizedCode = editingPromoDraft.code.trim().toUpperCase();
+    if (!normalizedCode) {
+      showToast('Enter a valid promo code.', 'error');
+      return;
+    }
+    const discountValue = Number(editingPromoDraft.discount_value);
+    const maxTotal =
+      editingPromoDraft.max_total_uses.trim() === ''
+        ? null
+        : Math.max(1, Number(editingPromoDraft.max_total_uses) || 0);
+    const perAccount = Math.max(1, Number(editingPromoDraft.per_account_limit) || 1);
+    const startsIso = editingPromoDraft.starts_at
+      ? new Date(editingPromoDraft.starts_at).toISOString()
+      : new Date().toISOString();
+    const expiresIso = editingPromoDraft.expires_at
+      ? new Date(editingPromoDraft.expires_at).toISOString()
+      : null;
+
+    if (editingPromoDraft.discount_type !== 'full_waiver' && (!Number.isFinite(discountValue) || discountValue <= 0)) {
+      showToast('Enter a positive discount value.', 'error');
+      return;
+    }
+
+    setSavingPromoCode(true);
+    try {
+      const res = await savePromoCodeAsAdmin({
+        id: editingPromoDraft.id,
+        code: normalizedCode,
+        discount_type: editingPromoDraft.discount_type,
+        discount_value:
+          editingPromoDraft.discount_type === 'full_waiver' ? 100 : Math.round(discountValue),
+        max_total_uses: maxTotal,
+        per_account_limit: perAccount,
+        starts_at: startsIso,
+        expires_at: expiresIso,
+        is_active: editingPromoDraft.is_active,
+        adminId: currentUser?.id,
+        adminEmail: currentUser?.email,
+      });
+
+      if (!res.success || !res.record) {
+        showToast(res.error || 'Could not save promo code.', 'error');
+        return;
+      }
+
+      setPromoCodes((prev) => {
+        const exists = prev.some((p) => p.id === res.record!.id);
+        if (exists) {
+          return prev.map((p) => (p.id === res.record!.id ? res.record! : p));
+        }
+        return [res.record!, ...prev];
+      });
+      setEditingPromoDraft(null);
+      showToast(`Saved promo code ${res.record.code} in public.promo_codes.`, 'success');
+    } finally {
+      setSavingPromoCode(false);
+    }
+  };
+
+  const handleTogglePromoActive = async (promo: PromoCodeRecord) => {
+    setTogglingPromoId(promo.id);
+    try {
+      const res = await togglePromoCodeActiveAsAdmin({
+        promo,
+        adminId: currentUser?.id,
+        adminEmail: currentUser?.email,
+      });
+      if (!res.success || !res.record) {
+        showToast(res.error || 'Failed to update promo status.', 'error');
+        return;
+      }
+      setPromoCodes((prev) => prev.map((p) => (p.id === promo.id ? res.record! : p)));
+      showToast(
+        `${res.record.code} marked ${res.record.is_active ? 'Active' : 'Paused'}.`,
+        'success'
+      );
+    } finally {
+      setTogglingPromoId(null);
+    }
+  };
 
   // ============================================================================
   // 1. ROUTE SECURITY & ADMIN ROLE VERIFICATION
@@ -2629,25 +2822,15 @@ export default function AdminDashboard() {
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
                       realtimeStatus === 'live'
                         ? 'bg-emerald-100 text-emerald-800'
-                        : realtimeStatus === 'connecting'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-slate-100 text-slate-600'
+                        : 'bg-amber-100 text-amber-800'
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        realtimeStatus === 'live'
-                          ? 'bg-emerald-600'
-                          : realtimeStatus === 'connecting'
-                          ? 'bg-amber-500'
-                          : 'bg-slate-400'
+                        realtimeStatus === 'live' ? 'bg-emerald-600' : 'bg-amber-500 animate-ping'
                       }`}
                     />
-                    {realtimeStatus === 'live'
-                      ? 'Realtime Connected'
-                      : realtimeStatus === 'connecting'
-                      ? 'Connecting Realtime...'
-                      : 'Local Fallback'}
+                    {realtimeStatus === 'live' ? 'Realtime connected' : 'Reconnecting'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -3326,53 +3509,188 @@ export default function AdminDashboard() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {banners.map((b) => (
-                <div
-                  key={b.id}
-                  className={`p-4 rounded-2xl border-2 transition-all ${
-                    b.active ? 'border-brand-300 bg-brand-50/20' : 'border-slate-200 bg-slate-50 opacity-60'
-                  }`}
+              {banners.map((b) => {
+                const linkedPromo = resolvePromoForBanner(b);
+                return (
+                  <div
+                    key={b.id}
+                    className={`p-4 rounded-2xl border-2 transition-all ${
+                      b.active ? 'border-brand-300 bg-brand-50/20' : 'border-slate-200 bg-slate-50 opacity-60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="badge bg-slate-900 text-white font-black text-[10px]">
+                        {b.label}
+                      </span>
+                      <button
+                        onClick={() =>
+                          setBanners((prev) =>
+                            prev.map((x) => (x.id === b.id ? { ...x, active: !x.active } : x))
+                          )
+                        }
+                        className={`badge text-[10px] font-bold cursor-pointer ${
+                          b.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {b.active ? 'Active' : 'Disabled'}
+                      </button>
+                    </div>
+
+                    <h4 className="font-bold text-slate-900 text-sm mt-2">{b.title}</h4>
+                    <p className="text-xs text-slate-500 mt-0.5">{b.subtitle}</p>
+
+                    <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                      {linkedPromo ? (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono font-black text-[11px] ${
+                            linkedPromo.is_active
+                              ? 'bg-violet-100 text-violet-900'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          <Tag className="h-3 w-3" />
+                          {linkedPromo.code}
+                          {!linkedPromo.is_active ? ' (Paused)' : ''}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-medium text-slate-400">
+                          Informational CTA (no linked promo_code_id)
+                        </span>
+                      )}
+                      <button
+                        onClick={() => setEditingBanner(b)}
+                        className="text-xs font-bold text-slate-700 hover:text-brand-600 underline cursor-pointer"
+                      >
+                        Edit Content
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SECTION 1B: DATABASE-BACKED PROMO CODES (public.promo_codes) */}
+          <div className="card p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-violet-600" />
+                  Promo Codes (<code className="font-mono text-xs">public.promo_codes</code>)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Manage discount types, usage caps, active windows, and banner links without hardcoded promo strings.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={loadPromoCodes}
+                  disabled={loadingPromoCodes}
+                  className="btn-ghost text-xs py-1.5 px-3 border border-slate-200 flex items-center gap-1.5"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="badge bg-slate-900 text-white font-black text-[10px]">
-                      {b.label}
-                    </span>
-                    <button
-                      onClick={() =>
-                        setBanners((prev) =>
-                          prev.map((x) => (x.id === b.id ? { ...x, active: !x.active } : x))
-                        )
-                      }
-                      className={`badge text-[10px] font-bold cursor-pointer ${
-                        b.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {b.active ? 'Active' : 'Disabled'}
-                    </button>
-                  </div>
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingPromoCodes ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewPromoModal}
+                  className="btn-primary text-xs py-1.5 px-3.5 flex items-center gap-1.5 font-bold"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  New Promo Code
+                </button>
+              </div>
+            </div>
 
-                  <h4 className="font-bold text-slate-900 text-sm mt-2">{b.title}</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">{b.subtitle}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {promoCodes.map((promo) => {
+                const linkedCount = banners.filter((b) => b.promo_code_id === promo.id).length;
+                const discountLabel =
+                  promo.discount_type === 'full_waiver'
+                    ? '100% Booking Fee Waiver'
+                    : promo.discount_type === 'flat'
+                    ? `₹${promo.discount_value} Flat Off`
+                    : `${promo.discount_value}% Off Fee`;
 
-                  <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                    {b.promoCode && b.promoCode.trim() ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-900 px-2.5 py-0.5 font-mono font-black text-[11px]">
-                        Promo Code: {b.promoCode}
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-medium text-slate-400">
-                        Informational CTA (no promo code)
-                      </span>
-                    )}
-                    <button
-                      onClick={() => setEditingBanner(b)}
-                      className="text-xs font-bold text-slate-700 hover:text-brand-600 underline cursor-pointer"
-                    >
-                      Edit Content
-                    </button>
+                return (
+                  <div
+                    key={promo.id}
+                    className={`rounded-2xl border p-4 space-y-2.5 transition-all ${
+                      promo.is_active
+                        ? 'border-violet-200 bg-violet-50/20'
+                        : 'border-slate-200 bg-slate-50/80 opacity-75'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg bg-violet-900 px-2.5 py-1 font-mono text-xs font-black text-white">
+                          {promo.code}
+                        </span>
+                        <span className="text-xs font-bold text-slate-700">{discountLabel}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePromoActive(promo)}
+                          disabled={togglingPromoId === promo.id}
+                          className={`badge text-[10px] font-bold cursor-pointer ${
+                            promo.is_active
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                          }`}
+                        >
+                          {togglingPromoId === promo.id
+                            ? 'Saving...'
+                            : promo.is_active
+                            ? 'Active'
+                            : 'Paused'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditPromoModal(promo)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:text-brand-700 hover:border-brand-300"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-600 pt-1">
+                      <div>
+                        <span className="text-slate-400 block">Per Account</span>
+                        <strong className="text-slate-800">{promo.per_account_limit}x</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Max Total Uses</span>
+                        <strong className="text-slate-800">
+                          {promo.max_total_uses !== null ? promo.max_total_uses : 'Unlimited'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Linked Banners</span>
+                        <strong className="text-slate-800">{linkedCount}</strong>
+                      </div>
+                      <div className="col-span-2 sm:col-span-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 border-t border-slate-100 pt-2">
+                        <span>
+                          Starts:{' '}
+                          <strong className="text-slate-700">
+                            {new Date(promo.starts_at).toLocaleDateString('en-IN')}
+                          </strong>
+                        </span>
+                        <span>
+                          Expires:{' '}
+                          <strong className="text-slate-700">
+                            {promo.expires_at
+                              ? new Date(promo.expires_at).toLocaleDateString('en-IN')
+                              : 'No expiry'}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -3976,15 +4294,28 @@ export default function AdminDashboard() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Promo Code</label>
-                <input
-                  type="text"
-                  value={editingBanner.promoCode || ''}
-                  onChange={(e) => setEditingBanner({ ...editingBanner, promoCode: e.target.value })}
-                  className="input text-xs uppercase font-mono"
-                />
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Linked Promo Code (<code className="font-mono text-[10px]">promo_code_id</code>)
+                </label>
+                <select
+                  value={editingBanner.promo_code_id || ''}
+                  onChange={(e) =>
+                    setEditingBanner({
+                      ...editingBanner,
+                      promo_code_id: e.target.value || null,
+                    })
+                  }
+                  className="input text-xs font-mono"
+                >
+                  <option value="">None (Informational CTA)</option>
+                  {promoCodes.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} ({p.is_active ? 'Active' : 'Paused'})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -4020,6 +4351,175 @@ export default function AdminDashboard() {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: CREATE / EDIT DATABASE PROMO CODE (public.promo_codes)        */}
+      {/* ==================================================================== */}
+      {editingPromoDraft && (
+        <Modal
+          open={!!editingPromoDraft}
+          onClose={() => !savingPromoCode && setEditingPromoDraft(null)}
+          title={editingPromoDraft.id ? `Edit Promo Code — ${editingPromoDraft.code}` : 'New Promo Code'}
+        >
+          <form onSubmit={handleSavePromoCode} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Promo Code *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingPromoDraft.code}
+                  onChange={(e) =>
+                    setEditingPromoDraft({
+                      ...editingPromoDraft,
+                      code: e.target.value.toUpperCase(),
+                    })
+                  }
+                  placeholder="e.g. MADADDO"
+                  className="input text-xs uppercase font-mono font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Discount Type *
+                </label>
+                <select
+                  value={editingPromoDraft.discount_type}
+                  onChange={(e) =>
+                    setEditingPromoDraft({
+                      ...editingPromoDraft,
+                      discount_type: e.target.value as PromoDiscountType,
+                      discount_value:
+                        e.target.value === 'full_waiver' ? '100' : editingPromoDraft.discount_value,
+                    })
+                  }
+                  className="input text-xs"
+                >
+                  <option value="full_waiver">Full Fee Waiver (100%)</option>
+                  <option value="flat">Flat INR Off Booking Fee</option>
+                  <option value="percentage">Percentage Off Booking Fee</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Discount Value {editingPromoDraft.discount_type === 'flat' ? '(₹)' : '(%)'}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  disabled={editingPromoDraft.discount_type === 'full_waiver'}
+                  value={
+                    editingPromoDraft.discount_type === 'full_waiver'
+                      ? '100'
+                      : editingPromoDraft.discount_value
+                  }
+                  onChange={(e) =>
+                    setEditingPromoDraft({ ...editingPromoDraft, discount_value: e.target.value })
+                  }
+                  className="input text-xs disabled:bg-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Per Account Limit *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={editingPromoDraft.per_account_limit}
+                  onChange={(e) =>
+                    setEditingPromoDraft({ ...editingPromoDraft, per_account_limit: e.target.value })
+                  }
+                  className="input text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Max Total Uses (blank = ∞)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={editingPromoDraft.max_total_uses}
+                  onChange={(e) =>
+                    setEditingPromoDraft({ ...editingPromoDraft, max_total_uses: e.target.value })
+                  }
+                  placeholder="Unlimited"
+                  className="input text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Starts At *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={editingPromoDraft.starts_at}
+                  onChange={(e) =>
+                    setEditingPromoDraft({ ...editingPromoDraft, starts_at: e.target.value })
+                  }
+                  className="input text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Expires At (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={editingPromoDraft.expires_at}
+                  onChange={(e) =>
+                    setEditingPromoDraft({ ...editingPromoDraft, expires_at: e.target.value })
+                  }
+                  className="input text-xs"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingPromoDraft.is_active}
+                onChange={(e) =>
+                  setEditingPromoDraft({ ...editingPromoDraft, is_active: e.target.checked })
+                }
+                className="h-4 w-4 accent-brand-600"
+              />
+              <span>Active and redeemable in checkout</span>
+            </label>
+
+            <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={savingPromoCode}
+                onClick={() => setEditingPromoDraft(null)}
+                className="btn-ghost text-xs py-2 px-4"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPromoCode}
+                className="btn-primary text-xs py-2 px-5 font-bold"
+              >
+                {savingPromoCode ? 'Saving...' : 'Save Promo Code'}
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
 

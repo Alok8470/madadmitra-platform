@@ -18,7 +18,13 @@ import { SERVICE_LABELS } from '../data/mockData';
 import { getPlatformFee } from '../services/pricingService';
 import { isUpiVisibleForBookingStatus } from '../services/tokenLedgerService';
 import { isUpcomingBookingStatus } from '../services/bookingService';
-import { createReworkRequest } from '../services/reworkService';
+import {
+  createReworkRequest,
+  fetchCustomerReworkRequests,
+  isBookingEligibleFor48HourRework,
+  formatReworkCountdown,
+  type ReworkRequestRecord,
+} from '../services/reworkService';
 import { SUPPORT_CONFIG } from '../config/support';
 import type { Booking } from '../types';
 import Modal from './Modal';
@@ -59,10 +65,21 @@ export default function BookingsView() {
   const [ratedBookings, setRatedBookings] = useState<Record<string, number>>({});
   const [ratingTarget, setRatingTarget] = useState<Booking | null>(null);
   const [selectedRating, setSelectedRating] = useState(5);
+  const [reworkRequests, setReworkRequests] = useState<ReworkRequestRecord[]>([]);
+  const [reworkTarget, setReworkTarget] = useState<Booking | null>(null);
+  const [reworkIssueText, setReworkIssueText] = useState('');
+  const [submittingRework, setSubmittingRework] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
     refreshBookings();
+    fetchCustomerReworkRequests(currentUser?.id).then(setReworkRequests);
   }, [currentUser?.id, refreshBookings]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const filtered = bookings.filter((b) => {
     if (tab === 'upcoming') {
@@ -410,33 +427,42 @@ export default function BookingsView() {
                     </div>
                   )}
 
-                  {b.status === 'completed' && (
+                  {b.status === 'completed' && (() => {
+                    const existingRework = reworkRequests.find((r) => r.booking_id === b.id);
+                    const eligibility = isBookingEligibleFor48HourRework(b, nowTick);
+                    const countdown = existingRework
+                      ? formatReworkCountdown(existingRework.deadline_at, existingRework.created_at, nowTick)
+                      : formatReworkCountdown(eligibility.deadlineIso, null, nowTick);
+
+                    return (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={async () => {
-                          await createReworkRequest({
-                            bookingId: b.id,
-                            bookingCode: b.bookingCode || null,
-                            customerId: b.customerId || currentUser?.id || null,
-                            customerName: b.customerName || currentUser?.fullName || null,
-                            customerPhone: b.customerPhone || currentUser?.phone || null,
-                            helperId: b.assigned_helper_id || b.workerId || null,
-                            helperName: b.workerName || null,
-                            serviceName: SERVICE_LABELS[b.service] || b.service,
-                            area: b.area || 'Deoria',
-                            issueSummary: `48-Hour Re-work Support requested by customer for ${SERVICE_LABELS[b.service] || b.service}`,
-                          });
-                          showToast(
-                            `48-Hour Re-work Support request logged for ${b.bookingCode || b.id}. Our Deoria team will coordinate re-work with your helper.`,
-                            'success',
-                            6000
-                          );
-                        }}
-                        className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100 font-bold"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                        <span>Request 48-Hour Re-work Support</span>
-                      </button>
+                      {existingRework ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-900">
+                          <ShieldCheck className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          <span>
+                            Re-work ({existingRework.status.replace(/_/g, ' ')})
+                            {existingRework.status === 'resolved' || existingRework.status === 'closed'
+                              ? ''
+                              : ` • ${countdown.label}`}
+                          </span>
+                        </span>
+                      ) : eligibility.eligible ? (
+                        <button
+                          onClick={() => {
+                            setReworkIssueText('');
+                            setReworkTarget(b);
+                          }}
+                          className="btn-ghost py-2 px-3 text-xs flex items-center gap-1.5 text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100 font-bold cursor-pointer"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>Request 48-Hour Re-work ({countdown.label})</span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500">
+                          <Clock className="h-3 w-3" />
+                          <span>48-Hour Re-work Window Ended</span>
+                        </span>
+                      )}
 
                       {ratedBookings[b.id] ? (
                         <span className="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-xl">
@@ -457,7 +483,8 @@ export default function BookingsView() {
                         <RotateCcw className="h-3.5 w-3.5" /> Book Again
                       </button>
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             );
@@ -624,6 +651,112 @@ export default function BookingsView() {
           subtitle="Need help with helper assignment, 48-hour re-work coordination, or booking fee refunds?"
         />
       </div>
+
+      {/* 48-HOUR RE-WORK REQUEST MODAL */}
+      {reworkTarget && (
+        <Modal
+          open={true}
+          onClose={() => !submittingRework && setReworkTarget(null)}
+          title={`Request 48-Hour Re-work • ${reworkTarget.bookingCode || reworkTarget.id}`}
+        >
+          {(() => {
+            const elig = isBookingEligibleFor48HourRework(reworkTarget, nowTick);
+            const cd = formatReworkCountdown(elig.deadlineIso, null, nowTick);
+            return (
+              <div className="space-y-4 py-1">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2 font-bold text-emerald-950">
+                    <span>{SERVICE_LABELS[reworkTarget.service] || reworkTarget.service}</span>
+                    <span className="font-mono text-emerald-800">{cd.label}</span>
+                  </div>
+                  <p className="text-emerald-800">
+                    Helper: <strong>{reworkTarget.workerName}</strong> • Area: <strong>{reworkTarget.area}</strong>
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    What needs to be fixed or re-worked? *
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      'Part of the requested cleaning task was missed',
+                      'Issue recurred within 48 hours of service',
+                      'Quality finishing touch-up needed',
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setReworkIssueText(preset)}
+                        className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={reworkIssueText}
+                    onChange={(e) => setReworkIssueText(e.target.value)}
+                    placeholder="Describe the exact issue (at least 10 characters)..."
+                    className="input text-xs w-full resize-none"
+                  />
+                </div>
+
+                <div className="flex gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={submittingRework}
+                    onClick={() => setReworkTarget(null)}
+                    className="btn-ghost flex-1 text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submittingRework || reworkIssueText.trim().length < 10}
+                    onClick={async () => {
+                      if (!elig.eligible) {
+                        showToast('48-Hour Re-work window has expired for this booking.', 'error');
+                        setReworkTarget(null);
+                        return;
+                      }
+                      setSubmittingRework(true);
+                      try {
+                        const res = await createReworkRequest({
+                          bookingId: reworkTarget.id,
+                          bookingCode: reworkTarget.bookingCode || null,
+                          customerId: reworkTarget.customerId || currentUser?.id || null,
+                          customerName: reworkTarget.customerName || currentUser?.fullName || null,
+                          customerPhone: reworkTarget.customerPhone || currentUser?.phone || null,
+                          helperId: reworkTarget.assigned_helper_id || reworkTarget.workerId || null,
+                          helperName: reworkTarget.workerName || null,
+                          serviceName: SERVICE_LABELS[reworkTarget.service] || reworkTarget.service,
+                          area: reworkTarget.area || 'Deoria',
+                          issueSummary: reworkIssueText.trim(),
+                          deadlineAt: elig.deadlineIso,
+                        });
+                        setReworkRequests((prev) => [res.record, ...prev]);
+                        setReworkTarget(null);
+                        showToast(
+                          `48-Hour Re-work Support request submitted for ${reworkTarget.bookingCode || reworkTarget.id}.`,
+                          'success',
+                          6000
+                        );
+                      } finally {
+                        setSubmittingRework(false);
+                      }
+                    }}
+                    className="btn-primary flex-1 text-xs py-2.5 disabled:opacity-40 cursor-pointer"
+                  >
+                    {submittingRework ? 'Submitting...' : 'Submit Re-work Request'}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
 
       {/* CANCEL CONFIRMATION MODAL */}
       {cancelTarget && (

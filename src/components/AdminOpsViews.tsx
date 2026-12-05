@@ -32,6 +32,7 @@ import {
   fetchReworkRequestsForAdmin,
   createReworkRequest,
   updateReworkRequestStatus,
+  formatReworkCountdown,
   type ReworkRequestRecord,
   type ReworkStatus,
 } from '../services/reworkService';
@@ -925,7 +926,13 @@ export function AdminDisputesAndCustomersView({
 }) {
   // Re-work / Disputes State
   const [reworks, setReworks] = useState<ReworkRequestRecord[]>([]);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [loadingReworks, setLoadingReworks] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [reworkFilter, setReworkFilter] = useState<'all' | ReworkStatus>('all');
   const [reworkDraftStatus, setReworkDraftStatus] = useState<Record<string, ReworkStatus>>({});
   const [reworkDraftNotes, setReworkDraftNotes] = useState<Record<string, string>>({});
@@ -1465,7 +1472,10 @@ export function AdminDisputesAndCustomersView({
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredReworks.map((rw) => (
+            {filteredReworks.map((rw) => {
+              const countdown = formatReworkCountdown(rw.deadline_at, rw.created_at, nowTick);
+              const isDone = rw.status === 'resolved' || rw.status === 'closed';
+              return (
               <div
                 key={rw.id}
                 className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
@@ -1475,8 +1485,27 @@ export function AdminDisputesAndCustomersView({
                     <span className="badge bg-slate-900 text-white font-mono text-[11px] font-bold">
                       {rw.booking_code || rw.booking_id}
                     </span>
+                    <span
+                      className="text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded"
+                      title="Linked booking_id"
+                    >
+                      booking_id: {rw.booking_id}
+                    </span>
                     <span className="badge bg-amber-100 text-amber-900 font-bold text-[11px]">
                       {rw.service_name || 'Home Service'}
+                    </span>
+                    <span
+                      className={`badge font-mono text-[11px] font-extrabold ${
+                        isDone
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : countdown.expired
+                          ? 'bg-rose-600 text-white'
+                          : countdown.remainingMs < 6 * 3600_000
+                          ? 'bg-rose-100 text-rose-800 animate-pulse'
+                          : 'bg-amber-500/15 text-amber-900 border border-amber-300'
+                      }`}
+                    >
+                      {isDone ? `✓ ${rw.status.toUpperCase()}` : countdown.label}
                     </span>
                     <span className="text-xs text-slate-500">
                       📍 {toTitleCase(rw.area || 'Deoria', 'Deoria')} • {formatShortDateTime(rw.created_at)}
@@ -1542,7 +1571,8 @@ export function AdminDisputesAndCustomersView({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
