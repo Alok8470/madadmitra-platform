@@ -1,4 +1,4 @@
-User-agent: Googlebot
+User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /admin-login
@@ -7,6 +7,13 @@ Disallow: /customer
 Disallow: /bookings
 Disallow: /wallet
 Disallow: /profile
+Disallow: /reset-password
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
 Disallow: /reset-password
 
 User-agent: Bingbot
@@ -70,17 +77,6 @@ Allow: /
 Disallow: /admin
 Disallow: /admin-login
 Disallow: /worker
-Disallow: /reset-password
-
-User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /admin-login
-Disallow: /worker
-Disallow: /customer
-Disallow: /bookings
-Disallow: /wallet
-Disallow: /profile
 Disallow: /reset-password
 
 Sitemap: https://madadmitra.work/sitemap.xml
