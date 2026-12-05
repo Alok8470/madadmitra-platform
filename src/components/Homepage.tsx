@@ -514,15 +514,24 @@ export default function Homepage() {
                 </div>
               </div>
 
-              {/* SOS CTA Strip */}
+              {/* Primary & Priority Hero CTAs */}
               <div className="mt-5 flex flex-wrap gap-3 items-center min-w-0">
                 <button
                   type="button"
-                  onClick={() => setShowSosModal(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black px-4 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] max-w-full"
+                  onClick={() => openCategoryOrWaitlist('cleaner')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-slate-950 font-black px-5 py-3 text-xs sm:text-sm shadow-xl transition-all min-h-[48px] max-w-full cursor-pointer"
                 >
-                  <Zap className="h-4 w-4 fill-slate-950 animate-bounce shrink-0" />
-                  <span className="leading-tight">{isHi ? '🚨 प्राथमिकता बुकिंग' : '🚨 Priority Emergency Booking'}</span>
+                  <span>{isHi ? 'मेड व सफाई बुक करें (₹119 से)' : 'Book House Maid (From ₹119)'}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSosModal(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black px-4 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] max-w-full cursor-pointer"
+                >
+                  <Zap className="h-4 w-4 fill-slate-950 shrink-0" />
+                  <span className="leading-tight">{isHi ? '🚨 प्राथमिकता डिस्पैच (+₹30)' : 'Priority Dispatch (+₹30)'}</span>
                 </button>
 
                 {/* Trust micro-badges */}

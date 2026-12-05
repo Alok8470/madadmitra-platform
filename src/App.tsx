@@ -1,7 +1,8 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { getRouteSeoMeta, applyDocumentSeoMeta } from './config/seoRoutes';
 import Header from './components/Header';
 import Homepage from './components/Homepage';
 import BottomNav from './components/BottomNav';
@@ -54,6 +55,12 @@ function Shell() {
     globalToast,
     setGlobalToast,
   } = useApp();
+
+  // Keep page <title>, meta description, canonical, and OG tags unique per route
+  useEffect(() => {
+    const meta = getRouteSeoMeta(view, selectedCategory);
+    applyDocumentSeoMeta(meta);
+  }, [view, selectedCategory]);
 
   const handleLoginSuccess = (profile: UserProfile) => {
     setCurrentUser(profile);

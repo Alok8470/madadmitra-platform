@@ -162,6 +162,50 @@ export default function PartnerJoinPage() {
           </div>
         </div>
       </div>
+
+      {/* 3-Step Deoria Helper Onboarding & Benefits */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
+        <div className="text-center max-w-2xl mx-auto">
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+            {isHi ? 'मददमित्र देवरिया पार्टनर क्यों बनें?' : 'How Helper Onboarding Works in Deoria'}
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-slate-600">
+            {isHi
+              ? 'बिना किसी कमीशन कटौती के राघव नगर, सिविल लाइंस, भटवलिया और देवरिया कॉलोनियों से सीधे काम पाएं।'
+              : 'Direct household jobs across Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, and nearby Deoria colonies with zero middlemen.'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+            <h3 className="font-display text-sm font-extrabold text-slate-900">
+              1. Free Registration &amp; Aadhaar KYC
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Sign up with your 10-digit mobile number, select your Deoria working areas, and upload consent-based
+              masked/offline Aadhaar front, back, and a live selfie inside our private verification vault.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+            <h3 className="font-display text-sm font-extrabold text-slate-900">
+              2. 5 Free Acceptance Credits
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Verified helpers receive 5 free job acceptance credits (1 credit = 1 accepted job). Viewing requests or
+              declining slots costs 0 credits, and customer cancellations automatically refund 1 credit.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+            <h3 className="font-display text-sm font-extrabold text-slate-900">
+              3. Keep 100% via Cash or UPI
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Customers pay the full fixed service charge (starting from ₹119 per task) directly to you after Start/End
+              OTP confirmation, so your hard work stays 100% yours.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

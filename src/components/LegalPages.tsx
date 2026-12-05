@@ -141,6 +141,19 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   {SUPPORT_CONFIG.phoneDisplay} or emailing {SUPPORT_CONFIG.email}.
                 </p>
               </div>
+
+              <div>
+                <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
+                  5. Security Safeguards, Audit Logging &amp; Cookies
+                </h2>
+                <p>
+                  All account authentication, booking dispatch updates, and private KYC file views use encrypted HTTPS
+                  transport and strict database role-based access rules. When an operations coordinator views a masked
+                  contact phone number or reviews helper KYC documents, the access event is recorded in{' '}
+                  <code className="font-mono text-xs">admin_audit_logs</code> for accountability. Essential browser storage
+                  is used strictly to remember your Deoria locality, active booking session, and language preference.
+                </p>
+              </div>
             </section>
           </>
         )}
@@ -211,6 +224,18 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   account. Misuse, fraudulent bookings, or policy violations may result in suspension of platform
                   access. For billing or legal inquiries, contact MadadMitra Support at{' '}
                   {SUPPORT_CONFIG.email} or {SUPPORT_CONFIG.phoneDisplay}.
+                </p>
+              </div>
+
+              <div>
+                <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
+                  5. Safety Verification &amp; Local Deoria Jurisdiction
+                </h2>
+                <p>
+                  Every booking uses two-step Start and End OTP confirmation so both the household and helper have a verified
+                  record of when work started and concluded. Spare hardware materials (if applicable) are optional add-ons
+                  sourced at transparent local shop MRP. These terms are governed by applicable Indian laws with Deoria,
+                  Uttar Pradesh support oversight from {SUPPORT_CONFIG.registeredAddress}.
                 </p>
               </div>
             </section>
@@ -284,6 +309,18 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                   paid directly to the helper via Cash or helper UPI after work completion. For helpers, if a customer
                   cancels an accepted booking prior to work start, the 1 acceptance credit used for that booking is
                   credited back to the helper&apos;s ledger automatically.
+                </p>
+              </div>
+
+              <div>
+                <h2 className="font-display text-base font-extrabold text-slate-900 mb-1">
+                  5. What Is Covered vs. Excluded Under Re-work Requests
+                </h2>
+                <p>
+                  48-hour re-work applies to checklist items included in your booked rate-card SKU (such as missed floor
+                  mopping corners, kitchen slab degreasing spots, or bathroom tile scrubbing). New tasks outside the original
+                  booking scope or hardware part failures caused by customer-supplied fixtures are quoted transparently as a
+                  separate add-on before any extra work begins.
                 </p>
               </div>
             </section>
