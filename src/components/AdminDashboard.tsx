@@ -55,6 +55,11 @@ import {
   adjustHelperTokensAsAdmin,
   type TokenLedgerSummary,
 } from '../services/tokenLedgerService';
+import {
+  getPlatformCatalogConfig,
+  savePlatformCatalogConfig,
+  type ServiceLaunchStatus,
+} from '../services/catalogConfigService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -141,11 +146,10 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
   },
   {
     id: 'b2',
-    label: 'DAILY MEAL PLAN',
-    title: 'Monthly Cook Package at ₹3,499',
-    subtitle: '25 visits/month — fresh North Indian meals, zero commission to your cook',
-    cta: 'View Plans',
-    promoCode: 'COOKPLAN',
+    label: 'LIVE IN DEORIA',
+    title: 'House Maid & Cleaning from ₹119',
+    subtitle: 'Daily sweeping, mopping, utensil wash & kitchen clean • Pay helper after work',
+    cta: 'Book Maid Now',
     active: true,
     bg: 'from-emerald-600 via-teal-600 to-cyan-700',
   },
@@ -155,7 +159,6 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
     title: 'Priority Maid Dispatch',
     subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
     cta: 'Request Now',
-    promoCode: 'EXPRESS30',
     active: true,
     bg: 'from-amber-500 via-orange-500 to-rose-500',
   },
@@ -164,8 +167,7 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
     label: 'FAIR PAY PROMISE',
     title: 'Your helper keeps 100% of the service charge',
     subtitle: 'Your booking fee starts at ₹29 while the full service charge goes directly to your helper — 0% commission.',
-    cta: 'Book Now',
-    promoCode: 'PARTNER0',
+    cta: 'Explore Services',
     active: true,
     bg: 'from-brand-700 via-brand-600 to-sky-700',
   },
@@ -533,17 +535,105 @@ export default function AdminDashboard() {
     online: true,
   });
 
-  // Services & Pricing State
-  const [servicePricing, setServicePricing] = useState<Record<string, number>>({
-    cook: 250,
-    cleaner: 119,
-    electrician: 150,
-    plumber: 180,
-    carpenter: 180,
-    painter: 200,
-    'all-rounder': 400,
-    'tag-team': 650,
-  });
+  // Services Launch Status (Live / Coming Soon / Hidden) & Audited Pricing State
+  const [initialCatalogCfg] = useState(() => getPlatformCatalogConfig());
+  const [serviceStatuses, setServiceStatuses] = useState<Record<string, ServiceLaunchStatus>>(
+    initialCatalogCfg.statuses
+  );
+  const [savedServicePricing, setSavedServicePricing] = useState<Record<string, number>>(
+    initialCatalogCfg.prices
+  );
+  const [draftServicePricing, setDraftServicePricing] = useState<Record<string, number>>(
+    initialCatalogCfg.prices
+  );
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
+
+  const handleChangeServiceStatus = async (
+    serviceId: string,
+    serviceTitle: string,
+    nextStatus: ServiceLaunchStatus
+  ) => {
+    const prevStatus = serviceStatuses[serviceId] || 'coming_soon';
+    if (prevStatus === nextStatus) return;
+
+    const updatedStatuses = { ...serviceStatuses, [serviceId]: nextStatus };
+    setServiceStatuses(updatedStatuses);
+    setSavingStatusId(serviceId);
+    savePlatformCatalogConfig({ statuses: updatedStatuses, prices: savedServicePricing });
+
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'service_status_updated',
+            previous_value: prevStatus,
+            new_value: nextStatus,
+            details: {
+              service_id: serviceId,
+              service_title: serviceTitle,
+            },
+          },
+        ]);
+        if (error) {
+          console.warn('admin_audit_logs service_status_updated warning:', error.message);
+        }
+      }
+      showToast(
+        `${serviceTitle} set to ${nextStatus === 'live' ? 'Live' : nextStatus === 'coming_soon' ? 'Coming Soon' : 'Hidden'} & logged.`,
+        'success'
+      );
+    } finally {
+      setSavingStatusId(null);
+    }
+  };
+
+  const handleSaveServicePrice = async (serviceId: string, serviceTitle: string) => {
+    const prevPrice = Number(savedServicePricing[serviceId] ?? 200);
+    const nextPrice = Math.round(Number(draftServicePricing[serviceId] ?? prevPrice));
+
+    if (!Number.isFinite(nextPrice) || nextPrice < 49) {
+      showToast('Enter a valid base price of at least ₹49 before saving.', 'error');
+      return;
+    }
+
+    setSavingPriceId(serviceId);
+    const updatedPrices = { ...savedServicePricing, [serviceId]: nextPrice };
+    setSavedServicePricing(updatedPrices);
+    setDraftServicePricing((prev) => ({ ...prev, [serviceId]: nextPrice }));
+    savePlatformCatalogConfig({ statuses: serviceStatuses, prices: updatedPrices });
+
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('admin_audit_logs').insert([
+          {
+            admin_id: currentUser?.id || null,
+            admin_email: currentUser?.email || null,
+            action: 'service_price_updated',
+            previous_value: String(prevPrice),
+            new_value: String(nextPrice),
+            details: {
+              service_id: serviceId,
+              service_title: serviceTitle,
+              previous_price: prevPrice,
+              new_price: nextPrice,
+            },
+          },
+        ]);
+        if (error) {
+          console.warn('admin_audit_logs service_price_updated warning:', error.message);
+        }
+      }
+      showToast(
+        `Saved ${serviceTitle} base price: ₹${prevPrice} → ₹${nextPrice} (audit logged).`,
+        'success'
+      );
+    } finally {
+      setSavingPriceId(null);
+    }
+  };
 
   // Promotional Carousel Banners State
   const [banners, setBanners] = useState<PromoBanner[]>(INITIAL_PROMO_BANNERS);
@@ -2999,9 +3089,12 @@ export default function AdminDashboard() {
                   Homepage Promotional Carousel Banners
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Manage active banner slides, discount promo codes, and CTA triggers
+                  Manage active banner slides, real promo codes (<code className="font-mono">MADADDO</code>), and CTA triggers
                 </p>
               </div>
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                Legacy Cook package banner archived while Home Cook is Coming Soon
+              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3034,12 +3127,18 @@ export default function AdminDashboard() {
                   <p className="text-xs text-slate-500 mt-0.5">{b.subtitle}</p>
 
                   <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-brand-600">
-                      Code: {b.promoCode || 'None'}
-                    </span>
+                    {b.promoCode && b.promoCode.trim() ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-900 px-2.5 py-0.5 font-mono font-black text-[11px]">
+                        Promo Code: {b.promoCode}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-slate-400">
+                        Informational CTA (no promo code)
+                      </span>
+                    )}
                     <button
                       onClick={() => setEditingBanner(b)}
-                      className="text-xs font-bold text-slate-700 hover:text-brand-600 underline"
+                      className="text-xs font-bold text-slate-700 hover:text-brand-600 underline cursor-pointer"
                     >
                       Edit Content
                     </button>
@@ -3049,46 +3148,144 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* SECTION 2: SERVICE CATEGORIES & PRICING */}
+          {/* SECTION 2: THREE-STATE SERVICE CATEGORIES & AUDITED PRICING */}
           <div className="card p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-display text-base font-extrabold text-slate-900">
-                  Service Categories & Pricing Controls
+                  Service Categories &amp; Audited Pricing Controls
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Configure standard service rates, visiting fees, and platform booking fees
+                  Set each category as <strong>Live</strong>, <strong>Coming Soon</strong> (matches customer "Launching Soon"), or <strong>Hidden</strong>, and save price updates with an audit log entry.
                 </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                <span className="badge bg-emerald-100 text-emerald-800">Live</span>
+                <span className="badge bg-amber-100 text-amber-800">Coming Soon</span>
+                <span className="badge bg-slate-200 text-slate-700">Hidden</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {SERVICES.map((srv) => (
-                <div key={srv.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-slate-900 text-sm">{srv.title}</h4>
-                    <span className="badge bg-emerald-50 text-emerald-700 text-[10px] font-bold">Active</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 line-clamp-2">{srv.description}</p>
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">Base Price:</span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs font-bold">₹</span>
-                      <input
-                        type="number"
-                        value={servicePricing[srv.id] || 200}
-                        onChange={(e) =>
-                          setServicePricing((prev) => ({
-                            ...prev,
-                            [srv.id]: Number(e.target.value),
-                          }))
-                        }
-                        className="input py-1 px-2 w-20 text-xs font-bold font-mono text-right"
-                      />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {SERVICES.map((srv) => {
+                const status = serviceStatuses[srv.id] || 'coming_soon';
+                const savedPrice = Number(savedServicePricing[srv.id] ?? srv.startingPrice ?? 200);
+                const draftPrice = Number(draftServicePricing[srv.id] ?? savedPrice);
+                const isPriceDirty = draftPrice !== savedPrice;
+
+                return (
+                  <div
+                    key={srv.id}
+                    className={`p-4 rounded-2xl border-2 space-y-3 transition-all ${
+                      status === 'live'
+                        ? 'border-emerald-200 bg-emerald-50/20'
+                        : status === 'coming_soon'
+                        ? 'border-amber-200 bg-amber-50/20'
+                        : 'border-slate-200 bg-slate-50 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-bold text-slate-900 text-sm leading-snug">{srv.title}</h4>
+                      <span
+                        className={`badge text-[10px] font-bold shrink-0 ${
+                          status === 'live'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : status === 'coming_soon'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {status === 'live'
+                          ? 'Live'
+                          : status === 'coming_soon'
+                          ? 'Coming Soon'
+                          : 'Hidden'}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 line-clamp-2">{srv.description}</p>
+
+                    {/* 3-State Status Switcher */}
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                        Category Status
+                      </span>
+                      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                        {(
+                          [
+                            ['live', 'Live'],
+                            ['coming_soon', 'Soon'],
+                            ['hidden', 'Hidden'],
+                          ] as const
+                        ).map(([stKey, stLabel]) => (
+                          <button
+                            key={stKey}
+                            type="button"
+                            disabled={savingStatusId === srv.id}
+                            onClick={() => handleChangeServiceStatus(srv.id, srv.title, stKey)}
+                            className={`py-1 px-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                              status === stKey
+                                ? stKey === 'live'
+                                  ? 'bg-emerald-600 text-white shadow-2xs'
+                                  : stKey === 'coming_soon'
+                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                                  : 'bg-slate-700 text-white shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {stLabel}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Explicit Audited Base Price Editor */}
+                    <div className="pt-2 border-t border-slate-200/70 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500 font-semibold">
+                          Base Price (Saved: ₹{savedPrice})
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold text-slate-700">₹</span>
+                          <input
+                            type="number"
+                            min={49}
+                            value={Number.isNaN(draftPrice) ? '' : draftPrice}
+                            onChange={(e) =>
+                              setDraftServicePricing((prev) => ({
+                                ...prev,
+                                [srv.id]: Number(e.target.value),
+                              }))
+                            }
+                            aria-label={`Base price for ${srv.title}`}
+                            className="input py-1 px-2 w-20 text-xs font-bold font-mono text-right bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!isPriceDirty || savingPriceId === srv.id || draftPrice < 49}
+                        onClick={() => handleSaveServicePrice(srv.id, srv.title)}
+                        className={`w-full py-1.5 px-3 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          isPriceDirty
+                            ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>
+                          {savingPriceId === srv.id
+                            ? 'Saving & Logging...'
+                            : isPriceDirty
+                            ? 'Save Price'
+                            : 'Price Saved'}
+                        </span>
+                      </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

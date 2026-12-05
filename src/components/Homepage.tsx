@@ -30,6 +30,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_LABELS, type ServiceId } from '../data/mockData';
 import { checkAreaAvailability } from '../services/availabilityService';
 import { setPendingPromoCode } from '../services/pricingService';
+import { getPlatformCatalogConfig, type PlatformCatalogConfig } from '../services/catalogConfigService';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import SOSBookingModal from './SOSBookingModal';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
@@ -115,6 +116,19 @@ export default function Homepage() {
   });
   const [notifyModalOpen, setNotifyModalOpen] = useState(false);
   const [notifyTargetService, setNotifyTargetService] = useState<string | null>(null);
+  const [catalogConfig, setCatalogConfig] = useState<PlatformCatalogConfig>(() =>
+    getPlatformCatalogConfig()
+  );
+
+  useEffect(() => {
+    const syncCatalogCfg = () => setCatalogConfig(getPlatformCatalogConfig());
+    window.addEventListener('madadmitra:catalog_config_updated', syncCatalogCfg);
+    window.addEventListener('storage', syncCatalogCfg);
+    return () => {
+      window.removeEventListener('madadmitra:catalog_config_updated', syncCatalogCfg);
+      window.removeEventListener('storage', syncCatalogCfg);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -161,11 +175,21 @@ export default function Homepage() {
 
   const dynamicLiveCategoryIds = useMemo(() => {
     if (areaAvailability.isComingSoonArea) return new Set<string>();
-    return new Set<string>([
-      'cleaner',
-      ...areaAvailability.availableCategories.map((c) => c.toLowerCase()),
-    ]);
-  }, [areaAvailability]);
+    const liveSet = new Set<string>();
+    SERVICES.forEach((s) => {
+      const cfgStatus = catalogConfig.statuses[s.id] || 'coming_soon';
+      if (cfgStatus === 'live') {
+        liveSet.add(s.id);
+      }
+    });
+    areaAvailability.availableCategories.forEach((c) => {
+      const id = c.toLowerCase();
+      if ((catalogConfig.statuses[id] || 'coming_soon') === 'live') {
+        liveSet.add(id);
+      }
+    });
+    return liveSet;
+  }, [areaAvailability, catalogConfig]);
 
   const openCategoryOrWaitlist = useCallback(
     (categoryId: ServiceId) => {
@@ -751,15 +775,18 @@ export default function Homepage() {
 
       {/* ════════════════ LIVE SERVICE + LAUNCHING SOON CATALOG ════════════════ */}
       {(() => {
-        const dynamicLiveIds = new Set<string>(
-          areaAvailability.isComingSoonArea
-            ? []
-            : ['cleaner', ...areaAvailability.availableCategories.map((c) => c.toLowerCase())]
+        const visibleServices = SERVICES.filter(
+          (s) => (catalogConfig.statuses[s.id] || 'coming_soon') !== 'hidden'
+        ).map((s) => ({
+          ...s,
+          startingPrice: Number(catalogConfig.prices[s.id] ?? s.startingPrice),
+        }));
+        const liveServices = visibleServices
+          .filter((s) => dynamicLiveCategoryIds.has(s.id))
+          .sort((a, b) => (a.id === 'cleaner' ? -1 : b.id === 'cleaner' ? 1 : 0));
+        const upcomingServices = visibleServices.filter(
+          (s) => !dynamicLiveCategoryIds.has(s.id)
         );
-        const liveServices = SERVICES.filter((s) => dynamicLiveIds.has(s.id)).sort((a, b) =>
-          a.id === 'cleaner' ? -1 : b.id === 'cleaner' ? 1 : 0
-        );
-        const upcomingServices = SERVICES.filter((s) => !dynamicLiveIds.has(s.id));
         const featuredLive = liveServices.find((s) => s.id === 'cleaner') || liveServices[0] || null;
         const extraLiveServices = featuredLive ? liveServices.filter((s) => s.id !== featuredLive.id) : [];
 
