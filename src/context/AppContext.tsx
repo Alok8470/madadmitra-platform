@@ -109,6 +109,7 @@ function getViewFromPathname(): View {
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
   if (path === 'partner-pass') return 'partner-pass';
+  if (path === 'category') return 'category';
   if (path === 'wallet') return 'wallet';
   if (path === 'reset-password') return 'reset-password';
   if (path === 'profile') return 'profile';
@@ -118,12 +119,19 @@ function getViewFromPathname(): View {
   return 'home';
 }
 
+function getInitialCategoryFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const service = params.get('service');
+  return service ? service.trim().toLowerCase() : null;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState<string>('Deoria (All Areas)');
   const [view, setViewState] = useState<View>(getViewFromPathname);
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [preferredHelper, setPreferredHelper] = useState<Worker | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(getInitialCategoryFromUrl);
   const [workers, setWorkers] = useState<Worker[]>(getInitialWorkers);
   const [catalogMode, setCatalogModeState] = useState<CatalogMode>(getInitialCatalogMode);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);

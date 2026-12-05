@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import { useMemo, useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   Search,
   Star,
@@ -32,10 +32,11 @@ import { checkAreaAvailability } from '../services/availabilityService';
 import { setPendingPromoCode } from '../services/pricingService';
 import { getPlatformCatalogConfig, type PlatformCatalogConfig } from '../services/catalogConfigService';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
-import SOSBookingModal from './SOSBookingModal';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
-import NotifyDemandModal from './NotifyDemandModal';
 import type { AreaAvailabilityResult } from '../types';
+
+const SOSBookingModal = lazy(() => import('./SOSBookingModal'));
+const NotifyDemandModal = lazy(() => import('./NotifyDemandModal'));
 
 // ─── Offer Banner Data ────────────────────────────────────────────────────────
 const OFFER_BANNERS = [
@@ -1366,20 +1367,26 @@ export default function Homepage() {
 
       {/* ════════════════ SOS MODAL ════════════════ */}
       {showSosModal && (
-        <SOSBookingModal
-          open={showSosModal}
-          onClose={() => setShowSosModal(false)}
-        />
+        <Suspense fallback={null}>
+          <SOSBookingModal
+            open={showSosModal}
+            onClose={() => setShowSosModal(false)}
+          />
+        </Suspense>
       )}
 
       {/* ════════════════ NOTIFY DEMAND MODAL (COMING SOON GATE) ════════════════ */}
-      <NotifyDemandModal
-        open={notifyModalOpen}
-        onClose={() => setNotifyModalOpen(false)}
-        area={cleanLocation}
-        city={areaAvailability.checkedCity}
-        serviceCategory={notifyTargetService}
-      />
+      {notifyModalOpen && (
+        <Suspense fallback={null}>
+          <NotifyDemandModal
+            open={notifyModalOpen}
+            onClose={() => setNotifyModalOpen(false)}
+            area={cleanLocation}
+            city={areaAvailability.checkedCity}
+            serviceCategory={notifyTargetService}
+          />
+        </Suspense>
+      )}
 
       {/* ── Floating Toast Notification ── */}
       {toastMsg && (

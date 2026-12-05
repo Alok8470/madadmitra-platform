@@ -5,11 +5,11 @@ import { LanguageProvider } from './context/LanguageContext';
 import Header from './components/Header';
 import Homepage from './components/Homepage';
 import BottomNav from './components/BottomNav';
-import AuthModal from './components/AuthModal';
 import ErrorBoundary from './components/ErrorBoundary';
 import type { UserProfile } from './types';
 
-// Performance Optimization: Dynamic Route Code-Splitting for Sub-1.2s LCP
+// Performance Optimization: Dynamic Route & Modal Code-Splitting for Sub-2.5s LCP
+const AuthModal = lazy(() => import('./components/AuthModal'));
 const WorkerDashboard = lazy(() => import('./components/WorkerDashboard'));
 const BookingsView = lazy(() => import('./components/BookingsView'));
 const CustomerDashboard = lazy(() => import('./components/CustomerDashboard'));
@@ -209,15 +209,19 @@ function Shell() {
       {/* Mobile Sticky Bottom Bar */}
       <BottomNav />
 
-      {/* Global Auth Modal rendered outside header for full viewport layering */}
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={closeAuthModal}
-        onLoginSuccess={handleLoginSuccess}
-        defaultRole={authModalRole}
-        defaultWorkerMode={authModalWorkerMode}
-        cities={cities}
-      />
+      {/* Global Auth Modal rendered lazily only when opened */}
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={closeAuthModal}
+            onLoginSuccess={handleLoginSuccess}
+            defaultRole={authModalRole}
+            defaultWorkerMode={authModalWorkerMode}
+            cities={cities}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,8 +1,86 @@
-User-agent: *
+User-agent: Googlebot
 Allow: /
-
 Disallow: /admin
 Disallow: /admin-login
+Disallow: /worker
+Disallow: /customer
+Disallow: /bookings
+Disallow: /wallet
+Disallow: /profile
+Disallow: /reset-password
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: Applebot
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /reset-password
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /worker
+Disallow: /customer
+Disallow: /bookings
+Disallow: /wallet
+Disallow: /profile
 Disallow: /reset-password
 
 Sitemap: https://madadmitra.work/sitemap.xml
