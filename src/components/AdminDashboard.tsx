@@ -46,7 +46,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { SERVICE_LABELS, SERVICES } from '../data/mockData';
+import { SERVICE_LABELS, SERVICES, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import { DEORIA_AREA_COORDINATES } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import {
@@ -74,6 +74,47 @@ import AdminLoginPage from './AdminLoginPage';
 const DEORIA_LOCALITIES = Object.keys(DEORIA_AREA_COORDINATES)
   .filter((k) => k !== 'deoria')
   .map((k) => toTitleCase(k));
+
+// Core 15 Deoria localities shown in the Dispatch Coverage Matrix (clean Title Case)
+const COVERAGE_MATRIX_LOCALITIES = DEORIA_CUSTOMER_AREAS.map((area) => toTitleCase(area));
+
+function isAllDeoriaAreaLabel(areaStr: string): boolean {
+  const lower = areaStr.trim().toLowerCase();
+  if (!lower) return false;
+  return (
+    lower === 'deoria' ||
+    lower === 'all deoria' ||
+    lower === 'all areas' ||
+    lower.includes('all areas') ||
+    lower.includes('all deoria') ||
+    lower === 'deoria (all)'
+  );
+}
+
+function doesHelperCoverLocality(w: Worker, locality: string): boolean {
+  const targetLower = locality.trim().toLowerCase();
+  const pri = (w.primary_area || w.area || '').trim().toLowerCase();
+  const srvAreas = (w.serviceable_areas || []).map((a) => String(a || '').trim().toLowerCase());
+
+  if (isAllDeoriaAreaLabel(pri) || srvAreas.some(isAllDeoriaAreaLabel)) {
+    return true;
+  }
+
+  if (targetLower === 'other deoria area') {
+    return (
+      pri === 'other deoria area' ||
+      srvAreas.includes('other deoria area') ||
+      isAllDeoriaAreaLabel(pri)
+    );
+  }
+
+  return (
+    (pri.length > 0 && (pri.includes(targetLower) || (pri.length >= 4 && targetLower.includes(pri)))) ||
+    srvAreas.some(
+      (a) => a.length > 0 && (a.includes(targetLower) || (a.length >= 4 && targetLower.includes(a)))
+    )
+  );
+}
 
 // Initial Promo Banners config editable by Admin
 interface PromoBanner {
@@ -2218,10 +2259,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-extrabold text-slate-900">
-                  Deoria Mohalla Dispatch Coverage Matrix
+                  Deoria Mohalla Dispatch Coverage Matrix ({COVERAGE_MATRIX_LOCALITIES.length} Localities)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Exact KYC-verified helper count per Deoria mohalla/colony and service category
+                  Exact KYC-verified helper count per Deoria mohalla/colony and service category (includes helpers serving <span className="font-semibold text-slate-700">Deoria (All Areas)</span>)
                 </p>
               </div>
 
@@ -2241,7 +2282,7 @@ export default function AdminDashboard() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
                   <tr>
-                    <th className="px-3.5 py-3 sticky left-0 bg-slate-50 z-10 min-w-[140px]">
+                    <th className="px-3.5 py-3 sticky left-0 bg-slate-50 z-10 min-w-[160px]">
                       Deoria Mohalla / Area
                     </th>
                     {SERVICES.map((srv) => (
@@ -2252,21 +2293,21 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
-                  {(showAllMatrixAreas ? DEORIA_LOCALITIES : DEORIA_LOCALITIES.slice(0, 14)).map((loc) => {
-                    const areaLower = loc.toLowerCase();
+                  {(showAllMatrixAreas ? COVERAGE_MATRIX_LOCALITIES : COVERAGE_MATRIX_LOCALITIES.slice(0, 12)).map((loc) => {
+                    const cleanLoc = toTitleCase(loc);
                     const areaVerifiedOnlineTotal = workers.filter((w) => {
-                      const pri = (w.primary_area || w.area || '').toLowerCase();
-                      const srvAreas = (w.serviceable_areas || []).map((a) => a.toLowerCase());
-                      const areaMatch = pri.includes(areaLower) || srvAreas.some((a) => a.includes(areaLower));
-                      const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-                      return areaMatch && isVer && (w.online || w.is_online);
+                      const isVer =
+                        w.verification_status === 'verified' &&
+                        (w.verified === true || w.is_verified === true) &&
+                        !w.is_suspended;
+                      return doesHelperCoverLocality(w, cleanLoc) && isVer && (w.online || w.is_online);
                     }).length;
 
                     return (
-                      <tr key={loc} className="hover:bg-slate-50/70">
+                      <tr key={cleanLoc} className="hover:bg-slate-50/70">
                         <td className="px-3.5 py-2.5 sticky left-0 bg-white font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap">
                           <div className="flex items-center justify-between gap-2">
-                            <span>{toTitleCase(loc)}</span>
+                            <span>{cleanLoc}</span>
                             <span className="text-[10px] font-semibold text-slate-400">
                               ({areaVerifiedOnlineTotal} online)
                             </span>
@@ -2274,13 +2315,13 @@ export default function AdminDashboard() {
                         </td>
                         {SERVICES.map((srv) => {
                           const matchingVerified = workers.filter((w) => {
-                            const pri = (w.primary_area || w.area || '').toLowerCase();
-                            const srvAreas = (w.serviceable_areas || []).map((a) => a.toLowerCase());
-                            const areaMatch = pri.includes(areaLower) || srvAreas.some((a) => a.includes(areaLower));
                             const wCat = (w.service_category || w.service || '').toLowerCase();
                             const catMatch = wCat === srv.id || wCat.includes(srv.id);
-                            const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
-                            return areaMatch && catMatch && isVer;
+                            const isVer =
+                              w.verification_status === 'verified' &&
+                              (w.verified === true || w.is_verified === true) &&
+                              !w.is_suspended;
+                            return catMatch && isVer && doesHelperCoverLocality(w, cleanLoc);
                           });
                           const verifiedTotal = matchingVerified.length;
                           const verifiedOnline = matchingVerified.filter((w) => w.online || w.is_online).length;
@@ -2290,14 +2331,14 @@ export default function AdminDashboard() {
                               {verifiedOnline > 0 ? (
                                 <span
                                   className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold"
-                                  title={`${verifiedOnline} verified online (${verifiedTotal} verified total) in ${toTitleCase(loc)}`}
+                                  title={`${verifiedOnline} verified online (${verifiedTotal} verified total) in ${cleanLoc}`}
                                 >
                                   {verifiedOnline} Verified
                                 </span>
                               ) : (
                                 <span
                                   className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 text-[10px] font-bold"
-                                  title={`GATED: No verified online helper in ${toTitleCase(loc)} yet (${verifiedTotal} verified offline)`}
+                                  title={`GATED: No verified online helper in ${cleanLoc} yet (${verifiedTotal} verified offline)`}
                                 >
                                   GATED ({verifiedTotal})
                                 </span>
@@ -2312,7 +2353,7 @@ export default function AdminDashboard() {
               </table>
             </div>
 
-            {DEORIA_LOCALITIES.length > 14 && (
+            {COVERAGE_MATRIX_LOCALITIES.length > 12 && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -2320,8 +2361,8 @@ export default function AdminDashboard() {
                   className="btn-ghost text-xs font-bold px-3 py-1.5 text-brand-700 cursor-pointer"
                 >
                   {showAllMatrixAreas
-                    ? 'Show Core 14 Deoria Colonies'
-                    : `Show All ${DEORIA_LOCALITIES.length} Deoria Mohallas & Tehsils`}
+                    ? 'Show Core 12 Deoria Colonies'
+                    : `Show All ${COVERAGE_MATRIX_LOCALITIES.length} Deoria Mohallas & Localities`}
                 </button>
               </div>
             )}

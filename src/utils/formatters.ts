@@ -97,8 +97,11 @@ export function toTitleCase(value?: string | null, fallback = ''): string {
     .split(/\s+/)
     .map((word) => {
       const lower = word.toLowerCase();
-      if (UPPERCASE_WORDS.has(lower)) return lower.toUpperCase();
-      return lower.charAt(0).toUpperCase() + lower.slice(1);
+      const stripped = lower.replace(/[^a-z0-9]/g, '');
+      if (UPPERCASE_WORDS.has(stripped)) {
+        return lower.replace(stripped, stripped.toUpperCase());
+      }
+      return lower.replace(/[a-z]/, (ch) => ch.toUpperCase());
     })
     .join(' ');
 }
