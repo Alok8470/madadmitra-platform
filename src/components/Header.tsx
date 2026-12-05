@@ -187,7 +187,7 @@ export default function Header() {
     </button>
   );
 
-  if (view === 'admin') {
+  if (view === 'admin' || view === 'admin-login') {
     return (
       <header className="sticky top-0 inset-x-0 z-40 bg-slate-950 text-white border-b border-slate-800 shadow-sm box-border pt-[env(safe-area-inset-top,0px)]">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 w-full box-border">
@@ -213,19 +213,23 @@ export default function Header() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span>View Live Site</span>
+                <span>Back to App</span>
               </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await logout();
-                  setView('admin-login');
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span>Sign Out</span>
-              </button>
+              {view === 'admin' && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (confirm('Sign out of Administrator console?')) {
+                      await logout();
+                      setView('admin-login');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                  <span>Sign Out</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -747,12 +747,20 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
 // Main panel
 // ---------------------------------------------------------------------------
 
-export default function AdminVerificationPanel() {
+export default function AdminVerificationPanel({
+  onPendingCountChange,
+}: {
+  onPendingCountChange?: (pendingCount: number) => void;
+} = {}) {
   const [records, setRecords] = useState<HelperVerification[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [previewModal, setPreviewModal] = useState<{ title: string; url: string } | null>(null);
+
+  useEffect(() => {
+    onPendingCountChange?.(records.filter((r) => r.verification_status === 'pending').length);
+  }, [records, onPendingCountChange]);
 
   const fetchRecords = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {

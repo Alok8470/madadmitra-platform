@@ -12,8 +12,8 @@ export default function BottomNav() {
     (b) => b.status === 'upcoming' || b.status === 'accepted' || b.status === 'in_progress'
   ).length;
 
-  // Hide bottom nav on worker profile view (it has its own sticky book bar)
-  if (view === 'worker-profile') return null;
+  // Hide bottom nav on worker profile view and admin pages
+  if (view === 'worker-profile' || view === 'admin' || view === 'admin-login') return null;
 
   const isAdmin =
     currentUser?.role === 'admin' ||

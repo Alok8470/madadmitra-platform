@@ -71,6 +71,7 @@ import {
   type PromoCodeRecord,
   type PromoDiscountType,
 } from '../services/promoCodeService';
+import { fetchReworkRequestsForAdmin } from '../services/reworkService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { getLocalDateString, toTitleCase, normalizeUniqueAreas, maskPhoneNumber } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -82,6 +83,8 @@ import {
   AdminWaitlistDemandView,
   AdminPromoPaymentsView,
   AdminDisputesAndCustomersView,
+  deduplicateWaitlistLeads,
+  type RawWaitlistLead,
 } from './AdminOpsViews';
 import Modal from './Modal';
 import AdminLoginPage from './AdminLoginPage';
@@ -351,7 +354,6 @@ export default function AdminDashboard() {
     setCatalogMode,
     currentUser,
     setCurrentUser,
-    logout,
     showToast,
     updateBooking,
     updateWorker,
@@ -375,18 +377,24 @@ export default function AdminDashboard() {
   const [authChecking, setAuthChecking] = useState<boolean>(true);
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
 
-  // Tabs state
+  // Tabs state (5 grouped categories)
   const [activeTab, setActiveTab] = useState<
-    | 'overview'
     | 'manual_queue'
+    | 'overview'
     | 'bookings'
     | 'workers'
-    | 'waitlist'
-    | 'promos_payments'
-    | 'disputes_customers'
-    | 'services_banners'
     | 'aadhaar'
+    | 'customers'
+    | 'promos_payments'
+    | 'services_banners'
+    | 'waitlist'
+    | 'rework'
   >('overview');
+
+  // Action Badge Counters (Pending KYC, Open Re-work, New Waitlist Leads)
+  const [pendingKycCount, setPendingKycCount] = useState<number>(0);
+  const [openReworkCount, setOpenReworkCount] = useState<number>(0);
+  const [newWaitlistCount, setNewWaitlistCount] = useState<number>(0);
 
   // Helper Ops Moderation & Credit Ledger Modal State
   const [suspendingWorkerId, setSuspendingWorkerId] = useState<string | null>(null);
@@ -707,6 +715,86 @@ export default function AdminDashboard() {
     if (!isAuthorized) return;
     loadPromoCodes();
   }, [isAuthorized, loadPromoCodes]);
+
+  const loadActionBadgeCounts = useCallback(async () => {
+    // 1. Open Re-work count
+    try {
+      const reworkList = await fetchReworkRequestsForAdmin();
+      setOpenReworkCount(
+        reworkList.filter((r) => r.status === 'open' || r.status === 'in_progress').length
+      );
+    } catch {
+      // ignore rework count error
+    }
+
+    // 2. Deduplicated New Waitlist Leads count
+    try {
+      let localLeads: RawWaitlistLead[] = [];
+      try {
+        const raw = localStorage.getItem('madadmitra_demand_logs');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) localLeads = parsed;
+        }
+      } catch {
+        // ignore storage error
+      }
+
+      let combinedLeads: RawWaitlistLead[] = localLeads;
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase
+          .from('service_demand_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(500);
+        if (!error && Array.isArray(data)) {
+          const dbLeads = data as RawWaitlistLead[];
+          const seenKeys = new Set(
+            dbLeads.map(
+              (l) =>
+                `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
+            )
+          );
+          combinedLeads = [
+            ...dbLeads,
+            ...localLeads.filter(
+              (l) =>
+                !seenKeys.has(
+                  `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
+                )
+            ),
+          ];
+        }
+      }
+      const deduped = deduplicateWaitlistLeads(combinedLeads);
+      setNewWaitlistCount(deduped.filter((l) => !l.notified && !l.is_test).length);
+    } catch {
+      // ignore waitlist count error
+    }
+
+    // 3. Pending KYC count
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('helpers')
+          .select('id, verification_status');
+        if (!error && Array.isArray(data)) {
+          setPendingKycCount(
+            data.filter((r: any) => r.verification_status === 'pending').length
+          );
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    setPendingKycCount(workers.filter((w) => w.verificationStatus === 'pending').length);
+  }, [workers]);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    loadActionBadgeCounts();
+  }, [isAuthorized, loadActionBadgeCounts]);
 
   const resolvePromoForBanner = useCallback(
     (banner: PromoBanner): PromoCodeRecord | null => {
@@ -2087,7 +2175,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-6 sm:py-10 w-full max-w-full overflow-x-hidden">
-      {/* Top Header */}
+      {/* Top Header (Single Back to App + Sign Out live in top Admin Header chrome) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
@@ -2098,29 +2186,22 @@ export default function AdminDashboard() {
             Admin Command Center
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            Priority manual assignment queue, live dispatch monitor, helpers roster, and banner controls
+            Priority manual assignment queue, live dispatch monitor, helpers roster, KYC, promos, and growth demand
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <button
-            onClick={() => setView('home')}
-            className="btn-ghost text-xs py-2 px-3 border border-slate-200"
-          >
-            <ArrowRight className="h-4 w-4 rotate-180" /> Back to App
-          </button>
-          <button
-            onClick={async () => {
-              if (confirm('Sign out of Administrator console?')) {
-                await logout();
-                setView('admin-login');
-              }
-            }}
-            className="btn-ghost text-xs py-2 px-3 text-rose-600 hover:bg-rose-50 border border-rose-200"
-          >
-            Sign Out
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            syncAdminBookings();
+            loadActionBadgeCounts();
+          }}
+          disabled={syncingBookings}
+          className="btn-ghost text-xs py-2 px-3 border border-slate-200 self-start sm:self-auto inline-flex items-center gap-1.5"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${syncingBookings ? 'animate-spin' : ''}`} />
+          <span>Sync Ops Data</span>
+        </button>
       </div>
 
       {/* Success Notification Banner */}
@@ -2192,132 +2273,249 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* 3. FULL PLATFORM MANAGEMENT TABS (Manual Queue Pinned First)        */}
+      {/* 3. GROUPED PLATFORM NAVIGATION (5 CATEGORIES + ACTION BADGES)        */}
       {/* ==================================================================== */}
-      <div className="mt-8 flex flex-nowrap gap-2 border-b border-slate-200 overflow-x-auto whitespace-nowrap pb-px -mx-3 px-3 sm:mx-0 sm:px-0">
-        <button
-          onClick={() => setActiveTab('manual_queue')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'manual_queue'
-              ? 'border-rose-600 text-rose-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>Manual Queue</span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black transition-colors ${
-              manualNeededBookings.length > 0
-                ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-xs animate-pulse'
-                : 'bg-slate-200 text-slate-600'
-            }`}
-          >
-            {manualNeededBookings.length}
-          </span>
-        </button>
+      <nav
+        aria-label="Admin sections"
+        className="mt-8 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs"
+      >
+        <div className="flex flex-wrap items-stretch gap-3">
+          {/* Group 1: Operations */}
+          <div className="flex flex-col gap-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+              Operations
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('manual_queue')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'manual_queue'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-rose-300'
+                }`}
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>Manual Queue</span>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                    activeTab === 'manual_queue'
+                      ? 'bg-white/20 text-white'
+                      : manualNeededBookings.length > 0
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {manualNeededBookings.length}
+                </span>
+              </button>
 
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'overview'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Sliders className="h-4 w-4 shrink-0" />
-          <span>Overview &amp; KPIs</span>
-        </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'overview'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <Sliders className="h-3.5 w-3.5 shrink-0" />
+                <span>Overview</span>
+              </button>
 
-        <button
-          onClick={() => setActiveTab('bookings')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'bookings'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <CalendarCheck className="h-4 w-4 shrink-0" />
-          <span>All Bookings</span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 font-bold">
-            {bookings.length}
-          </span>
-        </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('bookings')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'bookings'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <CalendarCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>All Bookings</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    activeTab === 'bookings'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {bookings.length}
+                </span>
+              </button>
+            </div>
+          </div>
 
-        <button
-          onClick={() => setActiveTab('workers')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'workers'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Users className="h-4 w-4 shrink-0" />
-          <span>Helpers Manager</span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 font-bold">
-            {workers.length}
-          </span>
-        </button>
+          {/* Group 2: People */}
+          <div className="flex flex-col gap-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+              People
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('workers')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'workers'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span>Helpers</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    activeTab === 'workers'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {workers.length}
+                </span>
+              </button>
 
-        <button
-          onClick={() => setActiveTab('services_banners')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'services_banners'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Tag className="h-4 w-4 shrink-0" />
-          <span>Services &amp; Banners</span>
-        </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('aadhaar')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'aadhaar'
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-brand-300'
+                }`}
+              >
+                <FileCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>KYC</span>
+                <span
+                  title="Pending KYC verifications"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                    activeTab === 'aadhaar'
+                      ? 'bg-white/20 text-white'
+                      : pendingKycCount > 0
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {pendingKycCount}
+                </span>
+              </button>
 
-        <button
-          onClick={() => setActiveTab('aadhaar')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'aadhaar'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <FileCheck className="h-4 w-4 shrink-0" />
-          <span>Aadhaar KYC Review</span>
-        </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('customers')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'customers'
+                    ? 'bg-sky-700 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-sky-300'
+                }`}
+              >
+                <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>Customers</span>
+              </button>
+            </div>
+          </div>
 
-        <button
-          onClick={() => setActiveTab('waitlist')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'waitlist'
-              ? 'border-amber-600 text-amber-700'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Bell className="h-4 w-4 shrink-0" />
-          <span>Waitlist Demand</span>
-        </button>
+          {/* Group 3: Money */}
+          <div className="flex flex-col gap-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+              Money
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('promos_payments')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'promos_payments'
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                <Gift className="h-3.5 w-3.5 shrink-0" />
+                <span>Promos &amp; Payments</span>
+              </button>
+            </div>
+          </div>
 
-        <button
-          onClick={() => setActiveTab('promos_payments')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'promos_payments'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Gift className="h-4 w-4 shrink-0" />
-          <span>Promos &amp; Payments</span>
-        </button>
+          {/* Group 4: Content */}
+          <div className="flex flex-col gap-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+              Content
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('services_banners')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'services_banners'
+                    ? 'bg-violet-700 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-violet-300'
+                }`}
+              >
+                <Tag className="h-3.5 w-3.5 shrink-0" />
+                <span>Services &amp; Banners</span>
+              </button>
+            </div>
+          </div>
 
-        <button
-          onClick={() => setActiveTab('disputes_customers')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'disputes_customers'
-              ? 'border-rose-600 text-rose-700'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>Re-work &amp; Customers</span>
-        </button>
-      </div>
+          {/* Group 5: Growth */}
+          <div className="flex flex-col gap-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+              Growth
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('waitlist')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'waitlist'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-300'
+                }`}
+              >
+                <Bell className="h-3.5 w-3.5 shrink-0" />
+                <span>Waitlist</span>
+                <span
+                  title="New un-notified waitlist leads"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                    activeTab === 'waitlist'
+                      ? 'bg-white/20 text-white'
+                      : newWaitlistCount > 0
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {newWaitlistCount}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('rework')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'rework'
+                    ? 'bg-rose-700 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-rose-300'
+                }`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                <span>Re-work</span>
+                <span
+                  title="Open 48-hour re-work requests"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                    activeTab === 'rework'
+                      ? 'bg-white/20 text-white'
+                      : openReworkCount > 0
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {openReworkCount}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </nav>
 
       {/* ==================================================================== */}
       {/* TAB 1: OVERVIEW & KPIS                                               */}
@@ -3838,27 +4036,42 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 6: AADHAAR KYC DOCUMENT REVIEW                                   */}
+      {/* TAB: AADHAAR KYC DOCUMENT REVIEW                                     */}
       {/* ==================================================================== */}
       {activeTab === 'aadhaar' && (
         <div className="mt-6">
-          <AdminVerificationPanel />
+          <AdminVerificationPanel onPendingCountChange={setPendingKycCount} />
         </div>
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 7: WAITLIST DEMAND EXPLORER                                      */}
+      {/* TAB: CUSTOMERS DIRECTORY & ABUSE BLOCKING                            */}
+      {/* ==================================================================== */}
+      {activeTab === 'customers' && (
+        <AdminDisputesAndCustomersView
+          bookings={bookings}
+          adminId={currentUser?.id}
+          adminEmail={currentUser?.email}
+          showToast={showToast}
+          mode="customers"
+          onOpenReworkCountChange={setOpenReworkCount}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB: WAITLIST DEMAND EXPLORER                                        */}
       {/* ==================================================================== */}
       {activeTab === 'waitlist' && (
         <AdminWaitlistDemandView
           adminId={currentUser?.id}
           adminEmail={currentUser?.email}
           showToast={showToast}
+          onNewCountChange={setNewWaitlistCount}
         />
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 8: PROMO REDEMPTIONS & PAYMENT RECONCILIATION                    */}
+      {/* TAB: PROMO REDEMPTIONS & PAYMENT RECONCILIATION                      */}
       {/* ==================================================================== */}
       {activeTab === 'promos_payments' && (
         <AdminPromoPaymentsView
@@ -3869,14 +4082,16 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 9: 48-HOUR RE-WORK / DISPUTES & CUSTOMER MODERATION               */}
+      {/* TAB: 48-HOUR RE-WORK & DISPUTES TRACKER                              */}
       {/* ==================================================================== */}
-      {activeTab === 'disputes_customers' && (
+      {activeTab === 'rework' && (
         <AdminDisputesAndCustomersView
           bookings={bookings}
           adminId={currentUser?.id}
           adminEmail={currentUser?.email}
           showToast={showToast}
+          mode="rework"
+          onOpenReworkCountChange={setOpenReworkCount}
         />
       )}
 

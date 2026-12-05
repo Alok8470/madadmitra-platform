@@ -337,6 +337,7 @@ export interface ServiceDemandLog {
   service_category?: string | null;
   customer_id?: string | null;
   notified?: boolean;
+  notified_at?: string | null;
   is_test?: boolean;
   created_at?: string;
 }

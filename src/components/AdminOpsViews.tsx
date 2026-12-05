@@ -19,6 +19,8 @@ import {
   EyeOff,
   Trash2,
   FlaskConical,
+  Download,
+  MessageCircle,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
@@ -187,25 +189,92 @@ function MaskedContactCell({
 // ============================================================================
 // 1. WAITLIST DEMAND VIEW (Grouped by Service Category & Deoria Area)
 // ============================================================================
+export type RawWaitlistLead = ServiceDemandLog & { lead_type?: string };
+
+export interface DeduplicatedWaitlistLead extends RawWaitlistLead {
+  dedupeKey: string;
+  duplicateIds: string[];
+  duplicateCount: number;
+  inferredType: string;
+  cleanArea: string;
+  categoryLabel: string;
+  digits10: string;
+}
+
+export function deduplicateWaitlistLeads(rawLeads: RawWaitlistLead[]): DeduplicatedWaitlistLead[] {
+  const byKey = new Map<string, DeduplicatedWaitlistLead>();
+  const sorted = [...rawLeads].sort((a, b) =>
+    String(b.created_at || '').localeCompare(String(a.created_at || ''))
+  );
+
+  sorted.forEach((l, idx) => {
+    const inferredType = l.lead_type || (l.service_category ? 'notify_me' : 'request_now');
+    const cleanArea = toTitleCase(l.area || 'Deoria', 'Deoria');
+    const categoryKey = (l.service_category || 'request_now').trim().toLowerCase();
+    const categoryLabel = l.service_category
+      ? SERVICE_LABELS[l.service_category as ServiceId] || toTitleCase(l.service_category)
+      : 'Other / Request Now';
+    const rawDigits = String(l.phone || '').replace(/\D/g, '');
+    const digits10 = rawDigits.length >= 10 ? rawDigits.slice(-10) : '';
+    const phoneKey = digits10 || (l.phone ? l.phone.trim().toLowerCase() : `no_phone_${l.id || idx}`);
+    const dedupeKey = `${phoneKey}__${categoryKey}`;
+
+    const existing = byKey.get(dedupeKey);
+    if (!existing) {
+      byKey.set(dedupeKey, {
+        ...l,
+        dedupeKey,
+        duplicateIds: l.id ? [l.id] : [],
+        duplicateCount: 1,
+        inferredType,
+        cleanArea,
+        categoryLabel,
+        digits10,
+        notified: Boolean(l.notified),
+        is_test: Boolean(l.is_test),
+      });
+    } else {
+      if (l.id && !existing.duplicateIds.includes(l.id)) {
+        existing.duplicateIds.push(l.id);
+      }
+      existing.duplicateCount += 1;
+      if (l.notified) {
+        existing.notified = true;
+        existing.notified_at = existing.notified_at || l.notified_at || null;
+      }
+      // Keep as production if any submission in the group is non-test
+      existing.is_test = existing.is_test && Boolean(l.is_test);
+      if (cleanArea && !existing.cleanArea.includes(cleanArea)) {
+        existing.cleanArea = `${existing.cleanArea}, ${cleanArea}`;
+      }
+    }
+  });
+
+  return Array.from(byKey.values());
+}
+
 export function AdminWaitlistDemandView({
   adminId,
   adminEmail,
   showToast,
+  onNewCountChange,
 }: {
   adminId?: string | null;
   adminEmail?: string | null;
   showToast: (msg: string, type?: 'info' | 'error' | 'success') => void;
+  onNewCountChange?: (newWaitlistCount: number) => void;
 }) {
-  const [leads, setLeads] = useState<(ServiceDemandLog & { lead_type?: string })[]>([]);
+  const [leads, setLeads] = useState<RawWaitlistLead[]>([]);
   const [loading, setLoading] = useState(false);
   const [leadFilter, setLeadFilter] = useState<'all' | 'notify_me' | 'request_now'>('all');
   const [excludeTestInSummary, setExcludeTestInSummary] = useState(true);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [markingNotifiedKey, setMarkingNotifiedKey] = useState<string | null>(null);
 
   const loadDemandLeads = useCallback(async () => {
     setLoading(true);
     try {
-      let localLeads: (ServiceDemandLog & { lead_type?: string })[] = [];
+      let localLeads: RawWaitlistLead[] = [];
       try {
         const raw = localStorage.getItem(STORAGE_DEMAND_LOGS);
         if (raw) {
@@ -224,9 +293,10 @@ export function AdminWaitlistDemandView({
           .limit(500);
 
         if (!error && Array.isArray(data)) {
-          const dbLeads = (data as (ServiceDemandLog & { lead_type?: string })[]).map((r) => ({
+          const dbLeads = (data as RawWaitlistLead[]).map((r) => ({
             ...r,
             is_test: Boolean(r.is_test),
+            notified: Boolean(r.notified),
           }));
           const seenKeys = new Set(
             dbLeads.map(
@@ -242,7 +312,7 @@ export function AdminWaitlistDemandView({
                     `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
                   )
               )
-              .map((l) => ({ ...l, is_test: Boolean(l.is_test) })),
+              .map((l) => ({ ...l, is_test: Boolean(l.is_test), notified: Boolean(l.notified) })),
           ];
           setLeads(merged);
           return;
@@ -251,7 +321,13 @@ export function AdminWaitlistDemandView({
         }
       }
 
-      setLeads(localLeads.map((l) => ({ ...l, is_test: Boolean(l.is_test) })));
+      setLeads(
+        localLeads.map((l) => ({
+          ...l,
+          is_test: Boolean(l.is_test),
+          notified: Boolean(l.notified),
+        }))
+      );
     } catch (err) {
       console.warn('Error loading demand leads:', err);
       showToast('Could not load waitlist demand logs.', 'error');
@@ -264,23 +340,120 @@ export function AdminWaitlistDemandView({
     loadDemandLeads();
   }, [loadDemandLeads]);
 
-  const handleToggleLeadIsTest = async (lead: ServiceDemandLog & { lead_type?: string }) => {
-    const nextIsTest = !Boolean(lead.is_test);
-    const id = lead.id;
-    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, is_test: nextIsTest } : l)));
+  const deduplicatedLeads = deduplicateWaitlistLeads(leads);
 
-    if (isSupabaseConfigured && supabase && id && /^[0-9a-f-]{36}$/i.test(id)) {
-      await supabase.from('service_demand_logs').update({ is_test: nextIsTest }).eq('id', id);
+  useEffect(() => {
+    const newCount = deduplicatedLeads.filter((l) => !l.notified && !l.is_test).length;
+    onNewCountChange?.(newCount);
+  }, [deduplicatedLeads, onNewCountChange]);
+
+  const handleToggleLeadIsTest = async (lead: DeduplicatedWaitlistLead) => {
+    const nextIsTest = !Boolean(lead.is_test);
+    const idSet = new Set(lead.duplicateIds);
+    setLeads((prev) =>
+      prev.map((l) =>
+        (l.id && idSet.has(l.id)) ||
+        (`${String(l.phone || '').replace(/\D/g, '').slice(-10)}__${(l.service_category || 'request_now').toLowerCase()}` ===
+          lead.dedupeKey)
+          ? { ...l, is_test: nextIsTest }
+          : l
+      )
+    );
+
+    const dbIds = lead.duplicateIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    if (isSupabaseConfigured && supabase && dbIds.length > 0) {
+      await supabase.from('service_demand_logs').update({ is_test: nextIsTest }).in('id', dbIds);
       await writeOpsAuditLog({
         adminId,
         adminEmail,
         action: 'waitlist_is_test_toggled',
         previousValue: String(Boolean(lead.is_test)),
         newValue: String(nextIsTest),
-        details: { lead_id: id, area: lead.area, service_category: lead.service_category || null },
+        details: { lead_ids: dbIds, area: lead.cleanArea, service_category: lead.service_category || null },
       });
     }
     showToast(nextIsTest ? 'Waitlist lead marked as Test.' : 'Waitlist lead marked as Production.', 'info');
+  };
+
+  const handleMarkAsNotified = async (lead: DeduplicatedWaitlistLead) => {
+    if (lead.notified) return;
+    setMarkingNotifiedKey(lead.dedupeKey);
+    const nowIso = new Date().toISOString();
+    const idSet = new Set(lead.duplicateIds);
+
+    try {
+      const dbIds = lead.duplicateIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+      if (isSupabaseConfigured && supabase && dbIds.length > 0) {
+        const { error } = await supabase
+          .from('service_demand_logs')
+          .update({
+            notified: true,
+            notified_at: nowIso,
+            notified_by: adminId || null,
+          })
+          .in('id', dbIds);
+
+        if (error) {
+          // Graceful fallback if optional notified_at/notified_by columns are not yet migrated
+          const fallbackRes = await supabase
+            .from('service_demand_logs')
+            .update({ notified: true })
+            .in('id', dbIds);
+          if (fallbackRes.error) {
+            showToast(fallbackRes.error.message || 'Failed to update notified status.', 'error');
+            return;
+          }
+        }
+      }
+
+      setLeads((prev) => {
+        const next = prev.map((l) => {
+          const sameGroup =
+            (l.id && idSet.has(l.id)) ||
+            `${String(l.phone || '').replace(/\D/g, '').slice(-10)}__${(
+              l.service_category || 'request_now'
+            ).toLowerCase()}` === lead.dedupeKey;
+          return sameGroup ? { ...l, notified: true, notified_at: nowIso } : l;
+        });
+        try {
+          const raw = localStorage.getItem(STORAGE_DEMAND_LOGS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const updatedLocal = parsed.map((l: RawWaitlistLead) => {
+                const sameGroup =
+                  (l.id && idSet.has(l.id)) ||
+                  `${String(l.phone || '').replace(/\D/g, '').slice(-10)}__${(
+                    l.service_category || 'request_now'
+                  ).toLowerCase()}` === lead.dedupeKey;
+                return sameGroup ? { ...l, notified: true, notified_at: nowIso } : l;
+              });
+              localStorage.setItem(STORAGE_DEMAND_LOGS, JSON.stringify(updatedLocal));
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'waitlist_marked_notified',
+        previousValue: 'pending',
+        newValue: 'notified',
+        details: {
+          lead_ids: dbIds,
+          category: lead.categoryLabel,
+          area: lead.cleanArea,
+          duplicate_count: lead.duplicateCount,
+        },
+      });
+      showToast(`Marked ${lead.categoryLabel} (${lead.cleanArea}) lead as Notified.`, 'success');
+    } finally {
+      setMarkingNotifiedKey(null);
+    }
   };
 
   const handleRevealLeadPii = async (recordId: string, scope: string, fields: string[]) => {
@@ -297,24 +470,49 @@ export function AdminWaitlistDemandView({
     }
   };
 
-  const normalizedLeads = leads.map((l) => {
-    const inferredType =
-      l.lead_type || (l.service_category ? 'notify_me' : 'request_now');
-    return {
-      ...l,
-      inferredType,
-      cleanArea: toTitleCase(l.area || 'Deoria', 'Deoria'),
-      categoryLabel: l.service_category
-        ? SERVICE_LABELS[l.service_category as ServiceId] || toTitleCase(l.service_category)
-        : 'Other / Request Now',
-    };
-  });
-
-  const filteredLeads = normalizedLeads.filter((l) => {
+  const filteredLeads = deduplicatedLeads.filter((l) => {
     if (leadFilter === 'notify_me') return l.inferredType === 'notify_me';
     if (leadFilter === 'request_now') return l.inferredType === 'request_now';
     return true;
   });
+
+  const handleExportWaitlistCsv = () => {
+    const headers = [
+      'Phone',
+      'Lead Type',
+      'Category',
+      'Deoria Area',
+      'Status',
+      'Duplicate Submissions',
+      'is_test',
+      'Submitted At',
+      'Notified At',
+    ];
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const rows = filteredLeads.map((l) => [
+      l.digits10 ? `+91 ${l.digits10}` : l.phone || '',
+      l.inferredType === 'notify_me' ? 'Notify Me' : 'Request Now',
+      l.categoryLabel,
+      l.cleanArea,
+      l.notified ? 'Notified' : 'New',
+      l.duplicateCount,
+      l.is_test ? 'true' : 'false',
+      l.created_at || '',
+      l.notified_at || '',
+    ]);
+    const csv = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `madadmitra_waitlist_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filteredLeads.length} deduplicated waitlist leads to CSV.`, 'success');
+  };
 
   const testLeadCount = filteredLeads.filter((l) => l.is_test).length;
   const leadsForSummary = excludeTestInSummary
@@ -371,10 +569,10 @@ export function AdminWaitlistDemandView({
           </div>
           <div>
             <h3 className="font-display text-base font-extrabold text-slate-900">
-              Waitlist Demand Explorer ("Notify Me" &amp; "Request Now")
+              Waitlist Demand Explorer (&ldquo;Notify Me&rdquo; &amp; &ldquo;Request Now&rdquo;)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Grouped by service category &amp; Deoria mohalla to prioritize which category to launch next
+              Deduplicated by phone + category ({leads.length} raw → {deduplicatedLeads.length} unique) to prioritize Deoria launches
             </p>
           </div>
         </div>
@@ -393,7 +591,7 @@ export function AdminWaitlistDemandView({
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
             {(
               [
-                ['all', `All (${normalizedLeads.length})`],
+                ['all', `All (${deduplicatedLeads.length})`],
                 ['notify_me', 'Notify Me'],
                 ['request_now', 'Request Now'],
               ] as const
@@ -410,6 +608,16 @@ export function AdminWaitlistDemandView({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportWaitlistCsv}
+            disabled={filteredLeads.length === 0}
+            className="btn py-2 px-3 text-xs font-bold rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>CSV Export</span>
+          </button>
 
           <button
             type="button"
@@ -437,7 +645,7 @@ export function AdminWaitlistDemandView({
 
         {groupedList.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">
-            No {excludeTestInSummary ? 'non-test ' : ''}waitlist requests logged yet. When Deoria residents click "Notify Me" or "Request Now", demand clusters will rank here automatically.
+            No {excludeTestInSummary ? 'non-test ' : ''}waitlist requests logged yet. When Deoria residents click &ldquo;Notify Me&rdquo; or &ldquo;Request Now&rdquo;, demand clusters will rank here automatically.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
@@ -449,7 +657,7 @@ export function AdminWaitlistDemandView({
                   <th className="px-4 py-3">Deoria Area / Colony</th>
                   <th className="px-4 py-3 text-center">Notify Me</th>
                   <th className="px-4 py-3 text-center">Request Now</th>
-                  <th className="px-4 py-3 text-center">Total Leads</th>
+                  <th className="px-4 py-3 text-center">Unique Leads</th>
                   <th className="px-4 py-3">Latest Lead</th>
                 </tr>
               </thead>
@@ -490,12 +698,17 @@ export function AdminWaitlistDemandView({
         )}
       </div>
 
-      {/* Recent Waitlist Submissions (NEVER hides test rows; masked PII with Reveal) */}
+      {/* Deduplicated Individual Waitlist Submissions (NEVER hides test rows; masked PII with Reveal) */}
       {filteredLeads.length > 0 && (
         <div className="card p-5 space-y-3">
-          <h4 className="font-display text-sm font-extrabold text-slate-900">
-            Recent Individual Waitlist Leads ({filteredLeads.length})
-          </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-display text-sm font-extrabold text-slate-900">
+              Deduplicated Waitlist Leads ({filteredLeads.length} unique)
+            </h4>
+            <span className="text-[11px] font-semibold text-slate-500">
+              Pending notification: <strong className="text-amber-700">{filteredLeads.filter((l) => !l.notified && !l.is_test).length}</strong>
+            </span>
+          </div>
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -504,26 +717,44 @@ export function AdminWaitlistDemandView({
                   <th className="px-4 py-2.5">Type</th>
                   <th className="px-4 py-2.5">Category</th>
                   <th className="px-4 py-2.5">Deoria Area</th>
+                  <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">is_test</th>
                   <th className="px-4 py-2.5">Submitted At</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredLeads.slice(0, 50).map((lead, idx) => {
-                  const rowKey = lead.id || `lead_${idx}`;
+                {filteredLeads.slice(0, 100).map((lead) => {
+                  const rowKey = lead.dedupeKey;
+                  const waHref = lead.digits10
+                    ? `https://wa.me/91${lead.digits10}?text=${encodeURIComponent(
+                        `Namaste from MadadMitra Deoria! You requested ${lead.categoryLabel} updates in ${lead.cleanArea}. Verified helpers are now onboarding on madadmitra.work — reply if you'd like us to arrange a slot.`
+                      )}`
+                    : null;
+
                   return (
                     <tr
                       key={rowKey}
                       className={lead.is_test ? 'bg-violet-50/40' : 'hover:bg-slate-50/60'}
                     >
                       <td className="px-4 py-2.5">
-                        <MaskedContactCell
-                          recordId={rowKey}
-                          scope="waitlist_lead"
-                          phone={lead.phone ? `+91 ${lead.phone.slice(-10)}` : null}
-                          revealed={Boolean(revealedIds[rowKey])}
-                          onToggleReveal={handleRevealLeadPii}
-                        />
+                        <div className="flex items-center gap-1.5">
+                          <MaskedContactCell
+                            recordId={rowKey}
+                            scope="waitlist_lead"
+                            phone={lead.digits10 ? `+91 ${lead.digits10}` : lead.phone || null}
+                            revealed={Boolean(revealedIds[rowKey])}
+                            onToggleReveal={handleRevealLeadPii}
+                          />
+                          {lead.duplicateCount > 1 && (
+                            <span
+                              title={`Merged ${lead.duplicateCount} submissions for this phone + category`}
+                              className="badge bg-slate-100 text-slate-600 text-[10px] font-bold"
+                            >
+                              {lead.duplicateCount}x
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5">
                         <span
@@ -541,6 +772,17 @@ export function AdminWaitlistDemandView({
                       </td>
                       <td className="px-4 py-2.5 text-slate-600">{lead.cleanArea}</td>
                       <td className="px-4 py-2.5">
+                        {lead.notified ? (
+                          <span className="badge bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            Notified ✓
+                          </span>
+                        ) : (
+                          <span className="badge bg-amber-100 text-amber-900 text-[10px] font-bold">
+                            New
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
                         <button
                           type="button"
                           onClick={() => handleToggleLeadIsTest(lead)}
@@ -553,8 +795,44 @@ export function AdminWaitlistDemandView({
                           {lead.is_test ? 'TEST' : 'Mark Test'}
                         </button>
                       </td>
-                      <td className="px-4 py-2.5 text-slate-500">
+                      <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
                         {formatShortDateTime(lead.created_at)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          {waHref ? (
+                            <a
+                              href={waHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              WhatsApp
+                            </a>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 px-1.5">No phone</span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={lead.notified || markingNotifiedKey === rowKey}
+                            onClick={() => handleMarkAsNotified(lead)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                              lead.notified
+                                ? 'border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 cursor-pointer'
+                            }`}
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>
+                              {markingNotifiedKey === rowKey
+                                ? 'Saving...'
+                                : lead.notified
+                                ? 'Notified'
+                                : 'Mark as Notified'}
+                            </span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -918,11 +1196,15 @@ export function AdminDisputesAndCustomersView({
   adminId,
   adminEmail,
   showToast,
+  mode = 'both',
+  onOpenReworkCountChange,
 }: {
   bookings: Booking[];
   adminId?: string | null;
   adminEmail?: string | null;
   showToast: (msg: string, type?: 'info' | 'error' | 'success') => void;
+  mode?: 'rework' | 'customers' | 'both';
+  onOpenReworkCountChange?: (openCount: number) => void;
 }) {
   // Re-work / Disputes State
   const [reworks, setReworks] = useState<ReworkRequestRecord[]>([]);
@@ -989,10 +1271,12 @@ export function AdminDisputesAndCustomersView({
       });
       setReworkDraftStatus(statuses);
       setReworkDraftNotes(notes);
+      const openCount = list.filter((r) => r.status === 'open' || r.status === 'in_progress').length;
+      onOpenReworkCountChange?.(openCount);
     } finally {
       setLoadingReworks(false);
     }
-  }, []);
+  }, [onOpenReworkCountChange]);
 
   const loadAccounts = useCallback(async () => {
     setLoadingAccounts(true);
@@ -1342,9 +1626,15 @@ export function AdminDisputesAndCustomersView({
     );
   });
 
+  useEffect(() => {
+    const openCount = reworks.filter((r) => r.status === 'open' || r.status === 'in_progress').length;
+    onOpenReworkCountChange?.(openCount);
+  }, [reworks, onOpenReworkCountChange]);
+
   return (
     <div className="mt-6 space-y-6">
       {/* SECTION A: 48-HOUR RE-WORK & DISPUTES TRACKER */}
+      {(mode === 'both' || mode === 'rework') && (
       <div className="card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -1576,8 +1866,10 @@ export function AdminDisputesAndCustomersView({
           </div>
         )}
       </div>
+      )}
 
       {/* SECTION B: ACCOUNTS / CUSTOMER LOOKUP, ROLE FILTER, PII MASKING & DB BLOCKING */}
+      {(mode === 'both' || mode === 'customers') && (
       <div className="card p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -1845,6 +2137,7 @@ export function AdminDisputesAndCustomersView({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
