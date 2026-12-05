@@ -27,10 +27,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SERVICES, SERVICE_LABELS, type ServiceId } from '../data/mockData';
-import { checkAreaAvailability } from '../services/availabilityService';
+import { SERVICES, SERVICE_LABELS, DEORIA_AREAS, COMING_SOON_CITIES, type ServiceId } from '../data/mockData';
+import { checkAreaAvailability, isDeoriaLocation, parseAreaAndCity } from '../services/availabilityService';
 import { setPendingPromoCode } from '../services/pricingService';
+import { updateUserProfileLocation } from '../services/authService';
 import { getPlatformCatalogConfig, type PlatformCatalogConfig } from '../services/catalogConfigService';
+import { toTitleCase } from '../utils/formatters';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
 import type { AreaAvailabilityResult } from '../types';
@@ -95,10 +97,12 @@ const OFFER_BANNERS = [
 ];
 
 export default function Homepage() {
-  const { workers, bookings, city, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
+  const { workers, bookings, city, setCity, currentUser, setCurrentUser, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
   const { t: _t, language } = useLanguage();
   const isHi = language === 'hi';
   const [query, setQuery] = useState('');
+  const [heroLocOpen, setHeroLocOpen] = useState(false);
+  const [heroLocQuery, setHeroLocQuery] = useState('');
   const [filter, setFilter] = useState<ServiceId | 'all'>('all');
   const [showSosModal, setShowSosModal] = useState(false);
   const [bannerIdx, setBannerIdx] = useState(0);
@@ -145,24 +149,37 @@ export default function Homepage() {
 
   // ── Filtered workers ──────────────────────────────────────────────────────
   const filteredWorkers = useMemo(() => {
+    const isDeoriaSelected = isDeoriaLocation(city);
     return workers.filter((w) => {
       if (catalogMode === 'verified_only' && !w.isRealPartner && !w.id.startsWith('w_live_')) return false;
       if (!w.online) return false;
-      const sel = city.toLowerCase();
-      const wCity = (w.city || 'deoria').toLowerCase();
-      const wArea = (w.area || '').toLowerCase();
-      let matchCity = true;
-      const isAllAreas =
-        sel.includes('all areas') ||
-        sel.includes('all deoria') ||
-        sel === 'deoria' ||
-        sel.includes('deoria');
-      if (isAllAreas) {
-        matchCity = wCity.includes('deoria') || wArea.length > 0;
+      const sel = city.toLowerCase().trim();
+      const wCity = (w.city || 'deoria').toLowerCase().trim();
+      const wArea = (w.primary_area || w.area || '').toLowerCase().trim();
+      const wServiceable = Array.isArray(w.serviceable_areas)
+        ? w.serviceable_areas.map((a) => a.toLowerCase().trim())
+        : [];
+      let matchCity = false;
+      const isAllDeoria =
+        isDeoriaSelected &&
+        (sel.includes('all areas') || sel.includes('all deoria') || sel === 'deoria');
+
+      if (isAllDeoria) {
+        matchCity = wCity.includes('deoria') || isDeoriaLocation(wArea);
       } else if (!sel.includes('coming soon')) {
-        matchCity = wArea.includes(sel) || sel.includes(wArea) || wCity.includes(sel);
+        matchCity =
+          (Boolean(wArea) && (wArea.includes(sel) || sel.includes(wArea))) ||
+          wServiceable.some(
+            (sArea) =>
+              sArea.includes(sel) ||
+              sel.includes(sArea) ||
+              (isDeoriaSelected && (sArea.includes('all areas') || sArea === 'deoria'))
+          ) ||
+          (isDeoriaSelected && (wArea.includes('all areas') || wArea === 'deoria')) ||
+          (!isDeoriaSelected && wCity === sel);
       } else {
-        matchCity = wCity.includes(sel.replace(' (coming soon)', '').trim());
+        const targetCity = sel.replace('(coming soon)', '').trim();
+        matchCity = wCity === targetCity;
       }
       const matchService = filter === 'all' || w.service === filter;
       const matchQuery =
@@ -177,12 +194,6 @@ export default function Homepage() {
   const dynamicLiveCategoryIds = useMemo(() => {
     if (areaAvailability.isComingSoonArea) return new Set<string>();
     const liveSet = new Set<string>();
-    SERVICES.forEach((s) => {
-      const cfgStatus = catalogConfig.statuses[s.id] || 'coming_soon';
-      if (cfgStatus === 'live') {
-        liveSet.add(s.id);
-      }
-    });
     areaAvailability.availableCategories.forEach((c) => {
       const id = c.toLowerCase();
       if ((catalogConfig.statuses[id] || 'coming_soon') === 'live') {
@@ -191,6 +202,17 @@ export default function Homepage() {
     });
     return liveSet;
   }, [areaAvailability, catalogConfig]);
+
+  const handleSelectHeroLocation = async (nextArea: string) => {
+    setCity(nextArea);
+    setHeroLocOpen(false);
+    setHeroLocQuery('');
+    if (currentUser) {
+      const parsed = parseAreaAndCity(nextArea);
+      const updated = await updateUserProfileLocation(currentUser, parsed.city, parsed.area);
+      setCurrentUser(updated);
+    }
+  };
 
   const openCategoryOrWaitlist = useCallback(
     (categoryId: ServiceId) => {
@@ -380,11 +402,11 @@ export default function Homepage() {
   }, [isHi, showAggregateRating, computedAvgRating]);
   const availText = !areaAvailability.isAvailable
     ? (isHi
-        ? `📍 ${cleanLocation} में जल्द आ रहे हैं • कारीगर ऑनबोर्डिंग जारी`
-        : `📍 Coming Soon in ${cleanLocation} • Local Helpers Onboarding`)
+        ? `📍 ${cleanLocation} में जल्द आ रहे हैं • वेटलिस्ट से जुड़ें`
+        : `📍 Coming Soon in ${cleanLocation} • Helpers Onboarding`)
     : liveCount > 0
-    ? `${liveCount} Verified Helper${liveCount === 1 ? '' : 's'} Available Now in ${cleanLocation}`
-    : `KYC Partner Onboarding Active — ${cleanLocation}`;
+    ? `${liveCount} Verified Helper${liveCount === 1 ? '' : 's'} Available in ${cleanLocation}`
+    : `Verified Helpers Active in ${cleanLocation}`;
 
   // ── SUGGESTED SEARCH CHIPS ─────────────────────────────────────────────────
   const CHIPS: Array<{ text: string; filterKey: ServiceId }> = isHi
@@ -437,19 +459,29 @@ export default function Homepage() {
               <p className="mt-2.5 text-sm sm:text-base text-slate-100 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
                 {isHi
                   ? 'आधार-सत्यापित मददगार — ₹119 से सेवाएं शुरू; बुकिंग शुल्क ₹29 से (₹29–₹199 टियर) और सेवा शुल्क सीधे मददगार को दें।'
-                  : 'Book Aadhaar-verified helpers in Deoria — services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered, pay helper directly).'}
+                  : 'Verified home helpers in your area — services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered, pay helper directly).'}
               </p>
 
               {/* Search Card */}
-              <div className="mt-5 sm:mt-7 rounded-2xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-200/60 w-full max-w-lg min-w-0">
-                {/* Location Row */}
+              <div className="mt-5 sm:mt-7 rounded-2xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-200/60 w-full max-w-lg min-w-0 relative">
+                {/* Interactive Location Picker Row */}
                 <div className="flex items-center gap-2 px-1 mb-2">
-                  <MapPin className="h-3.5 w-3.5 text-brand-700 shrink-0" />
-                  <span className="text-[11px] font-semibold text-slate-700 truncate min-w-0">
-                    {cleanLocation}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHeroLocOpen((prev) => !prev)}
+                    aria-expanded={heroLocOpen}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1.5 text-xs font-bold text-slate-800 transition-colors cursor-pointer min-w-0"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-brand-700 shrink-0" />
+                    <span className="truncate max-w-[170px] sm:max-w-[230px]">{cleanLocation}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-slate-600 shrink-0 transition-transform ${
+                        heroLocOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
                   {areaAvailability.isAvailable ? (
-                    <span className="ml-auto text-[10px] font-bold text-emerald-700 flex items-center gap-1 shrink-0">
+                    <span className="ml-auto text-[11px] font-bold text-emerald-700 flex items-center gap-1 shrink-0">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 inline-block animate-pulse" />
                       {isHi ? 'लाइव सेवा' : 'Live Service'}
                     </span>
@@ -467,6 +499,83 @@ export default function Homepage() {
                     </button>
                   )}
                 </div>
+
+                {/* Inline Searchable Multi-Location Dropdown inside Hero */}
+                {heroLocOpen && (
+                  <div className="mb-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2 shadow-inner">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                      <input
+                        type="text"
+                        value={heroLocQuery}
+                        onChange={(e) => setHeroLocQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && heroLocQuery.trim().length >= 2) {
+                            e.preventDefault();
+                            handleSelectHeroLocation(toTitleCase(heroLocQuery.trim()));
+                          }
+                        }}
+                        placeholder={isHi ? 'अपना शहर या कॉलोनी लिखें...' : 'Search any city, area, or Deoria colony...'}
+                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-brand-600"
+                      />
+                    </div>
+                    <div className="max-h-44 overflow-y-auto space-y-1">
+                      {heroLocQuery.trim().length >= 2 &&
+                        !DEORIA_AREAS.some((a) => a.toLowerCase() === heroLocQuery.trim().toLowerCase()) && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectHeroLocation(toTitleCase(heroLocQuery.trim()))}
+                            className="w-full flex items-center justify-between rounded-lg bg-brand-600 text-white px-3 py-2 text-xs font-bold cursor-pointer hover:bg-brand-700"
+                          >
+                            <span>Search &amp; Check &ldquo;{toTitleCase(heroLocQuery.trim())}&rdquo;</span>
+                            <span>→</span>
+                          </button>
+                        )}
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {DEORIA_AREAS.filter(
+                          (a) =>
+                            !heroLocQuery.trim() ||
+                            a.toLowerCase().includes(heroLocQuery.toLowerCase())
+                        )
+                          .slice(0, 8)
+                          .map((areaName) => (
+                            <button
+                              key={areaName}
+                              type="button"
+                              onClick={() => handleSelectHeroLocation(areaName)}
+                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer ${
+                                areaName === city
+                                  ? 'bg-brand-50 border-brand-400 text-brand-800'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {areaName}
+                            </button>
+                          ))}
+                        {COMING_SOON_CITIES.filter(
+                          (c) =>
+                            !heroLocQuery.trim() ||
+                            c.toLowerCase().includes(heroLocQuery.toLowerCase())
+                        )
+                          .slice(0, 4)
+                          .map((cityItem) => (
+                            <button
+                              key={cityItem}
+                              type="button"
+                              onClick={() => handleSelectHeroLocation(cityItem)}
+                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer ${
+                                cityItem === city
+                                  ? 'bg-amber-100 border-amber-400 text-amber-900'
+                                  : 'bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100'
+                              }`}
+                            >
+                              {cityItem.replace(' (Coming Soon)', '')} • Waitlist
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Search Input Row */}
                 <div className="flex gap-2 min-w-0">
@@ -799,16 +908,20 @@ export default function Homepage() {
             <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  {isHi ? 'देवरिया होम सर्विसेज' : 'Deoria Home Services'}
+                  <span className={`h-2 w-2 rounded-full ${areaAvailability.isAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                  {isHi ? `सेवाएं • ${cleanLocation}` : `Home Services • ${cleanLocation}`}
                 </span>
                 <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
                   {isHi ? 'अपनी ज़रूरत की सेवा चुनें' : 'Choose a Service Category'}
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {isHi
-                    ? 'लाइव सेवाएं आज बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।'
-                    : 'Book live categories right away or tap upcoming categories to get notified at launch.'}
+                  {areaAvailability.isAvailable
+                    ? isHi
+                      ? `${cleanLocation} में लाइव सेवाएं बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।`
+                      : `Book active services in ${cleanLocation} or tap Coming Soon categories for launch alerts.`
+                    : isHi
+                    ? `${cleanLocation} में जल्द सेवा शुरू हो रही है — किसी भी सेवा पर टैप करके लॉन्च अलर्ट पाएं।`
+                    : `Onboarding verified helpers in ${cleanLocation} — tap any category below to join the waitlist.`}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -949,8 +1062,8 @@ export default function Homepage() {
         );
       })()}
 
-      {/* ════════════════ COMING SOON CITY BANNER (OUTSIDE DEORIA ONLY) ════════════════ */}
-      {areaAvailability.isComingSoonArea && (
+      {/* ════════════════ COMING SOON LOCATION BANNER (WHEN NO ACTIVE HELPERS IN SELECTED AREA) ════════════════ */}
+      {!areaAvailability.isAvailable && (
         <section className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
           <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
             <div className="flex items-start gap-4">

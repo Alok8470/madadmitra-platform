@@ -20,9 +20,10 @@ import {
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } from '../data/mockData';
-import { checkAreaAvailability } from '../services/availabilityService';
+import { checkAreaAvailability, isDeoriaLocation } from '../services/availabilityService';
 import { getLocalityDistanceInfo, type DispatchInitiationResult } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
+import { getPlatformCatalogConfig } from '../services/catalogConfigService';
 import { isNewHelper, toTitleCase } from '../utils/formatters';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
@@ -61,12 +62,28 @@ export default function CategoryPage() {
     checkedCity: 'Deoria',
   });
   const [showNotifyModal, setShowNotifyModal] = useState(false);
+  const [checkingArea, setCheckingArea] = useState(true);
+
+  const isCategoryEnabledInCatalog = useMemo(() => {
+    if (!selectedCategory) return false;
+    const cfg = getPlatformCatalogConfig();
+    return (cfg.statuses[selectedCategory] || 'coming_soon') === 'live';
+  }, [selectedCategory]);
+
+  const isBookingLiveInSelectedArea =
+    !checkingArea &&
+    isCategoryEnabledInCatalog &&
+    !areaAvailability.isComingSoonArea &&
+    areaAvailability.isAvailable &&
+    areaAvailability.helperCount > 0;
 
   useEffect(() => {
     let active = true;
+    setCheckingArea(true);
     checkAreaAvailability(city, selectedCategory || undefined, workers).then((res) => {
       if (active) {
         setAreaAvailability(res);
+        setCheckingArea(false);
       }
     });
     return () => {
@@ -148,43 +165,45 @@ export default function CategoryPage() {
       if (w.service !== selectedCategory) return false;
 
       const selectedLower = city.toLowerCase().trim();
+      const selectedIsDeoria = isDeoriaLocation(city);
       const workerCityLower = (w.city || 'deoria').toLowerCase().trim();
       const workerAreaLower = (w.primary_area || w.area || '').toLowerCase().trim();
       const workerServiceable = Array.isArray(w.serviceable_areas)
         ? w.serviceable_areas.map((a) => a.toLowerCase().trim())
         : [];
 
-      const isAllAreas =
-        !selectedLower ||
-        selectedLower.includes('all areas') ||
-        selectedLower.includes('all deoria') ||
-        selectedLower === 'deoria';
+      const isAllDeoria =
+        selectedIsDeoria &&
+        (!selectedLower ||
+          selectedLower.includes('all areas') ||
+          selectedLower.includes('all deoria') ||
+          selectedLower === 'deoria');
 
-      if (isAllAreas) {
-        return workerCityLower.includes('deoria') || workerAreaLower.length > 0;
+      if (isAllDeoria) {
+        return workerCityLower.includes('deoria') || isDeoriaLocation(workerAreaLower);
       }
 
       if (selectedLower.includes('coming soon')) {
         const cleanComingSoon = selectedLower.replace(' (coming soon)', '').trim();
-        return workerCityLower.includes(cleanComingSoon);
+        return workerCityLower === cleanComingSoon;
       }
 
       const matchesPrimary =
         Boolean(workerAreaLower) &&
-        (workerAreaLower.includes(selectedLower) ||
+        (workerAreaLower === selectedLower ||
+          workerAreaLower.includes(selectedLower) ||
           selectedLower.includes(workerAreaLower) ||
-          workerAreaLower.includes('all areas') ||
-          workerAreaLower === 'deoria');
+          (selectedIsDeoria && (workerAreaLower.includes('all areas') || workerAreaLower === 'deoria')));
 
       const matchesServiceable = workerServiceable.some(
         (srvArea) =>
+          srvArea === selectedLower ||
           srvArea.includes(selectedLower) ||
           selectedLower.includes(srvArea) ||
-          srvArea.includes('all areas') ||
-          srvArea === 'deoria'
+          (selectedIsDeoria && (srvArea.includes('all areas') || srvArea === 'deoria'))
       );
 
-      return matchesPrimary || matchesServiceable || workerCityLower === selectedLower;
+      return matchesPrimary || matchesServiceable || (!selectedIsDeoria && workerCityLower === selectedLower);
     });
   }, [workers, city, selectedCategory, catalogMode]);
 
@@ -383,7 +402,7 @@ export default function CategoryPage() {
       </div>
 
       {/* COMING SOON AREA GATE BANNER */}
-      {!areaAvailability.isAvailable && (
+      {!checkingArea && !isBookingLiveInSelectedArea && (
         <div className="mb-6 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-fade-in">
           <div className="flex items-start gap-3">
             <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl bg-amber-500 text-white text-xl shadow-xs">
@@ -666,7 +685,7 @@ export default function CategoryPage() {
                     <span className="text-[11px] text-slate-600 font-semibold">
                       {isRepairCategory ? 'Standard Fix' : 'Standard Service'}
                     </span>
-                    {!areaAvailability.isAvailable ? (
+                    {!checkingArea && !isBookingLiveInSelectedArea ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
                         className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
@@ -918,7 +937,7 @@ export default function CategoryPage() {
 
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[11px] text-emerald-700 font-bold">In-Stock at Local Shop</span>
-                    {!areaAvailability.isAvailable ? (
+                    {!checkingArea && !isBookingLiveInSelectedArea ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
                         className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3.5 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
@@ -961,7 +980,7 @@ export default function CategoryPage() {
       )}
 
       {/* STICKY BOTTOM FLOATING CART TRAY */}
-      {totalCartCount > 0 && areaAvailability.isAvailable && (
+      {totalCartCount > 0 && isBookingLiveInSelectedArea && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
           <div className="max-w-2xl mx-auto pointer-events-auto">
             <div className="rounded-2xl bg-slate-950 text-white p-3 sm:p-4 shadow-elevated border-2 border-emerald-400 flex items-center justify-between gap-2.5 sm:gap-3">

@@ -1,13 +1,36 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { COMING_SOON_CITIES } from '../data/mockData';
+import { COMING_SOON_CITIES, DEORIA_AREAS } from '../data/mockData';
 import type { Worker, AreaAvailabilityResult, ServiceDemandLog } from '../types';
 
 const STORAGE_DEMAND_LOGS = 'madadmitra_demand_logs';
 
+const DEORIA_KNOWN_LOCALITY_SET = new Set(
+  DEORIA_AREAS.map((a) => a.toLowerCase().trim())
+);
+
 /**
- * Extracts clean city & area from location strings (e.g. "Civil Lines (Deoria)" or "Gorakhpur (Coming Soon)")
+ * Checks whether a location string refers to Deoria (All Areas) or one of Deoria's colonies/tehsils.
  */
-export function parseAreaAndCity(locationStr: string): { city: string; area: string; isComingSoon: boolean } {
+export function isDeoriaLocation(locationStr: string): boolean {
+  const clean = locationStr.replace(/\(coming soon\)/i, '').trim().toLowerCase();
+  if (!clean) return true;
+  if (
+    clean === 'deoria' ||
+    clean === 'all deoria' ||
+    clean === 'deoria (all areas)' ||
+    clean.includes('(deoria)')
+  ) {
+    return true;
+  }
+  return DEORIA_KNOWN_LOCALITY_SET.has(clean);
+}
+
+/**
+ * Extracts clean city & area from location strings (e.g. "Civil Lines (Deoria)", "Gorakhpur (Coming Soon)", or custom searched "Lucknow").
+ */
+export function parseAreaAndCity(
+  locationStr: string
+): { city: string; area: string; isComingSoon: boolean; isDeoriaScope: boolean } {
   const isComingSoon =
     locationStr.toLowerCase().includes('coming soon') ||
     COMING_SOON_CITIES.some((c) => c.toLowerCase().includes(locationStr.toLowerCase()));
@@ -16,40 +39,55 @@ export function parseAreaAndCity(locationStr: string): { city: string; area: str
 
   // If format is "Area (City)" e.g. "Civil Lines (Deoria)"
   const parenMatch = clean.match(/^(.+?)\s*\((.+?)\)$/);
-  if (parenMatch) {
+  if (parenMatch && !clean.toLowerCase().includes('all areas')) {
+    const parsedArea = parenMatch[1].trim();
+    const parsedCity = parenMatch[2].trim();
     return {
-      area: parenMatch[1].trim(),
-      city: parenMatch[2].trim(),
+      area: parsedArea,
+      city: parsedCity,
       isComingSoon,
+      isDeoriaScope: parsedCity.toLowerCase() === 'deoria' || isDeoriaLocation(parsedArea),
     };
   }
 
-  // If area is "Deoria (All Areas)"
+  // If area is "Deoria (All Areas)" or "Deoria"
   if (clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
     return {
       city: 'Deoria',
       area: 'Deoria (All Areas)',
       isComingSoon,
+      isDeoriaScope: true,
     };
   }
 
+  if (isDeoriaLocation(clean)) {
+    return {
+      city: 'Deoria',
+      area: clean,
+      isComingSoon,
+      isDeoriaScope: true,
+    };
+  }
+
+  // Arbitrary searched city or external locality (e.g. "Lucknow", "Noida", "Gorakhpur")
   return {
-    city: 'Deoria',
-    area: clean,
+    city: clean || 'Selected Area',
+    area: clean || 'Selected Area',
     isComingSoon,
+    isDeoriaScope: false,
   };
 }
 
 /**
  * Checks whether at least one verified & online helper is available in the target area/service.
- * Queries Supabase `workers` table with fallback to locally registered partners.
+ * Queries Supabase `helpers` table with fallback to `workers` and locally registered partners.
  */
 export async function checkAreaAvailability(
   selectedAreaOrCity: string,
   serviceCategory?: string,
   localWorkers: Worker[] = []
 ): Promise<AreaAvailabilityResult> {
-  const { city, area, isComingSoon } = parseAreaAndCity(selectedAreaOrCity);
+  const { city, area, isComingSoon, isDeoriaScope } = parseAreaAndCity(selectedAreaOrCity);
 
   if (isComingSoon) {
     return {
@@ -64,12 +102,14 @@ export async function checkAreaAvailability(
 
   const normalizedArea = area.toLowerCase();
   const isAllDeoria =
-    normalizedArea.includes('all areas') ||
-    normalizedArea === 'deoria' ||
-    normalizedArea === 'all deoria';
+    isDeoriaScope &&
+    (normalizedArea.includes('all areas') ||
+      normalizedArea === 'deoria' ||
+      normalizedArea === 'all deoria');
 
   // Helper matching predicate
   const matchesAreaAndService = (w: {
+    city?: string;
     primary_area?: string;
     area?: string;
     serviceable_areas?: string[];
@@ -80,7 +120,10 @@ export async function checkAreaAvailability(
     verification_status?: string;
     is_online?: boolean;
     online?: boolean;
+    is_suspended?: boolean;
   }) => {
+    if (w.is_suspended) return false;
+
     // Must be verified and online
     const verified = w.verification_status
       ? w.verification_status === 'verified' && (w.is_verified === true || w.verified === true)
@@ -94,30 +137,46 @@ export async function checkAreaAvailability(
       if (srv !== serviceCategory.toLowerCase()) return false;
     }
 
-    // If searching across all Deoria, any verified helper in Deoria matches
-    if (isAllDeoria) return true;
+    // If searching across all Deoria, any verified online Deoria helper matches
+    if (isAllDeoria) {
+      const wCity = (w.city || 'deoria').toLowerCase();
+      return wCity.includes('deoria') || isDeoriaLocation(w.primary_area || w.area || '');
+    }
 
-    // Check primary area
-    const helperPrimary = (w.primary_area || w.area || '').toLowerCase();
+    const helperPrimary = (w.primary_area || w.area || '').toLowerCase().trim();
+    const helperCity = (w.city || '').toLowerCase().trim();
+
     if (
-      helperPrimary.includes(normalizedArea) ||
-      normalizedArea.includes(helperPrimary) ||
-      helperPrimary.includes('all areas') ||
-      helperPrimary === 'deoria'
+      helperPrimary &&
+      (helperPrimary === normalizedArea ||
+        helperPrimary.includes(normalizedArea) ||
+        normalizedArea.includes(helperPrimary))
     ) {
+      return true;
+    }
+
+    // "Deoria (All Areas)" covers Deoria localities only (never external searched cities)
+    if (
+      isDeoriaScope &&
+      (helperPrimary.includes('all areas') || helperPrimary === 'deoria')
+    ) {
+      return true;
+    }
+
+    // Non-Deoria searched city match (if a helper actually serves that city)
+    if (!isDeoriaScope && helperCity && (helperCity === normalizedArea || helperCity.includes(normalizedArea))) {
       return true;
     }
 
     // Check serviceable areas array
     if (Array.isArray(w.serviceable_areas) && w.serviceable_areas.length > 0) {
       const hasMatch = w.serviceable_areas.some((srvArea) => {
-        const cleanSrv = srvArea.toLowerCase();
-        return (
-          cleanSrv.includes(normalizedArea) ||
-          normalizedArea.includes(cleanSrv) ||
-          cleanSrv.includes('all areas') ||
-          cleanSrv === 'deoria'
-        );
+        const cleanSrv = srvArea.toLowerCase().trim();
+        if (!cleanSrv) return false;
+        if (cleanSrv === normalizedArea || cleanSrv.includes(normalizedArea) || normalizedArea.includes(cleanSrv)) {
+          return true;
+        }
+        return isDeoriaScope && (cleanSrv.includes('all areas') || cleanSrv === 'deoria');
       });
       if (hasMatch) return true;
     }
@@ -132,7 +191,7 @@ export async function checkAreaAvailability(
     try {
       const { data: helpersData, error: helpersErr } = await supabase
         .from('helpers')
-        .select('id, full_name, service_category, is_online, is_verified, verification_status, primary_area, serviceable_areas')
+        .select('id, full_name, service_category, is_online, is_verified, verification_status, is_suspended, city, primary_area, serviceable_areas')
         .eq('is_online', true)
         .eq('is_verified', true);
 
@@ -140,12 +199,14 @@ export async function checkAreaAvailability(
         helpersData.forEach((h) => {
           if (
             matchesAreaAndService({
+              city: h.city,
               primary_area: h.primary_area,
               serviceable_areas: h.serviceable_areas,
               service_category: h.service_category,
               is_verified: h.is_verified,
               verification_status: h.verification_status,
               is_online: h.is_online,
+              is_suspended: h.is_suspended,
             })
           ) {
             matchingHelpers.push({

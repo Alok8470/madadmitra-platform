@@ -23,6 +23,7 @@ import { DEORIA_AREAS, COMING_SOON_CITIES } from '../data/mockData';
 import { updateUserProfileLocation } from '../services/authService';
 import { parseAreaAndCity } from '../services/availabilityService';
 import { detectAndResolveArea } from '../services/locationService';
+import { toTitleCase } from '../utils/formatters';
 import type { UserRole } from '../types';
 
 export default function Header() {
@@ -304,7 +305,13 @@ export default function Header() {
                         type="text"
                         value={citySearch}
                         onChange={(e) => setCitySearch(e.target.value)}
-                        placeholder={language === 'hi' ? 'देवरिया का इलाका खोजें...' : 'Search Deoria area / colony...'}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && citySearch.trim().length >= 2) {
+                            e.preventDefault();
+                            handleSelectLocation(toTitleCase(citySearch.trim()));
+                          }
+                        }}
+                        placeholder={language === 'hi' ? 'शहर या कॉलोनी खोजें...' : 'Search city, colony, or locality...'}
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 bg-white placeholder:text-slate-500 outline-none focus:border-brand-500"
                       />
                     </div>
@@ -312,8 +319,26 @@ export default function Header() {
 
                   {/* Scrollable Area List */}
                   <div className="overflow-y-auto overscroll-contain p-2 space-y-1 max-h-64">
+                    {citySearch.trim().length >= 2 &&
+                      !filteredDeoria.some((a) => a.toLowerCase() === citySearch.trim().toLowerCase()) &&
+                      !filteredUpcoming.some(
+                        (c) => c.replace(' (Coming Soon)', '').toLowerCase() === citySearch.trim().toLowerCase()
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectLocation(toTitleCase(citySearch.trim()))}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-bold bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-200 mb-1.5 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <Search className="h-3.5 w-3.5 text-brand-700 shrink-0" />
+                            <span>Use &ldquo;{toTitleCase(citySearch.trim())}&rdquo;</span>
+                          </span>
+                          <span className="text-[10px] font-extrabold uppercase text-brand-700">Check</span>
+                        </button>
+                      )}
+
                     <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 rounded-lg flex items-center justify-between">
-                      <span>{language === 'hi' ? '📍 देवरिया • सक्रिय क्षेत्र' : '📍 Deoria • Live Service Areas'}</span>
+                      <span>{language === 'hi' ? '📍 सक्रिय क्षेत्र • देवरिया' : '📍 Active Launch Hub • Deoria'}</span>
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     </div>
 
