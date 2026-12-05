@@ -27,12 +27,10 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SERVICES, SERVICE_LABELS, DEORIA_AREAS, COMING_SOON_CITIES, type ServiceId } from '../data/mockData';
-import { checkAreaAvailability, isDeoriaLocation, parseAreaAndCity } from '../services/availabilityService';
+import { SERVICES, SERVICE_LABELS, type ServiceId } from '../data/mockData';
+import { checkAreaAvailability, isDeoriaLocation } from '../services/availabilityService';
 import { setPendingPromoCode } from '../services/pricingService';
-import { updateUserProfileLocation } from '../services/authService';
 import { getPlatformCatalogConfig, type PlatformCatalogConfig } from '../services/catalogConfigService';
-import { toTitleCase } from '../utils/formatters';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import UrbanCompanyComparison from './UrbanCompanyComparison';
 import type { AreaAvailabilityResult } from '../types';
@@ -97,12 +95,10 @@ const OFFER_BANNERS = [
 ];
 
 export default function Homepage() {
-  const { workers, bookings, city, setCity, currentUser, setCurrentUser, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
+  const { workers, bookings, city, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
   const { t: _t, language } = useLanguage();
   const isHi = language === 'hi';
   const [query, setQuery] = useState('');
-  const [heroLocOpen, setHeroLocOpen] = useState(false);
-  const [heroLocQuery, setHeroLocQuery] = useState('');
   const [filter, setFilter] = useState<ServiceId | 'all'>('all');
   const [showSosModal, setShowSosModal] = useState(false);
   const [bannerIdx, setBannerIdx] = useState(0);
@@ -202,17 +198,6 @@ export default function Homepage() {
     });
     return liveSet;
   }, [areaAvailability, catalogConfig]);
-
-  const handleSelectHeroLocation = async (nextArea: string) => {
-    setCity(nextArea);
-    setHeroLocOpen(false);
-    setHeroLocQuery('');
-    if (currentUser) {
-      const parsed = parseAreaAndCity(nextArea);
-      const updated = await updateUserProfileLocation(currentUser, parsed.city, parsed.area);
-      setCurrentUser(updated);
-    }
-  };
 
   const openCategoryOrWaitlist = useCallback(
     (categoryId: ServiceId) => {
@@ -463,120 +448,7 @@ export default function Homepage() {
               </p>
 
               {/* Search Card */}
-              <div className="mt-5 sm:mt-7 rounded-2xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-200/60 w-full max-w-lg min-w-0 relative">
-                {/* Interactive Location Picker Row */}
-                <div className="flex items-center gap-2 px-1 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => setHeroLocOpen((prev) => !prev)}
-                    aria-expanded={heroLocOpen}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1.5 text-xs font-bold text-slate-800 transition-colors cursor-pointer min-w-0"
-                  >
-                    <MapPin className="h-3.5 w-3.5 text-brand-700 shrink-0" />
-                    <span className="truncate max-w-[170px] sm:max-w-[230px]">{cleanLocation}</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-slate-600 shrink-0 transition-transform ${
-                        heroLocOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-                  {areaAvailability.isAvailable ? (
-                    <span className="ml-auto text-[11px] font-bold text-emerald-700 flex items-center gap-1 shrink-0">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 inline-block animate-pulse" />
-                      {isHi ? 'लाइव सेवा' : 'Live Service'}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNotifyTargetService(null);
-                        setNotifyModalOpen(true);
-                      }}
-                      className="ml-auto text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-3 py-2 min-h-[44px] rounded-lg flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-amber-800" />
-                      <span>{isHi ? 'जल्द आ रहा है • सूचित करें' : 'Coming Soon • Notify Me'}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Inline Searchable Multi-Location Dropdown inside Hero */}
-                {heroLocOpen && (
-                  <div className="mb-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2 shadow-inner">
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                      <input
-                        type="text"
-                        value={heroLocQuery}
-                        onChange={(e) => setHeroLocQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && heroLocQuery.trim().length >= 2) {
-                            e.preventDefault();
-                            handleSelectHeroLocation(toTitleCase(heroLocQuery.trim()));
-                          }
-                        }}
-                        placeholder={isHi ? 'अपना शहर या कॉलोनी लिखें...' : 'Search any city, area, or Deoria colony...'}
-                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-brand-600"
-                      />
-                    </div>
-                    <div className="max-h-44 overflow-y-auto space-y-1">
-                      {heroLocQuery.trim().length >= 2 &&
-                        !DEORIA_AREAS.some((a) => a.toLowerCase() === heroLocQuery.trim().toLowerCase()) && (
-                          <button
-                            type="button"
-                            onClick={() => handleSelectHeroLocation(toTitleCase(heroLocQuery.trim()))}
-                            className="w-full flex items-center justify-between rounded-lg bg-brand-600 text-white px-3 py-2 text-xs font-bold cursor-pointer hover:bg-brand-700"
-                          >
-                            <span>Search &amp; Check &ldquo;{toTitleCase(heroLocQuery.trim())}&rdquo;</span>
-                            <span>→</span>
-                          </button>
-                        )}
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {DEORIA_AREAS.filter(
-                          (a) =>
-                            !heroLocQuery.trim() ||
-                            a.toLowerCase().includes(heroLocQuery.toLowerCase())
-                        )
-                          .slice(0, 8)
-                          .map((areaName) => (
-                            <button
-                              key={areaName}
-                              type="button"
-                              onClick={() => handleSelectHeroLocation(areaName)}
-                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer ${
-                                areaName === city
-                                  ? 'bg-brand-50 border-brand-400 text-brand-800'
-                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                              }`}
-                            >
-                              {areaName}
-                            </button>
-                          ))}
-                        {COMING_SOON_CITIES.filter(
-                          (c) =>
-                            !heroLocQuery.trim() ||
-                            c.toLowerCase().includes(heroLocQuery.toLowerCase())
-                        )
-                          .slice(0, 4)
-                          .map((cityItem) => (
-                            <button
-                              key={cityItem}
-                              type="button"
-                              onClick={() => handleSelectHeroLocation(cityItem)}
-                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer ${
-                                cityItem === city
-                                  ? 'bg-amber-100 border-amber-400 text-amber-900'
-                                  : 'bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100'
-                              }`}
-                            >
-                              {cityItem.replace(' (Coming Soon)', '')} • Waitlist
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
+              <div className="mt-5 sm:mt-7 rounded-2xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-200/60 w-full max-w-lg min-w-0">
                 {/* Search Input Row */}
                 <div className="flex gap-2 min-w-0">
                   <div className="relative flex-1 min-w-0">
@@ -1239,44 +1111,22 @@ export default function Homepage() {
               <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {areaAvailability.isAvailable
                   ? isHi
-                    ? `${cleanLocation} में आधार-सत्यापित मददगार पारदर्शी दरों पर उपलब्ध हैं। अपना शहर या कॉलोनी बदलकर लाइव उपलब्धता देखें या अन्य शहरों में लॉन्च अलर्ट पाएं।`
-                    : `Verified helpers are active in ${cleanLocation} with fixed rate cards and 0% helper commission. Switch localities below to check live coverage or join the waitlist for upcoming cities.`
+                    ? `${cleanLocation} में आधार-सत्यापित मददगार पारदर्शी दरों पर उपलब्ध हैं। ऊपर हेडर से किसी भी शहर या कॉलोनी की उपलब्धता देखें और बुकिंग के बाद अपनी समीक्षा साझा करें।`
+                    : `Verified helpers are active in ${cleanLocation} with fixed rate cards and 0% helper commission. Change your city or locality anytime from the top header location selector.`
                   : isHi
-                  ? `${cleanLocation} में मददगार ऑनबोर्ड किए जा रहे हैं। नीचे से सक्रिय क्षेत्रों (जैसे देवरिया की कॉलोनियां) पर स्विच करें या ${cleanLocation} के लिए लॉन्च अलर्ट पाएं।`
-                  : `Helpers are currently onboarding in ${cleanLocation}. Switch to an active neighbourhood below or tap Notify Me to request early launch priority in ${cleanLocation}.`}
+                  ? `${cleanLocation} में मददगार ऑनबोर्ड किए जा रहे हैं। लॉन्च अलर्ट पाने के लिए Notify Me दबाएं या ऊपर हेडर से किसी अन्य सक्रिय क्षेत्र को चुनें।`
+                  : `Helpers are currently onboarding in ${cleanLocation}. Tap Notify Me to get alerted when services go live here, or switch areas from the top header location selector.`}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
-                {['Raghav Nagar', 'Civil Lines', 'Bhatwaliya', 'Kasia Road'].map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => handleSelectHeroLocation(loc)}
-                    className={`rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors ${
-                      cleanLocation.toLowerCase() === loc.toLowerCase()
-                        ? 'bg-emerald-600 text-white border-emerald-700 font-bold'
-                        : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400'
-                    }`}
-                  >
-                    📍 {loc}
-                  </button>
-                ))}
-                {['Gorakhpur (Coming Soon)', 'Lucknow (Coming Soon)', 'Varanasi (Coming Soon)'].map((expCity) => {
-                  const shortName = expCity.replace(' (Coming Soon)', '');
-                  return (
-                    <button
-                      key={expCity}
-                      type="button"
-                      onClick={() => handleSelectHeroLocation(expCity)}
-                      className={`rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors ${
-                        cleanLocation.toLowerCase() === shortName.toLowerCase()
-                          ? 'bg-amber-600 text-white border-amber-700 font-bold'
-                          : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100'
-                      }`}
-                    >
-                      🚀 {shortName}
-                    </button>
-                  );
-                })}
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
+                  ✓ Aadhaar-Verified Helpers
+                </span>
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
+                  ✓ Upfront Fixed Rate Cards
+                </span>
+                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
+                  ✓ 48-Hour Re-work Support
+                </span>
               </div>
             </div>
 
@@ -1307,14 +1157,11 @@ export default function Homepage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setHeroLocOpen(true);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => setView('bookings')}
                 className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-2.5 px-4 min-h-[44px] text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <Search className="h-3.5 w-3.5 text-brand-700" />
-                <span>{isHi ? 'कोई अन्य शहर खोजें' : 'Check Another City / Area'}</span>
+                <Star className="h-3.5 w-3.5 text-amber-500" />
+                <span>{isHi ? 'बुकिंग के बाद समीक्षा दें' : 'Rate After Your Booking'}</span>
               </button>
             </div>
           </div>
