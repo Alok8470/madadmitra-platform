@@ -48,7 +48,7 @@ const OFFER_BANNERS = [
     icon: '🎉',
     label: 'LAUNCH OFFER',
     title: 'First Booking Free Platform Fee',
-    subtitle: 'Use code MADADDO — ₹0 Booking Fee on your first Deoria booking (once per account)',
+    subtitle: 'Use code MADADDO — ₹0 Booking Fee on your first booking (once per account)',
     cta: 'Apply MADADDO',
     accent: 'bg-white/20',
     textAccent: 'text-white',
@@ -59,7 +59,7 @@ const OFFER_BANNERS = [
     id: 'b2',
     bg: 'from-emerald-600 via-teal-600 to-cyan-700',
     icon: '✨',
-    label: 'LIVE IN DEORIA',
+    label: 'LIVE NOW',
     title: 'House Maid & Cleaning from ₹119',
     subtitle: 'Daily sweeping, mopping, utensil wash & kitchen clean • Pay helper after work',
     cta: 'Book Maid Now',
@@ -74,7 +74,7 @@ const OFFER_BANNERS = [
     icon: '⚡',
     label: 'PRIORITY',
     title: 'Priority Maid Dispatch',
-    subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
+    subtitle: 'House Maid & Cleaning (+₹30 priority fee) in active areas • More categories launching soon',
     cta: 'Request Now',
     accent: 'bg-white/20',
     textAccent: 'text-white',
@@ -771,7 +771,7 @@ export default function Homepage() {
                 <div className="self-start z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-white px-4 py-2.5 shadow-xl">
                   <p className="text-xs font-black text-slate-950">⚡ Fast local response</p>
                   <p className="text-[11px] font-semibold text-slate-600">
-                    Checking helpers in {cleanLocation}
+                    Serving active local neighbourhoods
                   </p>
                 </div>
               </div>
@@ -783,7 +783,7 @@ export default function Homepage() {
 
       {/* ════════════════ OFFER BANNER CAROUSEL ════════════════ */}
       <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
-        <h2 className="sr-only">{isHi ? 'प्रमुख ऑफ़र और योजनाएं' : 'Featured Deoria Offers'}</h2>
+        <h2 className="sr-only">{isHi ? 'प्रमुख ऑफ़र और योजनाएं' : 'Featured Service Offers'}</h2>
         <div className="relative w-full min-w-0">
 
           {/* ── Slides track ── Horizontal scroll-snap container with full-width non-bleeding slides */}
@@ -1055,13 +1055,13 @@ export default function Homepage() {
                     </h3>
                     <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
                       {isHi
-                        ? 'अपनी कॉलोनी व ज़रूरत बताएं — हम देवरिया में प्राथमिकता से लॉन्च करेंगे।'
-                        : 'Tell us which category you want next in your Deoria colony.'}
+                        ? `${cleanLocation} में अपनी ज़रूरत बताएं — हम प्राथमिकता से नई सेवाएं शुरू करेंगे।`
+                        : `Tell us which category you want next in ${cleanLocation}.`}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-slate-700">
-                      {isHi ? 'देवरिया प्राथमिकता सूची' : 'Deoria launch waitlist'}
+                      {isHi ? 'शहर प्राथमिकता सूची' : `${cleanLocation} waitlist`}
                     </span>
                     <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                       Request Now →
@@ -1176,10 +1176,10 @@ export default function Homepage() {
             {[
               {
                 step: '1',
-                title: isHi ? 'सेवा और देवरिया कॉलोनी + लैंडमार्क चुनें' : 'Choose service & Deoria area + landmark',
+                title: isHi ? 'सेवा, शहर/कॉलोनी व लैंडमार्क चुनें' : 'Choose service, locality & landmark',
                 desc: isHi
-                  ? 'ज़रूरी काम चुनें, अपनी देवरिया कॉलोनी चुनें और पास का लैंडमार्क दर्ज करें ताकि नज़दीकी मददगार दूरी देख सकें।'
-                  : 'Pick your task from the fixed rate card, select your Deoria colony, and add your house landmark so nearby helpers see distance.',
+                  ? 'ज़रूरी काम चुनें, अपना शहर या कॉलोनी चुनें और पास का लैंडमार्क दर्ज करें ताकि नज़दीकी मददगार दूरी देख सकें।'
+                  : 'Pick your task from the fixed rate card, choose your city or locality, and add a landmark so nearby helpers see distance.',
               },
               {
                 step: '2',
@@ -1193,7 +1193,7 @@ export default function Homepage() {
                 title: isHi ? 'मददगार स्वीकार करता है और विवरण अनलॉक होते हैं' : 'Helper accepts & details unlock',
                 desc: isHi
                   ? 'आधार-सत्यापित मददगार के स्वीकार करते ही फोन नंबर, लैंडमार्क व स्टार्ट/एंड OTP अनलॉक हो जाते हैं।'
-                  : 'Once an Aadhaar-verified Deoria helper accepts, verified phone/address details and Start/End OTP security codes unlock cleanly.',
+                  : 'Once an Aadhaar-verified local helper accepts, verified phone/address details and Start/End OTP security codes unlock cleanly.',
               },
             ].map((item) => (
               <div
@@ -1220,30 +1220,63 @@ export default function Homepage() {
       {/* ════════════════ HOW MADADMITRA WORKS DIFFERENTLY ════════════════ */}
       <UrbanCompanyComparison />
 
-      {/* ════════════════ DEORIA EARLY LAUNCH NEIGHBOURHOOD CARD ════════════════ */}
+      {/* ════════════════ ACTIVE & EXPANDING NEIGHBOURHOODS BANNER ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-4 w-full min-w-0">
         <div className="rounded-3xl border border-brand-200/80 bg-gradient-to-br from-brand-50 via-white to-emerald-50/60 p-5 sm:p-8 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 text-brand-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
                 <MapPin className="h-3 w-3 text-brand-600" />
-                {isHi ? 'देवरिया अर्ली लॉन्च • अपनों के लिए' : 'Deoria Early Launch • Built for Our Neighbours'}
+                {isHi
+                  ? `सक्रिय और विस्तारशील क्षेत्र • ${cleanLocation}`
+                  : `Active & Expanding Across Cities • ${cleanLocation}`}
               </span>
               <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900 mt-2.5 leading-snug">
                 {isHi
-                  ? 'राघव नगर, सिविल लाइंस और भटवलिया से देवरिया के घरों के लिए शुरू'
-                  : 'Serving Early Households in Deoria — Starting with Our Own Neighbours'}
+                  ? 'आपके शहर और कॉलोनी में भरोसेमंद घरेलू सेवाएं'
+                  : 'Trusted Home Services in Your Neighbourhood'}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                {isHi
-                  ? 'हम देवरिया (राघव नगर, सिविल लाइंस, भटवलिया व आसपास की कॉलोनियों) में आधार-सत्यापित मददगारों को पारदर्शी दरों पर जोड़ रहे हैं। पहली सेवा बुक करें और बुकिंग के बाद अपनी वास्तविक समीक्षा साझा करें।'
-                  : 'We are launching across Raghav Nagar, Civil Lines, Bhatwaliya, and nearby Deoria colonies with fixed rate cards and Aadhaar-verified local helpers. Book a service and share verified post-booking feedback in My Bookings to help neighbours hire with confidence.'}
+                {areaAvailability.isAvailable
+                  ? isHi
+                    ? `${cleanLocation} में आधार-सत्यापित मददगार पारदर्शी दरों पर उपलब्ध हैं। अपना शहर या कॉलोनी बदलकर लाइव उपलब्धता देखें या अन्य शहरों में लॉन्च अलर्ट पाएं।`
+                    : `Verified helpers are active in ${cleanLocation} with fixed rate cards and 0% helper commission. Switch localities below to check live coverage or join the waitlist for upcoming cities.`
+                  : isHi
+                  ? `${cleanLocation} में मददगार ऑनबोर्ड किए जा रहे हैं। नीचे से सक्रिय क्षेत्रों (जैसे देवरिया की कॉलोनियां) पर स्विच करें या ${cleanLocation} के लिए लॉन्च अलर्ट पाएं।`
+                  : `Helpers are currently onboarding in ${cleanLocation}. Switch to an active neighbourhood below or tap Notify Me to request early launch priority in ${cleanLocation}.`}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600">
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Raghav Nagar</span>
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Civil Lines</span>
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Bhatwaliya</span>
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">📍 Subhash Chowk &amp; nearby colonies</span>
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
+                {['Raghav Nagar', 'Civil Lines', 'Bhatwaliya', 'Kasia Road'].map((loc) => (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => handleSelectHeroLocation(loc)}
+                    className={`rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors ${
+                      cleanLocation.toLowerCase() === loc.toLowerCase()
+                        ? 'bg-emerald-600 text-white border-emerald-700 font-bold'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400'
+                    }`}
+                  >
+                    📍 {loc}
+                  </button>
+                ))}
+                {['Gorakhpur (Coming Soon)', 'Lucknow (Coming Soon)', 'Varanasi (Coming Soon)'].map((expCity) => {
+                  const shortName = expCity.replace(' (Coming Soon)', '');
+                  return (
+                    <button
+                      key={expCity}
+                      type="button"
+                      onClick={() => handleSelectHeroLocation(expCity)}
+                      className={`rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors ${
+                        cleanLocation.toLowerCase() === shortName.toLowerCase()
+                          ? 'bg-amber-600 text-white border-amber-700 font-bold'
+                          : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100'
+                      }`}
+                    >
+                      🚀 {shortName}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1251,50 +1284,66 @@ export default function Homepage() {
               <button
                 type="button"
                 onClick={() => {
-                  const el = document.getElementById('services');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  if (areaAvailability.isAvailable) {
+                    const el = document.getElementById('services');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  } else {
+                    setNotifyTargetService(null);
+                    setNotifyModalOpen(true);
+                  }
                 }}
-                className="btn-primary py-3 px-5 text-xs sm:text-sm font-bold rounded-xl shadow-soft inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="btn-primary py-3 px-5 min-h-[44px] text-xs sm:text-sm font-bold rounded-xl shadow-soft inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <span>{isHi ? 'देवरिया में सेवा बुक करें' : 'Try a Service in Deoria'}</span>
+                <span>
+                  {areaAvailability.isAvailable
+                    ? isHi
+                      ? `${cleanLocation} में सेवाएं देखें`
+                      : `Explore Services in ${cleanLocation}`
+                    : isHi
+                    ? `${cleanLocation} के लिए सूचित करें`
+                    : `Notify Me in ${cleanLocation}`}
+                </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                onClick={() => setView('bookings')}
-                className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-2.5 px-4 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                onClick={() => {
+                  setHeroLocOpen(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-2.5 px-4 min-h-[44px] text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <Star className="h-3.5 w-3.5 text-amber-500" />
-                <span>{isHi ? 'बुकिंग के बाद समीक्षा दें' : 'Rate After Your Booking'}</span>
+                <Search className="h-3.5 w-3.5 text-brand-700" />
+                <span>{isHi ? 'कोई अन्य शहर खोजें' : 'Check Another City / Area'}</span>
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ════════════════ JOIN AS A PARTNER (DEORIA HELPERS CTA) ════════════════ */}
+      {/* ════════════════ JOIN AS A PARTNER (MULTI-CITY HELPERS CTA) ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
         <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 p-6 sm:p-9 text-white shadow-elevated border border-slate-800">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
                 <Briefcase className="h-3.5 w-3.5" />
-                {isHi ? 'देवरिया पार्टनर भर्ती • 0% कमीशन' : 'Join as a Partner • 0% Commission'}
+                {isHi ? 'पार्टनर बनें • 0% कमीशन' : 'Join as a Partner • 0% Commission'}
               </span>
               <h2 className="font-display text-xl sm:text-3xl font-black text-white mt-3 leading-tight">
                 {isHi
-                  ? 'देवरिया की मेड, कुक, क्लीनर, प्लंबर और इलेक्ट्रीशियन — 100% कमाई खुद रखें'
-                  : 'Deoria Maids, Cooks, Cleaners, Plumbers & Electricians — Keep 100% of Your Earnings'}
+                  ? 'मेड, कुक, क्लीनर और होम हेल्पर्स — 100% कमाई खुद रखें'
+                  : 'Maids, Cooks, Cleaners & Home Helpers — Keep 100% of Your Earnings'}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
                 {isHi
-                  ? 'मददमित्र पर कोई कमीशन कटौती नहीं है। राघव नगर, सिविल लाइंस, भटवलिया और पूरे देवरिया के परिवारों से सीधे स्थानीय काम पाएं।'
-                  : 'Zero commission cuts on your hard work. Get verified household jobs across Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, and all Deoria colonies directly to your phone.'}
+                  ? 'मददमित्र पर कोई कमीशन कटौती नहीं है। किसी भी शहर या कॉलोनी से जुड़ें और अपने मोबाइल पर सीधे परिवारों से स्थानीय काम पाएं।'
+                  : 'Zero commission cuts on your hard work. Register from any city or locality to get verified household jobs directly to your phone.'}
               </p>
               <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-slate-200">
                 <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ 0% Commission on Labor</span>
                 <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Direct Cash / UPI Payout</span>
-                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Local Deoria Demand</span>
+                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Any City &amp; Locality Onboarding</span>
               </div>
             </div>
 
@@ -1328,17 +1377,17 @@ export default function Homepage() {
               {isHi ? 'अक्सर पूछे जाने वाले प्रश्न' : 'Quick Answers'}
             </span>
             <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900">
-              {isHi ? 'देवरिया ग्राहकों के मुख्य सवाल (FAQ)' : 'Frequently Asked Questions'}
+              {isHi ? 'ग्राहकों के मुख्य सवाल (FAQ)' : 'Frequently Asked Questions'}
             </h2>
           </div>
 
           <div className="max-w-3xl mx-auto divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden bg-white">
             {[
               {
-                q: isHi ? 'मदद मित्र देवरिया के किन क्षेत्रों में उपलब्ध है?' : 'Which areas of Deoria does MadadMitra cover?',
+                q: isHi ? 'मदद मित्र किन शहरों और क्षेत्रों में उपलब्ध है?' : 'Which cities and areas does MadadMitra cover?',
                 a: isHi
-                  ? 'हम राघव नगर, भटवलिया, सिविल लाइंस, सुभाष चौक, कसया रोड, मालवीय रोड, स्टेशन रोड, साकेत नगर, देवरिया खास, रामनाथ देवरिया और न्यू कॉलोनी में सेवा दे रहे हैं। अभी घरेलू सफाई (House Maid & Cleaning) लाइव है और अन्य सेवाएं जल्द आ रही हैं।'
-                  : 'We cover Raghav Nagar, Bhatwaliya, Civil Lines, Subhash Chowk, Kasia Road, Malviya Road, Station Road, Saket Nagar, Deoria Khas, Ramnath Deoria, New Colony, and nearby colonies. House Maid & Cleaning is live today, while other categories are onboarding via our waitlist.',
+                  ? `मदद मित्र शहर-दर-शहर विस्तार कर रहा है। अभी देवरिया (राघव नगर, सिविल लाइंस, भटवलिया, कसया रोड, सुभाष चौक, स्टेशन रोड व आसपास की कॉलोनियों) में सेवाएं सक्रिय हैं, जबकि अन्य शहरों और क्षेत्रों में वेटलिस्ट से जुड़कर लॉन्च अलर्ट पाया जा सकता है। आपका वर्तमान क्षेत्र: ${cleanLocation}।`
+                  : `MadadMitra launches city by city, starting with active neighbourhoods in Deoria (Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, Subhash Chowk, Station Road, Deoria Khas) and expanding to Gorakhpur, Lucknow, Varanasi, and other searched cities. Select your area above to check live availability or join the waitlist for ${cleanLocation}.`,
               },
               {
                 q: isHi ? '0% हेल्पर कमीशन और सीधा भुगतान कैसे काम करता है?' : 'How do 0% helper commission and direct payments work?',
@@ -1349,14 +1398,14 @@ export default function Homepage() {
               {
                 q: isHi ? '48-घंटे की री-वर्क गारंटी क्या है?' : 'How does 48-hour re-work coordination work?',
                 a: isHi
-                  ? 'यदि काम पूरा होने के 48 घंटों के भीतर उसी काम से जुड़ी कोई कमी रह जाती है या समस्या दोबारा आती है, तो My Bookings या देवरिया WhatsApp सहायता पर बताएं — हम बिना अतिरिक्त बुकिंग शुल्क के री-वर्क समन्वय कराएंगे।'
-                  : 'If an issue from the completed service recurs or was missed within 48 hours, report it via My Bookings or our Deoria WhatsApp Support Desk. We coordinate with your helper to resolve the job at no extra booking fee.',
+                  ? 'यदि काम पूरा होने के 48 घंटों के भीतर उसी काम से जुड़ी कोई कमी रह जाती है या समस्या दोबारा आती है, तो My Bookings या सपोर्ट हेल्प डेस्क पर बताएं — हम बिना अतिरिक्त बुकिंग शुल्क के री-वर्क समन्वय कराएंगे।'
+                  : 'If an issue from the completed service recurs or was missed within 48 hours, report it via My Bookings or our Support Help Desk. We coordinate with your helper to resolve the job at no extra booking fee.',
               },
               {
                 q: isHi ? 'बुकिंग रद्द करने और रिफंड का नियम क्या है?' : 'What is the cancellation and refund policy?',
                 a: isHi
-                  ? 'यदि देवरिया में कोई मददगार असाइन नहीं हो पाता या असाइन किया गया मददगार समय पर नहीं पहुंचता, तो आप ₹29–₹199 बुकिंग शुल्क का पूरा रिफंड या निःशुल्क री-शेड्यूल ले सकते हैं। मददगार के घर पहुंचने और OTP से काम शुरू होने के बाद बुकिंग शुल्क रिफंड नहीं होता।'
-                  : 'If no verified helper can be assigned in your Deoria colony or the assigned helper fails to arrive, you may request a full refund of the paid booking fee or free rescheduling via WhatsApp Support. Once the helper arrives and starts work with OTP verification, the booking fee is non-refundable.',
+                  ? 'यदि आपके चुने हुए क्षेत्र में कोई मददगार असाइन नहीं हो पाता या असाइन किया गया मददगार समय पर नहीं पहुंचता, तो आप ₹29–₹199 बुकिंग शुल्क का पूरा रिफंड या निःशुल्क री-शेड्यूल ले सकते हैं। मददगार के घर पहुंचने और OTP से काम शुरू होने के बाद बुकिंग शुल्क रिफंड नहीं होता।'
+                  : 'If no verified helper can be assigned in your selected area or the assigned helper fails to arrive, you may request a full refund of the paid booking fee or free rescheduling via Support. Once the helper arrives and starts work with OTP verification, the booking fee is non-refundable.',
               },
             ].map((faq, idx) => {
               const isOpen = openFaqIdx === idx;

@@ -68,7 +68,7 @@ export const UrbanCompanyComparison: React.FC = () => {
         <div className="text-center max-w-2xl mx-auto">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-brand-700 border border-brand-200/80 mb-2">
             <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
-            <span>{isHi ? 'देवरिया के लिए सरल मॉडल' : 'Simple & Transparent'}</span>
+            <span>{isHi ? 'सरल और पारदर्शी मॉडल' : 'Simple & Transparent'}</span>
           </span>
           <h2 className="font-display text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
             {isHi ? 'मदद मित्र कैसे अलग काम करता है' : 'How MadadMitra Works Differently'}
@@ -76,7 +76,7 @@ export const UrbanCompanyComparison: React.FC = () => {
           <p className="mt-1.5 text-xs sm:text-sm text-slate-600">
             {isHi
               ? 'ग्राहक के लिए स्पष्ट दरें और मददगार के लिए पूरा सम्मान व 0% कमीशन।'
-              : 'Clear upfront rate cards for Deoria households and 0% commission for local helpers.'}
+              : 'Clear upfront rate cards for households and 0% commission for local helpers.'}
           </p>
         </div>
 
