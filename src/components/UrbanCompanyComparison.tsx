@@ -73,7 +73,7 @@ export const UrbanCompanyComparison: React.FC = () => {
           <h2 className="font-display text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
             {isHi ? 'मदद मित्र कैसे अलग काम करता है' : 'How MadadMitra Works Differently'}
           </h2>
-          <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-600">
             {isHi
               ? 'ग्राहक के लिए स्पष्ट दरें और मददगार के लिए पूरा सम्मान व 0% कमीशन।'
               : 'Clear upfront rate cards for Deoria households and 0% commission for local helpers.'}
@@ -116,10 +116,10 @@ export const UrbanCompanyComparison: React.FC = () => {
 
                 {/* vs Typical Alternative */}
                 <div className="md:col-span-4 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
                     {isHi ? 'बनाम अन्य विकल्प' : 'vs. Usual Alternatives'}
                   </span>
-                  <p className="text-xs text-slate-600 font-medium leading-snug mt-0.5 break-words">
+                  <p className="text-xs text-slate-700 font-medium leading-snug mt-0.5 break-words">
                     {row.versus}
                   </p>
                 </div>
@@ -130,7 +130,7 @@ export const UrbanCompanyComparison: React.FC = () => {
 
         {/* Bottom CTA Strip */}
         <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             {isHi
               ? 'हर मददगार आधार-सत्यापित है और सेवा के 48 घंटे के भीतर री-वर्क सहायता उपलब्ध है।'
               : 'Every helper is Aadhaar-verified, with 48-Hour Re-work Guarantee and pay after work.'}

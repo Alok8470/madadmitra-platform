@@ -68,7 +68,7 @@ const OFFER_BANNERS = [
   },
   {
     id: 'b3',
-    bg: 'from-amber-500 via-orange-500 to-rose-500',
+    bg: 'from-amber-700 via-orange-700 to-rose-700',
     icon: '⚡',
     label: 'PRIORITY',
     title: 'Priority Maid Dispatch',
@@ -405,7 +405,7 @@ export default function Homepage() {
     <div className="w-full max-w-full overflow-x-hidden bg-slate-50 pb-6">
 
       {/* ════════════════════════ HERO ════════════════════════ */}
-      <section className="relative w-full max-w-full bg-gradient-to-br from-brand-800 via-brand-700 to-indigo-900 text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+      <section className="relative w-full max-w-full bg-gradient-to-br from-brand-900 via-brand-800 to-indigo-950 text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
         {/* Dot-grid texture */}
         <div
           className="absolute inset-0 opacity-[0.08] pointer-events-none"
@@ -434,7 +434,7 @@ export default function Homepage() {
               <h1 className="font-display text-[1.65rem] sm:text-4xl lg:text-5xl font-black leading-[1.12] tracking-tight text-white text-balance pr-2">
                 {isHi ? 'घर के लिए भरोसेमंद\nमददगार खोजें' : 'Find Trusted Helpers\nfor Your Home'}
               </h1>
-              <p className="mt-2.5 text-sm sm:text-base text-white/90 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
+              <p className="mt-2.5 text-sm sm:text-base text-slate-100 leading-relaxed max-w-sm sm:max-w-md font-normal pr-2">
                 {isHi
                   ? 'आधार-सत्यापित मददगार — ₹119 से सेवाएं शुरू; बुकिंग शुल्क ₹29 से (₹29–₹199 टियर) और सेवा शुल्क सीधे मददगार को दें।'
                   : 'Book Aadhaar-verified helpers in Deoria — services starting from ₹119; booking fee from ₹29 (₹29–₹199 tiered, pay helper directly).'}
@@ -444,13 +444,13 @@ export default function Homepage() {
               <div className="mt-5 sm:mt-7 rounded-2xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-200/60 w-full max-w-lg min-w-0">
                 {/* Location Row */}
                 <div className="flex items-center gap-2 px-1 mb-2">
-                  <MapPin className="h-3.5 w-3.5 text-brand-500 shrink-0" />
-                  <span className="text-[11px] font-semibold text-slate-500 truncate min-w-0">
+                  <MapPin className="h-3.5 w-3.5 text-brand-700 shrink-0" />
+                  <span className="text-[11px] font-semibold text-slate-700 truncate min-w-0">
                     {cleanLocation}
                   </span>
                   {areaAvailability.isAvailable ? (
-                    <span className="ml-auto text-[10px] font-bold text-emerald-600 flex items-center gap-1 shrink-0">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+                    <span className="ml-auto text-[10px] font-bold text-emerald-700 flex items-center gap-1 shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 inline-block animate-pulse" />
                       {isHi ? 'लाइव सेवा' : 'Live Service'}
                     </span>
                   ) : (
@@ -460,9 +460,9 @@ export default function Homepage() {
                         setNotifyTargetService(null);
                         setNotifyModalOpen(true);
                       }}
-                      className="ml-auto text-[10px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                      className="ml-auto text-[10px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                     >
-                      <Sparkles className="h-3 w-3 text-amber-600" />
+                      <Sparkles className="h-3 w-3 text-amber-700" />
                       <span>{isHi ? 'जल्द आ रहा है • सूचित करें' : 'Coming Soon • Notify Me'}</span>
                     </button>
                   )}
@@ -471,18 +471,18 @@ export default function Homepage() {
                 {/* Search Input Row */}
                 <div className="flex gap-2 min-w-0">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                       placeholder={isHi ? 'रसोइया, सफाईकर्मी, इलेक्ट्रीशियन...' : 'Search cook, maid, electrician...'}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition min-w-0"
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-600 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 transition min-w-0"
                     />
                   </div>
                   <button
                     onClick={handleSearch}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white px-4 py-3 text-sm font-bold shadow-md transition-all"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 active:scale-95 text-white px-4 py-3 text-sm font-bold shadow-md transition-all"
                   >
                     <Search className="h-4 w-4" />
                     <span className="hidden xs:inline">{isHi ? 'खोजें' : 'Search'}</span>
@@ -491,7 +491,7 @@ export default function Homepage() {
 
                 {/* Suggested Chips */}
                 <div className="mt-2.5 flex flex-wrap gap-1.5 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-400 self-center shrink-0">
+                  <span className="text-[10px] font-bold text-slate-600 self-center shrink-0">
                     {isHi ? 'सुझाव:' : 'Try:'}
                   </span>
                   {CHIPS.map((chip) => {
@@ -662,6 +662,7 @@ export default function Homepage() {
 
       {/* ════════════════ OFFER BANNER CAROUSEL ════════════════ */}
       <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
+        <h2 className="sr-only">{isHi ? 'प्रमुख ऑफ़र और योजनाएं' : 'Featured Deoria Offers'}</h2>
         <div className="relative w-full min-w-0">
 
           {/* ── Slides track ── Horizontal scroll-snap container with full-width non-bleeding slides */}
@@ -690,14 +691,14 @@ export default function Homepage() {
                 {/* Inner content — px-11/sm:px-14 prevents arrow overlap or left-edge clipping */}
                 <div className="relative z-10 flex items-center justify-between gap-3 px-11 sm:px-14 py-4 sm:py-6 min-w-0 w-full box-border">
                   <div className="min-w-0 flex-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/35 border border-white/25 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
                       <span className="shrink-0">{b.icon}</span>
                       <span className="truncate">{b.label}</span>
                     </div>
                     <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
                       {b.title}
                     </h3>
-                    <p className="mt-1 text-[11px] sm:text-xs text-white/90 leading-relaxed max-w-md break-words">
+                    <p className="mt-1 text-[11px] sm:text-xs text-white leading-relaxed max-w-md break-words">
                       {b.subtitle}
                     </p>
                     <button
@@ -808,7 +809,7 @@ export default function Homepage() {
                       {isHi ? 'आज बुक करने के लिए उपलब्ध सेवा' : 'Book Today in Deoria'}
                     </h2>
                   </div>
-                  <span className="text-xs font-bold text-slate-500">
+                  <span className="text-xs font-bold text-slate-700">
                     {isHi ? '₹119 से सेवाएं • ₹29 से बुकिंग शुल्क' : 'Services starting from ₹119 • Booking fee from ₹29'}
                   </span>
                 </div>
@@ -855,7 +856,7 @@ export default function Homepage() {
 
                         <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-emerald-200/70 lg:pl-6 shrink-0">
                           <div className="lg:text-right">
-                            <p className="text-[11px] uppercase font-bold text-slate-500">
+                            <p className="text-[11px] uppercase font-bold text-slate-700">
                               {isHi ? 'शुरुआती दर' : 'Services starting from'}
                             </p>
                             <p className="font-display text-2xl sm:text-3xl font-black text-emerald-800 leading-tight">
@@ -912,11 +913,11 @@ export default function Homepage() {
                             <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700">
                               {s.title}
                             </h3>
-                            <p className="mt-1 text-xs text-slate-500 line-clamp-2">{s.description}</p>
+                            <p className="mt-1 text-xs text-slate-600 line-clamp-2">{s.description}</p>
                           </div>
                           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
                             <div>
-                              <span className="text-[10px] uppercase font-bold text-slate-400 block">From</span>
+                              <span className="text-[10px] uppercase font-bold text-slate-600 block">From</span>
                               <span className="font-extrabold text-brand-700 text-sm">₹{s.startingPrice}</span>
                             </div>
                             <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5">
@@ -942,7 +943,7 @@ export default function Homepage() {
                   <h2 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
                     {isHi ? 'आने वाली सेवा श्रेणियां' : 'Upcoming Categories in Deoria'}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {isHi
                       ? 'इन सेवाओं के लाइव होते ही SMS पाने के लिए किसी भी कार्ड पर टैप करें।'
                       : 'Onboarding Aadhaar-verified partners now — tap any category to get notified as soon as it goes live.'}
@@ -990,15 +991,15 @@ export default function Homepage() {
                         <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-amber-900 transition-colors leading-snug break-words">
                           {s.title}
                         </h3>
-                        <p className="mt-1 text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                        <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 leading-relaxed">
                           {s.description}
                         </p>
                       </div>
                       <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-slate-500 leading-tight">
+                        <span className="text-[11px] font-semibold text-slate-700 leading-tight">
                           {isHi ? 'लॉन्च पर दरें घोषित' : 'Pricing announced at launch'}
                         </span>
-                        <span className="text-[11px] sm:text-xs font-bold text-amber-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                        <span className="text-[11px] sm:text-xs font-bold text-amber-800 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                           Notify Me 🔔
                         </span>
                       </div>
@@ -1035,7 +1036,7 @@ export default function Homepage() {
                       </p>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-500">
+                      <span className="text-[11px] font-semibold text-slate-700">
                         {isHi ? 'देवरिया प्राथमिकता सूची' : 'Deoria launch waitlist'}
                       </span>
                       <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
@@ -1063,11 +1064,11 @@ export default function Homepage() {
                   <Sparkles className="h-3 w-3 text-amber-700" />
                   <span>Coming Soon in {cleanLocation}</span>
                 </div>
-                <h3 className="font-display font-black text-slate-950 text-base sm:text-xl">
+                <h2 className="font-display font-black text-slate-950 text-base sm:text-xl">
                   {isHi
                     ? `${cleanLocation} में मददमित्र सेवा जल्द शुरू हो रही है!`
                     : `MadadMitra is Launching Soon in ${cleanLocation}!`}
-                </h3>
+                </h2>
                 <p className="mt-1 text-xs sm:text-sm text-slate-700 leading-relaxed max-w-2xl">
                   {isHi
                     ? `हम ${cleanLocation} में आधार-सत्यापित स्थानीय साथियों को जोड़ रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको सूचना मिल सके।`
@@ -1124,7 +1125,7 @@ export default function Homepage() {
                   <Icon className={`h-5 w-5 ${g.color}`} />
                 </div>
                 <h3 className="font-bold text-slate-900 text-xs sm:text-sm leading-snug">{g.title}</h3>
-                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-500 leading-relaxed">{g.desc}</p>
+                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-600 leading-relaxed">{g.desc}</p>
                 {g.icon === BadgeCheck && (
                   <div className="mt-2">
                     <AadhaarVerifyExplainer isHi={isHi} />
@@ -1262,7 +1263,7 @@ export default function Homepage() {
                   ? 'देवरिया की मेड, कुक, क्लीनर, प्लंबर और इलेक्ट्रीशियन — 100% कमाई खुद रखें'
                   : 'Deoria Maids, Cooks, Cleaners, Plumbers & Electricians — Keep 100% of Your Earnings'}
               </h2>
-              <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
                 {isHi
                   ? 'मददमित्र पर कोई कमीशन कटौती नहीं है। राघव नगर, सिविल लाइंस, भटवलिया और पूरे देवरिया के परिवारों से सीधे स्थानीय काम पाएं।'
                   : 'Zero commission cuts on your hard work. Get verified household jobs across Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, and all Deoria colonies directly to your phone.'}
@@ -1350,7 +1351,7 @@ export default function Homepage() {
                     {isOpen ? (
                       <ChevronUp className="h-4 w-4 text-brand-600 shrink-0" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                      <ChevronDown className="h-4 w-4 text-slate-600 shrink-0" />
                     )}
                   </button>
                   {isOpen && (

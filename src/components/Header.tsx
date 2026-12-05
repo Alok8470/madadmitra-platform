@@ -250,7 +250,7 @@ export default function Header() {
               <div className="font-display text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900">
                 Madad<span className="text-brand-600">Mitra</span>
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden md:block">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 hidden md:block">
                 {language === 'hi' ? 'भरोसेमंद मददगार' : 'Trusted Helpers'}
               </div>
             </div>

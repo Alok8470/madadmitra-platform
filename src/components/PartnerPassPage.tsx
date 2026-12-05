@@ -208,14 +208,14 @@ export default function PartnerPassPage() {
                 >
                   {pass.badge}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{pass.validity}</span>
+                <span className="text-xs font-bold text-slate-600">{pass.validity}</span>
               </div>
 
               <div>
                 <h2 className="font-display text-xl font-black text-slate-900">{pass.title}</h2>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="font-display text-3xl font-black text-slate-950">₹{pass.price}</span>
-                  <span className="text-xs font-semibold text-slate-500">/ {pass.validity}</span>
+                  <span className="text-xs font-semibold text-slate-600">/ {pass.validity}</span>
                 </div>
                 <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-700">
                   <Zap className="h-3.5 w-3.5 text-amber-500" />

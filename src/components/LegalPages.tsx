@@ -45,7 +45,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
         >
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </button>
-        <span className="text-[11px] font-bold text-slate-500">
+        <span className="text-[11px] font-bold text-slate-600">
           MadadMitra • Deoria, Uttar Pradesh
         </span>
       </div>
@@ -85,7 +85,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
                   Privacy Policy
                 </h1>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-600 mt-1">
                   Applies to MadadMitra services in Deoria, Uttar Pradesh • Last updated December 2026
                 </p>
               </div>
@@ -155,7 +155,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
                   Terms of Service
                 </h1>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-600 mt-1">
                   Applies to Customers &amp; Service Partners of MadadMitra • Last updated December 2026
                 </p>
               </div>
@@ -227,7 +227,7 @@ export default function LegalPages({ activePolicy }: LegalPagesProps) {
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 mt-2">
                   Refund &amp; Re-work Policy
                 </h1>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-600 mt-1">
                   Applies to MadadMitra Booking Fees and Service Settlements • Last updated December 2026
                 </p>
               </div>

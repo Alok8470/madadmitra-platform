@@ -160,16 +160,16 @@ function Shell() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-center sm:text-left">
               <div className="space-y-0.5">
-                <p className="font-display text-sm font-bold text-slate-800">MadadMitra • Deoria</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="font-display text-sm font-bold text-slate-900">MadadMitra • Deoria</p>
+                <p className="text-[11px] text-slate-600">
                   Operated by Dugdheshwar Kushwaha / Sawn Bakers • Deoria (Maa Sharda Puri Nagar, Bhatwaliya, Deoria, UP - 274001)
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   Services starting from ₹119 • Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)
                 </p>
               </div>
 
-              <nav aria-label="Legal and policy links" className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-600">
+              <nav aria-label="Legal and policy links" className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-700">
                 <button
                   type="button"
                   onClick={() => {

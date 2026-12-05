@@ -36,10 +36,10 @@ export function AadhaarVerifyExplainer({
         }}
         title={explainerText}
         aria-expanded={open}
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
           dark
-            ? 'text-emerald-200 hover:text-white bg-white/10'
-            : 'text-brand-700 hover:text-brand-900 bg-brand-50/80 border border-brand-200/70'
+            ? 'text-emerald-100 hover:text-white bg-slate-950/70 border border-emerald-300/40'
+            : 'text-brand-800 hover:text-brand-950 bg-brand-50 border border-brand-200'
         }`}
       >
         <HelpCircle className="h-3 w-3 shrink-0" />
@@ -87,33 +87,33 @@ export function SupportContactCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-display text-xs sm:text-sm font-extrabold text-slate-900">{title}</p>
-          <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
-            <span className="inline-flex items-center gap-1 font-medium text-slate-600">
-              <Building2 className="h-3 w-3 text-slate-400 shrink-0" />
+          <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{subtitle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-700">
+            <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+              <Building2 className="h-3 w-3 text-slate-500 shrink-0" />
               <span>Operated by {SUPPORT_CONFIG.legalEntity} • Deoria</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-slate-500">
-              <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+            <span className="inline-flex items-center gap-1 text-slate-600">
+              <MapPin className="h-3 w-3 text-slate-500 shrink-0" />
               <span>{SUPPORT_CONFIG.registeredAddress}</span>
             </span>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-700">
             <a
               href={`tel:${SUPPORT_CONFIG.phoneDisplay.replace(/[^+\d]/g, '')}`}
               className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
             >
-              <Phone className="h-3 w-3 text-brand-600 shrink-0" />
+              <Phone className="h-3 w-3 text-brand-700 shrink-0" />
               <span>{SUPPORT_CONFIG.phoneDisplay}</span>
             </a>
             <a
               href={`mailto:${SUPPORT_CONFIG.email}`}
               className="inline-flex items-center gap-1 font-semibold hover:text-brand-700"
             >
-              <Mail className="h-3 w-3 text-brand-600 shrink-0" />
+              <Mail className="h-3 w-3 text-brand-700 shrink-0" />
               <span>{SUPPORT_CONFIG.email}</span>
             </a>
-            <span className="text-slate-400">• {SUPPORT_CONFIG.hours}</span>
+            <span className="text-slate-600">• {SUPPORT_CONFIG.hours}</span>
           </div>
         </div>
 

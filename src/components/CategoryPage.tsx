@@ -394,11 +394,11 @@ export default function CategoryPage() {
                 <Sparkles className="h-3 w-3 text-amber-700" />
                 <span>Coming Soon in {cleanArea}</span>
               </div>
-              <h3 className="font-display font-black text-slate-950 text-sm sm:text-base">
+              <h2 className="font-display font-black text-slate-950 text-sm sm:text-base">
                 {isHi
                   ? `${cleanArea} में ${categoryData.title} सेवा जल्द शुरू हो रही है!`
                   : `Verified ${categoryData.title}s are Launching Soon in ${cleanArea}!`}
-              </h3>
+              </h2>
               <p className="mt-0.5 text-xs text-slate-700 leading-relaxed max-w-xl">
                 {isHi
                   ? `वर्तमान में ${cleanArea} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। बुकिंग अस्थायी रूप से अक्षम है। सेवा शुरू होते ही अलर्ट पाने के लिए नीचे क्लिक करें।`
@@ -586,9 +586,9 @@ export default function CategoryPage() {
                         <h3 className="font-display font-extrabold text-slate-950 text-base">
                           {isHi ? adjustedSku.titleHi : adjustedSku.title}
                         </h3>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-600">
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-slate-400" />
+                            <Clock className="h-3.5 w-3.5 text-slate-500" />
                             {adjustedSku.timeEstimateMins} mins
                           </span>
                           <span>•</span>
@@ -598,7 +598,7 @@ export default function CategoryPage() {
 
                       <div className="text-right shrink-0">
                         {adjustedSku.originalPrice && (
-                          <span className="block text-[11px] text-slate-400 line-through font-bold">
+                          <span className="block text-[11px] text-slate-600 line-through font-bold">
                             ₹{adjustedSku.originalPrice}
                           </span>
                         )}
@@ -606,7 +606,7 @@ export default function CategoryPage() {
                           ₹{adjustedSku.displayPrice}
                         </span>
                         {adjustedSku.unitSuffix && (
-                          <span className="block text-[10px] text-slate-400 font-bold uppercase">
+                          <span className="block text-[10px] text-slate-600 font-bold uppercase">
                             {adjustedSku.unitSuffix}
                           </span>
                         )}
@@ -649,7 +649,7 @@ export default function CategoryPage() {
                               <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider text-rose-800">
                                 ✕ Excluded:
                               </span>
-                              <ul className="mt-1 space-y-0.5 text-slate-500 text-[11px]">
+                              <ul className="mt-1 space-y-0.5 text-slate-600 text-[11px]">
                                 {sku.excluded.map((exc, i) => (
                                   <li key={i}>• {exc}</li>
                                 ))}
@@ -663,7 +663,7 @@ export default function CategoryPage() {
 
                   {/* Add to Cart Control */}
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400 font-medium">
+                    <span className="text-[11px] text-slate-600 font-semibold">
                       {isRepairCategory ? 'Standard Fix' : 'Standard Service'}
                     </span>
                     {!areaAvailability.isAvailable ? (
@@ -820,8 +820,8 @@ export default function CategoryPage() {
                             <span>KYC Review In Progress</span>
                           </p>
                         )}
-                        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                          <Lock className="h-3 w-3 text-slate-400 shrink-0" />
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600 font-medium">
+                          <Lock className="h-3 w-3 text-slate-500 shrink-0" />
                           <span>Phone revealed on booking</span>
                         </div>
                       </div>
@@ -829,7 +829,7 @@ export default function CategoryPage() {
 
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                        <span className="text-[10px] text-slate-600 uppercase font-bold block">
                           Task Rate Card
                         </span>
                         <span className="font-extrabold text-slate-900 text-sm">From ₹{categoryData.startingPrice}</span>
@@ -838,7 +838,7 @@ export default function CategoryPage() {
                         <button
                           type="button"
                           onClick={() => handleViewProfile(w)}
-                          className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline px-1 py-1 cursor-pointer"
+                          className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline px-1 py-1 cursor-pointer"
                         >
                           Bio
                         </button>
@@ -898,8 +898,8 @@ export default function CategoryPage() {
                         <h3 className="font-display font-extrabold text-slate-950 text-base mt-1">
                           {isHi ? part.nameHi : part.name}
                         </h3>
-                        <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
-                          <Store className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <p className="text-[11px] text-slate-600 mt-1 flex items-center gap-1">
+                          <Store className="h-3.5 w-3.5 text-amber-700 shrink-0" />
                           <span>{part.hardwareStoreShop}</span>
                         </p>
                         <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
@@ -911,7 +911,7 @@ export default function CategoryPage() {
                         <span className="font-display text-2xl font-black text-slate-950">
                           ₹{part.mrp}
                         </span>
-                        <span className="block text-[10px] text-slate-400 uppercase font-bold">Store MRP</span>
+                        <span className="block text-[10px] text-slate-600 uppercase font-bold">Store MRP</span>
                       </div>
                     </div>
                   </div>

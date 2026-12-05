@@ -73,7 +73,7 @@ export default function PartnerJoinPage() {
             <h2 className="mt-1 font-display text-2xl font-extrabold text-slate-900">
               {isHi ? 'अपनी मासिक आय की गणना करें' : 'Calculate Your Monthly Income'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-600">
               {isHi
                 ? 'चुनें कि आप अपने शहर में प्रतिदिन कितने घरों में सेवा देना चाहते हैं'
                 : 'Select how many homes you want to work at daily in your city'}
@@ -108,15 +108,15 @@ export default function PartnerJoinPage() {
             onChange={(e) => setDailyHomes(Number(e.target.value))}
             className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-600"
           />
-          <div className="flex justify-between text-[11px] font-semibold text-slate-400 mt-2">
+          <div className="flex justify-between text-[11px] font-semibold text-slate-600 mt-2">
             <span>1 House (Part-time: ₹5,200)</span>
             <span>3 Houses (Regular: ₹15,600)</span>
             <span>6 Houses (Full-time: ₹31,200)</span>
           </div>
 
           {/* Realistic launch expectation note */}
-          <div className="mt-4 pt-3 border-t border-slate-200/80 flex items-start gap-2 text-slate-500 text-[11px] leading-relaxed">
-            <Info className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+          <div className="mt-4 pt-3 border-t border-slate-200/80 flex items-start gap-2 text-slate-600 text-[11px] leading-relaxed">
+            <Info className="h-3.5 w-3.5 text-slate-500 shrink-0 mt-0.5" />
             <p>
               {isHi
                 ? 'अनुमान पूर्ण क्षमता (उदा. 4 घर/दिन) पर आधारित हैं। देवरिया जैसे नए लॉन्च क्षेत्रों में बुकिंग धीरे-धीरे शुरू हो सकती है।'
