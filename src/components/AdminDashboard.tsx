@@ -44,6 +44,9 @@ import {
   Coins,
   Bell,
   ShieldAlert,
+  Eye,
+  EyeOff,
+  FlaskConical,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_LABELS, SERVICES, DEORIA_CUSTOMER_AREAS } from '../data/mockData';
@@ -61,7 +64,7 @@ import {
   type ServiceLaunchStatus,
 } from '../services/catalogConfigService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
-import { getLocalDateString, toTitleCase, normalizeUniqueAreas } from '../utils/formatters';
+import { getLocalDateString, toTitleCase, normalizeUniqueAreas, maskPhoneNumber } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
@@ -371,6 +374,8 @@ export default function AdminDashboard() {
   const [suspendReasonInput, setSuspendReasonInput] = useState<string>('');
   const [confirmDeleteAcknowledged, setConfirmDeleteAcknowledged] = useState<boolean>(false);
   const [forcingOfflineId, setForcingOfflineId] = useState<string | null>(null);
+  const [excludeTestInMetrics, setExcludeTestInMetrics] = useState<boolean>(true);
+  const [revealedPhoneMap, setRevealedPhoneMap] = useState<Record<string, boolean>>({});
   const [ledgerModalWorker, setLedgerModalWorker] = useState<Worker | null>(null);
   const [ledgerModalSummary, setLedgerModalSummary] = useState<TokenLedgerSummary | null>(null);
   const [ledgerModalLoading, setLedgerModalLoading] = useState<boolean>(false);
@@ -779,6 +784,19 @@ export default function AdminDashboard() {
   const completedBookings = bookings.filter((b) => b.status === 'completed');
   const cancelledBookings = bookings.filter((b) => b.status === 'cancelled');
 
+  // Test traffic isolation (KPIs & funnels exclude is_test rows when toggle is active, while Admin lists always keep test rows visible)
+  const testBookingsCount = bookings.filter((b) => Boolean(b.is_test)).length;
+  const testWorkersCount = workers.filter((w) => Boolean(w.is_test)).length;
+  const metricsBookings = excludeTestInMetrics ? bookings.filter((b) => !b.is_test) : bookings;
+  const metricsWorkers = excludeTestInMetrics ? workers.filter((w) => !w.is_test) : workers;
+
+  const metricsManualNeededBookings = metricsBookings.filter((b) => b.status === 'manual_needed');
+  const metricsSearchingBookings = metricsBookings.filter((b) => b.status === 'searching_helper');
+  const metricsAssignedBookings = metricsBookings.filter(
+    (b) => b.status === 'assigned' || b.status === 'accepted' || b.status === 'in_progress'
+  );
+  const metricsCompletedBookings = metricsBookings.filter((b) => b.status === 'completed');
+
   const todayYmd = getLocalDateString();
   const weekAgoDate = new Date();
   weekAgoDate.setDate(weekAgoDate.getDate() - 6);
@@ -793,7 +811,7 @@ export default function AdminDashboard() {
   let promoWaivedAllTime = 0;
   let promoWaivedCount = 0;
 
-  bookings.forEach((b) => {
+  metricsBookings.forEach((b) => {
     if (b.status === 'cancelled') return;
     const bDateYmd = resolveBookingDateYmd(b);
     const isToday = bDateYmd === todayYmd;
@@ -834,8 +852,8 @@ export default function AdminDashboard() {
   });
 
   // Launch Funnel Metrics: Placed -> Accepted -> Completed, Avg Time to Accept, Timeouts, Manual-Queue Rate
-  const bookingsPlacedCount = bookings.length;
-  const acceptedOrBeyondBookings = bookings.filter(
+  const bookingsPlacedCount = metricsBookings.length;
+  const acceptedOrBeyondBookings = metricsBookings.filter(
     (b) =>
       b.status === 'accepted' ||
       b.status === 'assigned' ||
@@ -843,7 +861,7 @@ export default function AdminDashboard() {
       b.status === 'completed'
   );
   const bookingsAcceptedCount = acceptedOrBeyondBookings.length;
-  const bookingsCompletedCount = completedBookings.length;
+  const bookingsCompletedCount = metricsCompletedBookings.length;
 
   const acceptDurationsMs = acceptedOrBeyondBookings
     .map((b) => {
@@ -864,7 +882,7 @@ export default function AdminDashboard() {
         )
       : '—';
 
-  const helperTimeoutsCount = bookings.reduce((sum, b) => {
+  const helperTimeoutsCount = metricsBookings.reduce((sum, b) => {
     const rejectedCount = Array.isArray(b.rejected_helper_ids)
       ? b.rejected_helper_ids.length
       : 0;
@@ -875,19 +893,80 @@ export default function AdminDashboard() {
 
   const manualQueueRateLabel =
     bookingsPlacedCount > 0
-      ? `${((manualNeededBookings.length / bookingsPlacedCount) * 100).toFixed(1)}%`
+      ? `${((metricsManualNeededBookings.length / bookingsPlacedCount) * 100).toFixed(1)}%`
       : '0.0%';
 
-  const verifiedHelpersCount = workers.filter(
+  const verifiedHelpersCount = metricsWorkers.filter(
     (w) => w.verification_status === 'verified' && (w.verified === true || w.is_verified === true)
   ).length;
-  const onlineHelpersCount = workers.filter((w) => w.online || w.is_online).length;
-  const verifiedOnlineHelpersCount = workers.filter(
+  const onlineHelpersCount = metricsWorkers.filter((w) => !w.is_suspended && (w.online || w.is_online)).length;
+  const verifiedOnlineHelpersCount = metricsWorkers.filter(
     (w) =>
       w.verification_status === 'verified' &&
       (w.verified === true || w.is_verified === true) &&
+      !w.is_suspended &&
       (w.online || w.is_online)
   ).length;
+
+  const handleToggleRevealAdminPhone = async (recordKey: string, scope: string, entityId: string) => {
+    const next = !revealedPhoneMap[recordKey];
+    setRevealedPhoneMap((prev) => ({ ...prev, [recordKey]: next }));
+    if (next && isSupabaseConfigured && supabase) {
+      await supabase.from('admin_audit_logs').insert([
+        {
+          admin_id: currentUser?.id || null,
+          admin_email: currentUser?.email || null,
+          action: 'pii_revealed',
+          new_value: scope,
+          details: { scope, record_id: entityId, fields: ['phone'] },
+        },
+      ]);
+    }
+  };
+
+  const handleToggleBookingIsTest = async (b: Booking) => {
+    const nextIsTest = !Boolean(b.is_test);
+    updateBooking({ ...b, is_test: nextIsTest });
+    if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(b.id)) {
+      await supabase
+        .from('bookings')
+        .update({ is_test: nextIsTest, updated_at: new Date().toISOString() })
+        .eq('id', b.id);
+      await supabase.from('admin_audit_logs').insert([
+        {
+          admin_id: currentUser?.id || null,
+          admin_email: currentUser?.email || null,
+          action: 'booking_is_test_toggled',
+          previous_value: String(Boolean(b.is_test)),
+          new_value: String(nextIsTest),
+          details: { booking_id: b.id, booking_code: b.bookingCode || b.id },
+        },
+      ]);
+    }
+    showToast(nextIsTest ? `Booking ${b.bookingCode || b.id} tagged is_test.` : `Booking ${b.bookingCode || b.id} marked Production.`, 'info');
+  };
+
+  const handleToggleHelperIsTest = async (w: Worker) => {
+    const nextIsTest = !Boolean(w.is_test);
+    updateWorker({ ...w, is_test: nextIsTest });
+    if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(w.id)) {
+      await supabase
+        .from('helpers')
+        .update({ is_test: nextIsTest, updated_at: new Date().toISOString() })
+        .eq('id', w.id);
+      await supabase.from('admin_audit_logs').insert([
+        {
+          admin_id: currentUser?.id || null,
+          admin_email: currentUser?.email || null,
+          action: 'helper_is_test_toggled',
+          previous_value: String(Boolean(w.is_test)),
+          new_value: String(nextIsTest),
+          details: { helper_id: w.id, helper_name: w.name },
+        },
+      ]);
+    }
+    showToast(nextIsTest ? `Helper ${w.name} tagged is_test.` : `Helper ${w.name} marked Production.`, 'info');
+  };
 
   const logCatalogModeToggle = async (nextMode: 'all' | 'verified_only') => {
     const prevMode = catalogMode;
@@ -1201,9 +1280,23 @@ export default function AdminDashboard() {
                   <p className="font-bold text-slate-900 truncate">
                     {b.customerName || 'Deoria Resident'}
                   </p>
-                  <p className="text-[11px] font-mono text-slate-600">
-                    {b.customerPhone || 'Phone not attached'}
-                  </p>
+                  {b.customerPhone ? (
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="text-[11px] font-mono text-slate-600">
+                        {revealedPhoneMap[`mq_${b.id}`] ? b.customerPhone : maskPhoneNumber(b.customerPhone)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRevealAdminPhone(`mq_${b.id}`, 'manual_queue', b.id)}
+                        className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                      >
+                        {revealedPhoneMap[`mq_${b.id}`] ? <EyeOff className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+                        <span>{revealedPhoneMap[`mq_${b.id}`] ? 'Hide' : 'Reveal'}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] font-mono text-slate-400">Phone not attached</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -2038,6 +2131,28 @@ export default function AdminDashboard() {
       {/* ==================================================================== */}
       {activeTab === 'overview' && (
         <div className="mt-6 space-y-6">
+          {/* Test Traffic Metric Isolation Control */}
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
+              <FlaskConical className="h-4 w-4 text-violet-600 shrink-0" />
+              <span>
+                <strong>Metrics Scope:</strong>{' '}
+                {excludeTestInMetrics
+                  ? `Excluding ${testBookingsCount} test booking(s) & ${testWorkersCount} test helper(s) from KPIs & funnel`
+                  : 'Including test traffic in KPIs & funnel'}
+              </span>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={excludeTestInMetrics}
+                onChange={(e) => setExcludeTestInMetrics(e.target.checked)}
+                className="rounded text-violet-600 focus:ring-violet-500 h-4 w-4"
+              />
+              <span>Exclude is_test from KPIs &amp; Funnel</span>
+            </label>
+          </div>
+
           {/* KPI CARDS GRID */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
             <div className="card p-4 sm:p-5">
@@ -2045,7 +2160,7 @@ export default function AdminDashboard() {
                 Total Bookings
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                {bookings.length}
+                {metricsBookings.length}
               </div>
               <p className="mt-1 text-[11px] text-slate-500">Across all Deoria mohallas</p>
             </div>
@@ -2055,22 +2170,22 @@ export default function AdminDashboard() {
                 Searching / Active
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-brand-600">
-                {searchingBookings.length + assignedBookings.length}
+                {metricsSearchingBookings.length + metricsAssignedBookings.length}
               </div>
               <p className="mt-1 text-[11px] text-brand-700 font-medium">
-                {searchingBookings.length} on radar • {assignedBookings.length} assigned
+                {metricsSearchingBookings.length} on radar • {metricsAssignedBookings.length} assigned
               </p>
             </div>
 
-            <div className={`card p-4 sm:p-5 ${manualNeededBookings.length > 0 ? 'bg-rose-50/50 border-rose-300' : ''}`}>
+            <div className={`card p-4 sm:p-5 ${metricsManualNeededBookings.length > 0 ? 'bg-rose-50/50 border-rose-300' : ''}`}>
               <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 block">
                 Manual Needed
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-rose-600">
-                {manualNeededBookings.length}
+                {metricsManualNeededBookings.length}
               </div>
               <p className="mt-1 text-[11px] text-rose-700 font-semibold">
-                {manualNeededBookings.length > 0 ? 'Urgent coordinator action' : 'Queue clear'}
+                {metricsManualNeededBookings.length > 0 ? 'Urgent coordinator action' : 'Queue clear'}
               </p>
             </div>
 
@@ -2079,7 +2194,7 @@ export default function AdminDashboard() {
                 Dispatch-Eligible Helpers
               </span>
               <div className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                {verifiedHelpersCount} <span className="text-sm font-normal text-slate-400">/ {workers.length} Verified</span>
+                {verifiedHelpersCount} <span className="text-sm font-normal text-slate-400">/ {metricsWorkers.length} Verified</span>
               </div>
               <p className="mt-1 text-[11px] text-emerald-700 font-semibold">
                 {onlineHelpersCount} Online ({verifiedOnlineHelpersCount} Verified)
@@ -2731,9 +2846,21 @@ export default function AdminDashboard() {
                       ? 0
                       : Math.max(0, Number(b.platform_fee ?? b.fee ?? 0));
                     return (
-                    <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={b.id} className={b.is_test ? 'bg-violet-50/35' : 'hover:bg-slate-50/70 transition-colors'}>
                       <td className="px-4 py-3 font-mono font-bold text-slate-700">
-                        <div>{b.bookingCode || b.id}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span>{b.bookingCode || b.id}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookingIsTest(b)}
+                            className={`badge text-[9px] font-black cursor-pointer ${
+                              b.is_test ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                            }`}
+                            title="Toggle is_test flag"
+                          >
+                            {b.is_test ? 'TEST' : 'is_test'}
+                          </button>
+                        </div>
                         <div className="text-[10px] text-slate-400 font-normal">
                           {resolveBookingDateYmd(b)}
                         </div>
@@ -2749,6 +2876,21 @@ export default function AdminDashboard() {
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{b.customerName || 'Customer'}</div>
                         <div className="text-[11px] text-slate-500">📍 {toTitleCase(b.area, 'Deoria')}</div>
+                        {b.customerPhone && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="font-mono text-[10px] text-slate-600">
+                              {revealedPhoneMap[`bk_${b.id}`] ? b.customerPhone : maskPhoneNumber(b.customerPhone)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRevealAdminPhone(`bk_${b.id}`, 'all_bookings', b.id)}
+                              className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                              {revealedPhoneMap[`bk_${b.id}`] ? <EyeOff className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+                              <span>{revealedPhoneMap[`bk_${b.id}`] ? 'Hide' : 'Reveal'}</span>
+                            </button>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         {b.workerName ? (
@@ -2919,7 +3061,11 @@ export default function AdminDashboard() {
                     <tr
                       key={w.id}
                       className={`transition-colors ${
-                        w.is_suspended ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'
+                        w.is_suspended
+                          ? 'bg-rose-50/40'
+                          : w.is_test
+                          ? 'bg-violet-50/35'
+                          : 'hover:bg-slate-50/70'
                       }`}
                     >
                       <td className="px-4 py-3">
@@ -2940,9 +3086,38 @@ export default function AdminDashboard() {
                                   Suspended
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleHelperIsTest(w)}
+                                className={`badge text-[9px] font-black cursor-pointer ${
+                                  w.is_test
+                                    ? 'bg-violet-600 text-white'
+                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                                }`}
+                                title="Toggle is_test flag (test helpers remain visible in Admin for manual review/deletion)"
+                              >
+                                {w.is_test ? 'TEST' : 'Mark Test'}
+                              </button>
                             </div>
-                            <div className="text-[11px] text-slate-500 font-mono">
-                              {w.phone || 'No phone'} • Rate Card (0% cut) • {w.lead_tokens_balance ?? 0} Credits
+                            <div className="text-[11px] text-slate-500 font-mono flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span>
+                                {w.phone
+                                  ? revealedPhoneMap[`wk_${w.id}`]
+                                    ? w.phone
+                                    : maskPhoneNumber(w.phone)
+                                  : 'No phone'}
+                              </span>
+                              {w.phone && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleRevealAdminPhone(`wk_${w.id}`, 'helpers_manager', w.id)}
+                                  className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] font-sans font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  {revealedPhoneMap[`wk_${w.id}`] ? <EyeOff className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+                                  <span>{revealedPhoneMap[`wk_${w.id}`] ? 'Hide' : 'Reveal'}</span>
+                                </button>
+                              )}
+                              <span>• Rate Card (0% cut) • {w.lead_tokens_balance ?? 0} Credits</span>
                             </div>
                           </div>
                         </div>
@@ -3356,12 +3531,24 @@ export default function AdminDashboard() {
       {/* ==================================================================== */}
       {/* TAB 7: WAITLIST DEMAND EXPLORER                                      */}
       {/* ==================================================================== */}
-      {activeTab === 'waitlist' && <AdminWaitlistDemandView showToast={showToast} />}
+      {activeTab === 'waitlist' && (
+        <AdminWaitlistDemandView
+          adminId={currentUser?.id}
+          adminEmail={currentUser?.email}
+          showToast={showToast}
+        />
+      )}
 
       {/* ==================================================================== */}
       {/* TAB 8: PROMO REDEMPTIONS & PAYMENT RECONCILIATION                    */}
       {/* ==================================================================== */}
-      {activeTab === 'promos_payments' && <AdminPromoPaymentsView bookings={bookings} />}
+      {activeTab === 'promos_payments' && (
+        <AdminPromoPaymentsView
+          bookings={bookings}
+          adminId={currentUser?.id}
+          adminEmail={currentUser?.email}
+        />
+      )}
 
       {/* ==================================================================== */}
       {/* TAB 9: 48-HOUR RE-WORK / DISPUTES & CUSTOMER MODERATION               */}

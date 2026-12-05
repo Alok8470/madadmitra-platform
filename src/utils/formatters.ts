@@ -136,6 +136,42 @@ export function normalizeUniqueAreas(
 }
 
 /**
+ * Masks phone numbers for Admin PII protection ("XXXXXX3210"), revealing only last 4 digits.
+ */
+export function maskPhoneNumber(phone?: string | null): string {
+  if (!phone || !phone.trim()) return '—';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 4) return '••••';
+  return `••••••${digits.slice(-4)}`;
+}
+
+/**
+ * Masks email addresses for Admin PII protection ("ia***@gmail.com").
+ */
+export function maskEmailAddress(email?: string | null): string {
+  if (!email || !email.trim()) return '';
+  const clean = email.trim();
+  const atIdx = clean.indexOf('@');
+  if (atIdx <= 0) return '•••';
+  const local = clean.slice(0, atIdx);
+  const domain = clean.slice(atIdx + 1);
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}***@${domain}`;
+}
+
+/**
+ * Helper to detect explicit or default test identifiers (never hides records from Admin).
+ */
+export function resolveIsTestFlag(
+  explicitFlag: boolean | null | undefined,
+  fields: { name?: string | null; email?: string | null }
+): boolean {
+  if (typeof explicitFlag === 'boolean') return explicitFlag;
+  const combined = `${fields.name || ''} ${fields.email || ''}`.toLowerCase();
+  return combined.includes('iasalok');
+}
+
+/**
  * Determines whether a helper should display the honest "New Helper" pill instead of rating/jobs count.
  */
 export function isNewHelper(helper: { jobs?: number; reviewsCount?: number }): boolean {

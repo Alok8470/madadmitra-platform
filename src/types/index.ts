@@ -91,6 +91,7 @@ export interface Worker {
   cancellations_count?: number;
   reviews_count?: number;
   lead_tokens_balance?: number;
+  is_test?: boolean;
   created_at?: string;
 }
 
@@ -222,6 +223,7 @@ export interface Booking {
   createdAt?: string;
   acceptedAt?: string;
   updatedAt?: string;
+  is_test?: boolean;
 }
 
 export interface HardwareMerchant {
@@ -289,6 +291,10 @@ export interface UserProfile {
   kyc?: WorkerKYC;
   sikkaBalance?: number;
   upi_id?: string;
+  is_test?: boolean;
+  is_blocked?: boolean;
+  block_reason?: string | null;
+  blocked_at?: string | null;
 }
 
 export interface Testimonial {
@@ -331,6 +337,7 @@ export interface ServiceDemandLog {
   service_category?: string | null;
   customer_id?: string | null;
   notified?: boolean;
+  is_test?: boolean;
   created_at?: string;
 }
 

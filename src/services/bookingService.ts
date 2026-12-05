@@ -124,6 +124,7 @@ export function mapDbBookingRowToBooking(row: any): Booking {
         ? row.updated_at || undefined
         : undefined),
     updatedAt: row.updated_at || undefined,
+    is_test: Boolean(row.is_test),
   };
 }
 

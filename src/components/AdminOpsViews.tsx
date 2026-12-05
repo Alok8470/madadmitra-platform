@@ -15,10 +15,19 @@ import {
   CreditCard,
   Sparkles,
   MapPin,
+  Eye,
+  EyeOff,
+  Trash2,
+  FlaskConical,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SERVICE_LABELS, type ServiceId } from '../data/mockData';
-import { toTitleCase } from '../utils/formatters';
+import {
+  toTitleCase,
+  maskPhoneNumber,
+  maskEmailAddress,
+  resolveIsTestFlag,
+} from '../utils/formatters';
 import {
   fetchReworkRequestsForAdmin,
   createReworkRequest,
@@ -40,24 +49,58 @@ interface AdminPromoRedemptionRow {
   userPhone?: string;
 }
 
-interface AdminCustomerRow {
+type NormalizedAccountRole = 'customer' | 'helper' | 'admin';
+
+interface AdminAccountRow {
   id: string;
   full_name: string;
   phone: string;
   email: string;
   area: string;
-  role: string;
+  rawRole: string;
+  roleGroup: NormalizedAccountRole;
+  is_test: boolean;
   is_blocked: boolean;
-  blocked_reason?: string | null;
+  block_reason?: string | null;
   blocked_at?: string | null;
   bookingsCount: number;
+  completedJobsCount: number;
+  lastBookingDate: string | null;
   fromDb: boolean;
+}
+
+async function writeOpsAuditLog(params: {
+  adminId?: string | null;
+  adminEmail?: string | null;
+  action: string;
+  previousValue?: string | null;
+  newValue?: string | null;
+  details?: Record<string, any>;
+}) {
+  if (!isSupabaseConfigured || !supabase) return;
+  try {
+    const { error } = await supabase.from('admin_audit_logs').insert([
+      {
+        admin_id: params.adminId || null,
+        admin_email: params.adminEmail || null,
+        action: params.action,
+        previous_value: params.previousValue ?? null,
+        new_value: params.newValue ?? null,
+        details: params.details || {},
+      },
+    ]);
+    if (error) {
+      console.warn(`admin_audit_logs (${params.action}) warning:`, error.message);
+    }
+  } catch (err) {
+    console.warn(`admin_audit_logs (${params.action}) fallback:`, err);
+  }
 }
 
 function formatShortDateTime(iso?: string | null): string {
   if (!iso) return '—';
   const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return '—';
+  if (Number.isNaN(dt.getTime())) return iso;
   return dt.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -67,17 +110,96 @@ function formatShortDateTime(iso?: string | null): string {
   });
 }
 
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return '—';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return dt.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function normalizeRoleGroup(rawRole?: string | null): NormalizedAccountRole {
+  const lower = String(rawRole || 'customer').toLowerCase();
+  if (lower === 'admin') return 'admin';
+  if (lower === 'worker' || lower === 'helper') return 'helper';
+  return 'customer';
+}
+
+function MaskedContactCell({
+  recordId,
+  scope,
+  phone,
+  email,
+  revealed,
+  onToggleReveal,
+}: {
+  recordId: string;
+  scope: string;
+  phone?: string | null;
+  email?: string | null;
+  revealed: boolean;
+  onToggleReveal: (recordId: string, scope: string, fields: string[]) => void;
+}) {
+  const hasPhone = Boolean(phone && phone.trim());
+  const hasEmail = Boolean(email && email.trim());
+
+  if (!hasPhone && !hasEmail) {
+    return <span className="text-slate-400">—</span>;
+  }
+
+  const fields = [hasPhone ? 'phone' : null, hasEmail ? 'email' : null].filter(Boolean) as string[];
+
+  return (
+    <div className="space-y-1">
+      {hasPhone && (
+        <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800">
+          {revealed ? (
+            <a href={`tel:${phone}`} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
+              <Phone className="h-3 w-3 shrink-0" />
+              <span>{phone}</span>
+            </a>
+          ) : (
+            <span className="text-slate-600">{maskPhoneNumber(phone)}</span>
+          )}
+        </div>
+      )}
+      {hasEmail && (
+        <div className="text-[11px] text-slate-500">
+          {revealed ? email : maskEmailAddress(email)}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => onToggleReveal(recordId, scope, fields)}
+        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 cursor-pointer"
+      >
+        {revealed ? <EyeOff className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+        <span>{revealed ? 'Hide' : 'Reveal'}</span>
+      </button>
+    </div>
+  );
+}
+
 // ============================================================================
 // 1. WAITLIST DEMAND VIEW (Grouped by Service Category & Deoria Area)
 // ============================================================================
 export function AdminWaitlistDemandView({
+  adminId,
+  adminEmail,
   showToast,
 }: {
+  adminId?: string | null;
+  adminEmail?: string | null;
   showToast: (msg: string, type?: 'info' | 'error' | 'success') => void;
 }) {
   const [leads, setLeads] = useState<(ServiceDemandLog & { lead_type?: string })[]>([]);
   const [loading, setLoading] = useState(false);
   const [leadFilter, setLeadFilter] = useState<'all' | 'notify_me' | 'request_now'>('all');
+  const [excludeTestInSummary, setExcludeTestInSummary] = useState(true);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
 
   const loadDemandLeads = useCallback(async () => {
     setLoading(true);
@@ -101,7 +223,10 @@ export function AdminWaitlistDemandView({
           .limit(500);
 
         if (!error && Array.isArray(data)) {
-          const dbLeads = data as (ServiceDemandLog & { lead_type?: string })[];
+          const dbLeads = (data as (ServiceDemandLog & { lead_type?: string })[]).map((r) => ({
+            ...r,
+            is_test: Boolean(r.is_test),
+          }));
           const seenKeys = new Set(
             dbLeads.map(
               (l) => `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
@@ -109,12 +234,14 @@ export function AdminWaitlistDemandView({
           );
           const merged = [
             ...dbLeads,
-            ...localLeads.filter(
-              (l) =>
-                !seenKeys.has(
-                  `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
-                )
-            ),
+            ...localLeads
+              .filter(
+                (l) =>
+                  !seenKeys.has(
+                    `${l.phone || ''}_${l.area || ''}_${l.service_category || ''}_${l.created_at?.slice(0, 16) || ''}`
+                  )
+              )
+              .map((l) => ({ ...l, is_test: Boolean(l.is_test) })),
           ];
           setLeads(merged);
           return;
@@ -123,7 +250,7 @@ export function AdminWaitlistDemandView({
         }
       }
 
-      setLeads(localLeads);
+      setLeads(localLeads.map((l) => ({ ...l, is_test: Boolean(l.is_test) })));
     } catch (err) {
       console.warn('Error loading demand leads:', err);
       showToast('Could not load waitlist demand logs.', 'error');
@@ -135,6 +262,39 @@ export function AdminWaitlistDemandView({
   useEffect(() => {
     loadDemandLeads();
   }, [loadDemandLeads]);
+
+  const handleToggleLeadIsTest = async (lead: ServiceDemandLog & { lead_type?: string }) => {
+    const nextIsTest = !Boolean(lead.is_test);
+    const id = lead.id;
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, is_test: nextIsTest } : l)));
+
+    if (isSupabaseConfigured && supabase && id && /^[0-9a-f-]{36}$/i.test(id)) {
+      await supabase.from('service_demand_logs').update({ is_test: nextIsTest }).eq('id', id);
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'waitlist_is_test_toggled',
+        previousValue: String(Boolean(lead.is_test)),
+        newValue: String(nextIsTest),
+        details: { lead_id: id, area: lead.area, service_category: lead.service_category || null },
+      });
+    }
+    showToast(nextIsTest ? 'Waitlist lead marked as Test.' : 'Waitlist lead marked as Production.', 'info');
+  };
+
+  const handleRevealLeadPii = async (recordId: string, scope: string, fields: string[]) => {
+    const next = !revealedIds[recordId];
+    setRevealedIds((prev) => ({ ...prev, [recordId]: next }));
+    if (next) {
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'pii_revealed',
+        newValue: scope,
+        details: { scope, record_id: recordId, fields },
+      });
+    }
+  };
 
   const normalizedLeads = leads.map((l) => {
     const inferredType =
@@ -155,6 +315,11 @@ export function AdminWaitlistDemandView({
     return true;
   });
 
+  const testLeadCount = filteredLeads.filter((l) => l.is_test).length;
+  const leadsForSummary = excludeTestInSummary
+    ? filteredLeads.filter((l) => !l.is_test)
+    : filteredLeads;
+
   // Group by Service Category + Deoria Area
   const groupedMap = new Map<
     string,
@@ -169,7 +334,7 @@ export function AdminWaitlistDemandView({
     }
   >();
 
-  filteredLeads.forEach((l) => {
+  leadsForSummary.forEach((l) => {
     const key = `${l.categoryLabel}__${l.cleanArea}`;
     const existing = groupedMap.get(key);
     if (!existing) {
@@ -198,7 +363,7 @@ export function AdminWaitlistDemandView({
 
   return (
     <div className="mt-6 space-y-6">
-      <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
             <Bell className="h-5 w-5" />
@@ -214,6 +379,16 @@ export function AdminWaitlistDemandView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={excludeTestInSummary}
+              onChange={(e) => setExcludeTestInSummary(e.target.checked)}
+              className="rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
+            />
+            <span>Exclude Test Leads in Clusters ({testLeadCount})</span>
+          </label>
+
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
             {(
               [
@@ -261,7 +436,7 @@ export function AdminWaitlistDemandView({
 
         {groupedList.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">
-            No waitlist requests logged yet. When Deoria residents click "Notify Me" or "Request Now", demand clusters will rank here automatically.
+            No {excludeTestInSummary ? 'non-test ' : ''}waitlist requests logged yet. When Deoria residents click "Notify Me" or "Request Now", demand clusters will rank here automatically.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
@@ -314,7 +489,7 @@ export function AdminWaitlistDemandView({
         )}
       </div>
 
-      {/* Recent Waitlist Submissions */}
+      {/* Recent Waitlist Submissions (NEVER hides test rows; masked PII with Reveal) */}
       {filteredLeads.length > 0 && (
         <div className="card p-5 space-y-3">
           <h4 className="font-display text-sm font-extrabold text-slate-900">
@@ -324,45 +499,65 @@ export function AdminWaitlistDemandView({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-2.5">Phone</th>
+                  <th className="px-4 py-2.5">Contact (Masked)</th>
                   <th className="px-4 py-2.5">Type</th>
                   <th className="px-4 py-2.5">Category</th>
                   <th className="px-4 py-2.5">Deoria Area</th>
+                  <th className="px-4 py-2.5">is_test</th>
                   <th className="px-4 py-2.5">Submitted At</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredLeads.slice(0, 50).map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-2.5 font-mono font-bold text-slate-800">
-                      {lead.phone ? (
-                        <a href={`tel:+91${lead.phone.slice(-10)}`} className="text-brand-700 hover:underline">
-                          +91 {lead.phone.slice(-10)}
-                        </a>
-                      ) : (
-                        <span className="text-slate-400">Logged-in user</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`badge text-[10px] font-bold ${
-                          lead.inferredType === 'notify_me'
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-brand-100 text-brand-800'
-                        }`}
-                      >
-                        {lead.inferredType === 'notify_me' ? 'Notify Me' : 'Request Now'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 font-semibold text-slate-800">
-                      {lead.categoryLabel}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-600">{lead.cleanArea}</td>
-                    <td className="px-4 py-2.5 text-slate-500">
-                      {formatShortDateTime(lead.created_at)}
-                    </td>
-                  </tr>
-                ))}
+                {filteredLeads.slice(0, 50).map((lead, idx) => {
+                  const rowKey = lead.id || `lead_${idx}`;
+                  return (
+                    <tr
+                      key={rowKey}
+                      className={lead.is_test ? 'bg-violet-50/40' : 'hover:bg-slate-50/60'}
+                    >
+                      <td className="px-4 py-2.5">
+                        <MaskedContactCell
+                          recordId={rowKey}
+                          scope="waitlist_lead"
+                          phone={lead.phone ? `+91 ${lead.phone.slice(-10)}` : null}
+                          revealed={Boolean(revealedIds[rowKey])}
+                          onToggleReveal={handleRevealLeadPii}
+                        />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`badge text-[10px] font-bold ${
+                            lead.inferredType === 'notify_me'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-brand-100 text-brand-800'
+                          }`}
+                        >
+                          {lead.inferredType === 'notify_me' ? 'Notify Me' : 'Request Now'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 font-semibold text-slate-800">
+                        {lead.categoryLabel}
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600">{lead.cleanArea}</td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLeadIsTest(lead)}
+                          className={`badge text-[10px] font-bold cursor-pointer ${
+                            lead.is_test
+                              ? 'bg-violet-600 text-white'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {lead.is_test ? 'TEST' : 'Mark Test'}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-500">
+                        {formatShortDateTime(lead.created_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -377,13 +572,32 @@ export function AdminWaitlistDemandView({
 // ============================================================================
 export function AdminPromoPaymentsView({
   bookings,
+  adminId,
+  adminEmail,
 }: {
   bookings: Booking[];
+  adminId?: string | null;
+  adminEmail?: string | null;
 }) {
   const [redemptions, setRedemptions] = useState<AdminPromoRedemptionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [payFilter, setPayFilter] = useState<'all' | 'booking_fee_paid' | 'promo_waived' | 'pending' | 'refunded'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+
+  const handleToggleReveal = async (recordId: string, scope: string, fields: string[]) => {
+    const next = !revealedIds[recordId];
+    setRevealedIds((prev) => ({ ...prev, [recordId]: next }));
+    if (next) {
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'pii_revealed',
+        newValue: scope,
+        details: { scope, record_id: recordId, fields },
+      });
+    }
+  };
 
   const loadReconciliation = useCallback(async () => {
     setLoading(true);
@@ -431,7 +645,6 @@ export function AdminPromoPaymentsView({
         }
       }
 
-      // Fallback from local bookings tagged as MADADDO / promo_waived
       const fallbackRows: AdminPromoRedemptionRow[] = bookings
         .filter(
           (b) =>
@@ -494,7 +707,7 @@ export function AdminPromoPaymentsView({
                 Promo Redemptions Audit (<code className="font-mono">public.promo_redemptions</code>)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Strict one-per-account <strong className="text-slate-700">MADADDO</strong> usage history alongside customer &amp; booking IDs
+                Strict one-per-account <strong className="text-slate-700">MADADDO</strong> usage history (phones masked by default)
               </p>
             </div>
           </div>
@@ -521,7 +734,7 @@ export function AdminPromoPaymentsView({
                 <tr>
                   <th className="px-4 py-3">Promo Code</th>
                   <th className="px-4 py-3">Customer / User</th>
-                  <th className="px-4 py-3">User UUID</th>
+                  <th className="px-4 py-3">Phone (Masked)</th>
                   <th className="px-4 py-3">Linked Booking</th>
                   <th className="px-4 py-3">Redeemed At</th>
                 </tr>
@@ -536,12 +749,16 @@ export function AdminPromoPaymentsView({
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900">{r.userName || 'Customer'}</div>
-                      {r.userPhone && (
-                        <div className="text-[11px] font-mono text-slate-500">{r.userPhone}</div>
-                      )}
+                      <div className="font-mono text-[10px] text-slate-400">{r.user_id}</div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
-                      {r.user_id}
+                    <td className="px-4 py-3">
+                      <MaskedContactCell
+                        recordId={`promo_${r.id}`}
+                        scope="promo_redemption"
+                        phone={r.userPhone}
+                        revealed={Boolean(revealedIds[`promo_${r.id}`])}
+                        onToggleReveal={handleToggleReveal}
+                      />
                     </td>
                     <td className="px-4 py-3 font-mono font-bold text-slate-800">
                       {r.booking_id || '—'}
@@ -621,7 +838,7 @@ export function AdminPromoPaymentsView({
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Booking</th>
-                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Customer (Masked)</th>
                   <th className="px-4 py-3">Booking Fees</th>
                   <th className="px-4 py-3">payment_status</th>
                   <th className="px-4 py-3">payment_ref</th>
@@ -632,16 +849,32 @@ export function AdminPromoPaymentsView({
                   const ps = b.paymentStatus || 'pending';
                   const feeVal = Math.max(0, Number(b.platform_fee ?? b.fee ?? 0));
                   return (
-                    <tr key={b.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={b.id}
+                      className={b.is_test ? 'bg-violet-50/40' : 'hover:bg-slate-50/70'}
+                    >
                       <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                        <div>{b.bookingCode || b.id}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span>{b.bookingCode || b.id}</span>
+                          {b.is_test && (
+                            <span className="badge bg-violet-600 text-white text-[9px] font-black">
+                              TEST
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] font-sans font-medium text-slate-500">
                           {SERVICE_LABELS[b.service] || b.service} • {toTitleCase(b.area, 'Deoria')}
                         </div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{b.customerName || 'Resident'}</div>
-                        <div className="text-[11px] font-mono text-slate-500">{b.customerPhone || '—'}</div>
+                        <MaskedContactCell
+                          recordId={`pay_${b.id}`}
+                          scope="payment_reconciliation"
+                          phone={b.customerPhone}
+                          revealed={Boolean(revealedIds[`pay_${b.id}`])}
+                          onToggleReveal={handleToggleReveal}
+                        />
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-slate-900">
                         ₹{feeVal}
@@ -677,7 +910,7 @@ export function AdminPromoPaymentsView({
 }
 
 // ============================================================================
-// 3. 48-HOUR RE-WORK / DISPUTES & CUSTOMER LOOKUP WITH BLOCK TOGGLE
+// 3. 48-HOUR RE-WORK / DISPUTES & ACCOUNTS DIRECTORY (ROLE FILTER, PII MASKING, BLOCKING)
 // ============================================================================
 export function AdminDisputesAndCustomersView({
   bookings,
@@ -707,12 +940,34 @@ export function AdminDisputesAndCustomersView({
     issueSummary: '',
   });
 
-  // Customer Search & Block State
+  // Accounts / Customer Lookup, Role Filter, PII Reveal & Block State
   const [customerPhoneQuery, setCustomerPhoneQuery] = useState('');
-  const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
-  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [roleFilter, setRoleFilter] = useState<'all' | NormalizedAccountRole>('customer');
+  const [testAccountFilter, setTestAccountFilter] = useState<'all' | 'real_only' | 'test_only'>('all');
+  const [accounts, setAccounts] = useState<AdminAccountRow[]>([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [togglingBlockId, setTogglingBlockId] = useState<string | null>(null);
   const [blockReasonById, setBlockReasonById] = useState<Record<string, string>>({});
+  const [deletingAccountId, setDeletingAccountId] = useState<string | null>(null);
+  const [revealedPiiIds, setRevealedPiiIds] = useState<Record<string, boolean>>({});
+
+  const handleToggleRevealPii = async (recordId: string, scope: string, fields: string[]) => {
+    const next = !revealedPiiIds[recordId];
+    setRevealedPiiIds((prev) => ({ ...prev, [recordId]: next }));
+    if (next) {
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'pii_revealed',
+        newValue: scope,
+        details: {
+          scope,
+          record_id: recordId,
+          fields,
+        },
+      });
+    }
+  };
 
   const loadReworks = useCallback(async () => {
     setLoadingReworks(true);
@@ -732,50 +987,73 @@ export function AdminDisputesAndCustomersView({
     }
   }, []);
 
-  const loadCustomers = useCallback(async () => {
-    setLoadingCustomers(true);
+  const loadAccounts = useCallback(async () => {
+    setLoadingAccounts(true);
     try {
-      const bookingCountByPhoneOrId = new Map<string, number>();
+      // Precompute total bookings, completed jobs, and last booking date per customerId & phone
+      const statsMap = new Map<
+        string,
+        { total: number; completed: number; lastDateIso: string | null }
+      >();
+
+      const bumpBookingStat = (key: string, b: Booking) => {
+        if (!key) return;
+        const curr = statsMap.get(key) || { total: 0, completed: 0, lastDateIso: null };
+        curr.total += 1;
+        if (b.status === 'completed') curr.completed += 1;
+        const dtIso = b.createdAt || b.date || null;
+        if (dtIso && (!curr.lastDateIso || dtIso > curr.lastDateIso)) {
+          curr.lastDateIso = dtIso;
+        }
+        statsMap.set(key, curr);
+      };
+
       bookings.forEach((b) => {
-        if (b.customerId) {
-          bookingCountByPhoneOrId.set(
-            b.customerId,
-            (bookingCountByPhoneOrId.get(b.customerId) || 0) + 1
-          );
-        }
+        if (b.customerId) bumpBookingStat(b.customerId, b);
         const digits = (b.customerPhone || '').replace(/\D/g, '').slice(-10);
-        if (digits) {
-          bookingCountByPhoneOrId.set(digits, (bookingCountByPhoneOrId.get(digits) || 0) + 1);
-        }
+        if (digits) bumpBookingStat(digits, b);
       });
 
-      const mergedRows: AdminCustomerRow[] = [];
+      const mergedRows: AdminAccountRow[] = [];
       const seenKeys = new Set<string>();
 
       if (isSupabaseConfigured && supabase) {
+        // Fetch ALL roles (Customer, Helper/Worker, Admin) — never hide test accounts
         const { data, error } = await supabase
           .from('profiles')
           .select('*')
-          .neq('role', 'admin')
           .order('created_at', { ascending: false })
-          .limit(300);
+          .limit(400);
 
         if (!error && Array.isArray(data)) {
           data.forEach((p: any) => {
             const phoneDigits = String(p.phone || '').replace(/\D/g, '').slice(-10);
-            const row: AdminCustomerRow = {
+            const idStat = statsMap.get(String(p.id));
+            const phoneStat = phoneDigits ? statsMap.get(phoneDigits) : undefined;
+            const totalBookings = Math.max(idStat?.total || 0, phoneStat?.total || 0);
+            const completedJobs = Math.max(idStat?.completed || 0, phoneStat?.completed || 0);
+            const lastDate =
+              idStat?.lastDateIso && phoneStat?.lastDateIso
+                ? idStat.lastDateIso > phoneStat.lastDateIso
+                  ? idStat.lastDateIso
+                  : phoneStat.lastDateIso
+                : idStat?.lastDateIso || phoneStat?.lastDateIso || null;
+
+            const row: AdminAccountRow = {
               id: String(p.id),
-              full_name: p.full_name || 'MadadMitra Customer',
+              full_name: p.full_name || 'MadadMitra User',
               phone: p.phone || '',
               email: p.email || '',
               area: toTitleCase(p.area || p.city || 'Deoria', 'Deoria'),
-              role: p.role || 'customer',
+              rawRole: p.role || 'customer',
+              roleGroup: normalizeRoleGroup(p.role),
+              is_test: resolveIsTestFlag(p.is_test, { name: p.full_name, email: p.email }),
               is_blocked: Boolean(p.is_blocked),
-              blocked_reason: p.blocked_reason || null,
+              block_reason: p.block_reason || p.blocked_reason || null,
               blocked_at: p.blocked_at || null,
-              bookingsCount:
-                bookingCountByPhoneOrId.get(String(p.id)) ||
-                (phoneDigits ? bookingCountByPhoneOrId.get(phoneDigits) || 0 : 0),
+              bookingsCount: totalBookings,
+              completedJobsCount: completedJobs,
+              lastBookingDate: lastDate,
               fromDb: true,
             };
             mergedRows.push(row);
@@ -785,7 +1063,7 @@ export function AdminDisputesAndCustomersView({
         }
       }
 
-      // Include customers derived from bookings if not already in profiles list
+      // Include customers derived from bookings if not already present in public.profiles
       bookings.forEach((b) => {
         const digits = (b.customerPhone || '').replace(/\D/g, '').slice(-10);
         if ((b.customerId && seenKeys.has(b.customerId)) || (digits && seenKeys.has(digits))) {
@@ -795,29 +1073,34 @@ export function AdminDisputesAndCustomersView({
         const syntheticId = b.customerId || `cust_${digits || b.id}`;
         seenKeys.add(syntheticId);
         if (digits) seenKeys.add(digits);
+        const stat = (digits ? statsMap.get(digits) : undefined) || statsMap.get(syntheticId);
         mergedRows.push({
           id: syntheticId,
           full_name: b.customerName || 'Deoria Resident',
           phone: b.customerPhone || '',
           email: '',
           area: toTitleCase(b.area || 'Deoria', 'Deoria'),
-          role: 'customer',
+          rawRole: 'customer',
+          roleGroup: 'customer',
+          is_test: resolveIsTestFlag(b.is_test, { name: b.customerName }),
           is_blocked: false,
-          bookingsCount: digits ? bookingCountByPhoneOrId.get(digits) || 1 : 1,
+          bookingsCount: stat?.total || 1,
+          completedJobsCount: stat?.completed || (b.status === 'completed' ? 1 : 0),
+          lastBookingDate: stat?.lastDateIso || b.createdAt || b.date || null,
           fromDb: false,
         });
       });
 
-      setCustomers(mergedRows);
+      setAccounts(mergedRows);
     } finally {
-      setLoadingCustomers(false);
+      setLoadingAccounts(false);
     }
   }, [bookings]);
 
   useEffect(() => {
     loadReworks();
-    loadCustomers();
-  }, [loadReworks, loadCustomers]);
+    loadAccounts();
+  }, [loadReworks, loadAccounts]);
 
   const handleSaveRework = async (record: ReworkRequestRecord) => {
     const nextStatus = reworkDraftStatus[record.id] || record.status;
@@ -890,19 +1173,59 @@ export function AdminDisputesAndCustomersView({
     showToast('48-Hour Re-work case created.', 'success');
   };
 
-  const handleToggleCustomerBlock = async (cust: AdminCustomerRow) => {
+  const handleToggleAccountIsTest = async (acc: AdminAccountRow) => {
+    const nextIsTest = !acc.is_test;
+    setAccounts((prev) =>
+      prev.map((a) => (a.id === acc.id ? { ...a, is_test: nextIsTest } : a))
+    );
+
+    if (isSupabaseConfigured && supabase && acc.fromDb) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ is_test: nextIsTest, updated_at: new Date().toISOString() })
+        .eq('id', acc.id);
+      if (error) {
+        showToast(error.message || 'Could not update is_test flag.', 'error');
+        return;
+      }
+      await writeOpsAuditLog({
+        adminId,
+        adminEmail,
+        action: 'profile_is_test_toggled',
+        previousValue: String(acc.is_test),
+        newValue: String(nextIsTest),
+        details: { profile_id: acc.id, full_name: acc.full_name, role: acc.rawRole },
+      });
+    }
+    showToast(
+      nextIsTest ? `${acc.full_name} tagged as Test account.` : `${acc.full_name} marked as Production account.`,
+      'info'
+    );
+  };
+
+  const handleToggleCustomerBlock = async (cust: AdminAccountRow) => {
     const nextBlocked = !cust.is_blocked;
-    const reason = (blockReasonById[cust.id] || '').trim() || (nextBlocked ? 'Blocked by Admin Ops for policy abuse' : '');
+    const rawReason = (blockReasonById[cust.id] || '').trim();
+
+    if (nextBlocked && rawReason.length < 3) {
+      showToast('Mandatory Block reason (at least 3 characters) is required before blocking.', 'error');
+      return;
+    }
+
+    const reason = nextBlocked ? rawReason : '';
+    const nowIso = new Date().toISOString();
     setTogglingBlockId(cust.id);
+
     try {
       if (isSupabaseConfigured && supabase && cust.fromDb) {
         const { error } = await supabase
           .from('profiles')
           .update({
             is_blocked: nextBlocked,
+            block_reason: nextBlocked ? reason : null,
             blocked_reason: nextBlocked ? reason : null,
-            blocked_at: nextBlocked ? new Date().toISOString() : null,
-            updated_at: new Date().toISOString(),
+            blocked_at: nextBlocked ? nowIso : null,
+            updated_at: nowIso,
           })
           .eq('id', cust.id);
 
@@ -911,43 +1234,83 @@ export function AdminDisputesAndCustomersView({
           return;
         }
 
-        await supabase.from('admin_audit_logs').insert([
-          {
-            admin_id: adminId || null,
-            admin_email: adminEmail || null,
-            action: nextBlocked ? 'customer_account_blocked' : 'customer_account_unblocked',
-            previous_value: cust.is_blocked ? 'blocked' : 'active',
-            new_value: nextBlocked ? 'blocked' : 'active',
-            details: {
-              customer_id: cust.id,
-              customer_phone: cust.phone || null,
-              customer_name: cust.full_name,
-              reason: reason || null,
-            },
+        await writeOpsAuditLog({
+          adminId,
+          adminEmail,
+          action: nextBlocked ? 'customer_account_blocked' : 'customer_account_unblocked',
+          previousValue: cust.is_blocked ? 'blocked' : 'active',
+          newValue: nextBlocked ? 'blocked' : 'active',
+          details: {
+            customer_id: cust.id,
+            customer_name: cust.full_name,
+            role: cust.rawRole,
+            block_reason: nextBlocked ? reason : null,
+            blocked_at: nextBlocked ? nowIso : null,
           },
-        ]);
+        });
       }
 
-      setCustomers((prev) =>
+      setAccounts((prev) =>
         prev.map((c) =>
           c.id === cust.id
             ? {
                 ...c,
                 is_blocked: nextBlocked,
-                blocked_reason: nextBlocked ? reason : null,
-                blocked_at: nextBlocked ? new Date().toISOString() : null,
+                block_reason: nextBlocked ? reason : null,
+                blocked_at: nextBlocked ? nowIso : null,
               }
             : c
         )
       );
+      if (!nextBlocked) {
+        setBlockReasonById((prev) => ({ ...prev, [cust.id]: '' }));
+      }
       showToast(
         nextBlocked
-          ? `Account blocked for ${cust.full_name} (${cust.phone || cust.id}).`
-          : `Account unblocked for ${cust.full_name}.`,
+          ? `Account blocked for ${cust.full_name} (${reason}) & logged.`
+          : `Account unblocked for ${cust.full_name} & logged.`,
         nextBlocked ? 'info' : 'success'
       );
     } finally {
       setTogglingBlockId(null);
+    }
+  };
+
+  const handleDeleteTestAccount = async (cust: AdminAccountRow) => {
+    if (!cust.is_test) {
+      showToast('Only accounts tagged is_test can be deleted from the Accounts Directory.', 'error');
+      return;
+    }
+    if (!window.confirm(`Permanently delete test account "${cust.full_name}"? This is logged to admin_audit_logs.`)) {
+      return;
+    }
+
+    setDeletingAccountId(cust.id);
+    try {
+      if (isSupabaseConfigured && supabase && cust.fromDb) {
+        const { error } = await supabase.from('profiles').delete().eq('id', cust.id);
+        if (error) {
+          showToast(error.message || 'Could not delete test profile row.', 'error');
+          return;
+        }
+
+        await writeOpsAuditLog({
+          adminId,
+          adminEmail,
+          action: 'test_profile_deleted',
+          previousValue: cust.rawRole,
+          newValue: 'deleted',
+          details: {
+            deleted_profile_id: cust.id,
+            full_name: cust.full_name,
+            is_test: cust.is_test,
+          },
+        });
+      }
+      setAccounts((prev) => prev.filter((a) => a.id !== cust.id));
+      showToast(`Deleted test account ${cust.full_name} & logged to admin_audit_logs.`, 'success');
+    } finally {
+      setDeletingAccountId(null);
     }
   };
 
@@ -956,7 +1319,10 @@ export function AdminDisputesAndCustomersView({
   );
 
   const normalizedPhoneQ = customerPhoneQuery.replace(/\D/g, '');
-  const filteredCustomers = customers.filter((c) => {
+  const filteredAccounts = accounts.filter((c) => {
+    if (roleFilter !== 'all' && c.roleGroup !== roleFilter) return false;
+    if (testAccountFilter === 'real_only' && c.is_test) return false;
+    if (testAccountFilter === 'test_only' && !c.is_test) return false;
     if (!customerPhoneQuery.trim()) return true;
     const textQ = customerPhoneQuery.toLowerCase();
     const custDigits = c.phone.replace(/\D/g, '');
@@ -964,7 +1330,8 @@ export function AdminDisputesAndCustomersView({
       (normalizedPhoneQ && custDigits.includes(normalizedPhoneQ)) ||
       c.full_name.toLowerCase().includes(textQ) ||
       c.email.toLowerCase().includes(textQ) ||
-      c.phone.toLowerCase().includes(textQ)
+      c.phone.toLowerCase().includes(textQ) ||
+      c.id.toLowerCase().includes(textQ)
     );
   });
 
@@ -1115,14 +1482,20 @@ export function AdminDisputesAndCustomersView({
                       📍 {toTitleCase(rw.area || 'Deoria', 'Deoria')} • {formatShortDateTime(rw.created_at)}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-600">
-                    <strong>Customer:</strong> {rw.customer_name || 'Resident'}{' '}
+                  <div className="text-xs text-slate-600 flex items-center gap-2">
+                    <span>
+                      <strong>Customer:</strong> {rw.customer_name || 'Resident'}
+                    </span>
                     {rw.customer_phone && (
-                      <a href={`tel:${rw.customer_phone}`} className="text-brand-700 font-bold hover:underline">
-                        ({rw.customer_phone})
-                      </a>
+                      <MaskedContactCell
+                        recordId={`rw_${rw.id}`}
+                        scope="rework_case"
+                        phone={rw.customer_phone}
+                        revealed={Boolean(revealedPiiIds[`rw_${rw.id}`])}
+                        onToggleReveal={handleToggleRevealPii}
+                      />
                     )}
-                    {rw.helper_name ? ` • Helper: ${rw.helper_name}` : ''}
+                    {rw.helper_name ? <span>• Helper: {rw.helper_name}</span> : null}
                   </div>
                 </div>
 
@@ -1174,29 +1547,29 @@ export function AdminDisputesAndCustomersView({
         )}
       </div>
 
-      {/* SECTION B: CUSTOMER LOOKUP BY PHONE & BLOCK TOGGLE */}
+      {/* SECTION B: ACCOUNTS / CUSTOMER LOOKUP, ROLE FILTER, PII MASKING & DB BLOCKING */}
       <div className="card p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-800">
               <Users className="h-5 w-5" />
             </div>
             <div>
               <h3 className="font-display text-base font-extrabold text-slate-900">
-                Customer Lookup by Phone &amp; Abuse Control
+                Accounts Directory, Customer Lookup &amp; Abuse Blocking
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Look up Deoria customer accounts by phone number and toggle block status for abusive accounts
+                All accounts (including <code className="font-mono">is_test</code> accounts) stay visible for audit/deletion • Phone &amp; email masked until <strong className="text-slate-700">Reveal</strong> is clicked
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative w-full sm:w-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search phone (10 digits), name..."
+                placeholder="Search phone, name, email..."
                 value={customerPhoneQuery}
                 onChange={(e) => setCustomerPhoneQuery(e.target.value)}
                 className="input pl-9 py-2 text-xs"
@@ -1204,115 +1577,239 @@ export function AdminDisputesAndCustomersView({
             </div>
             <button
               type="button"
-              onClick={loadCustomers}
-              disabled={loadingCustomers}
+              onClick={loadAccounts}
+              disabled={loadingAccounts}
               className="btn py-2 px-3 text-xs font-bold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingCustomers ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingAccounts ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {filteredCustomers.length === 0 ? (
+        {/* Role Filter + is_test Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+            {(
+              [
+                ['all', `All Roles (${accounts.length})`],
+                ['customer', `Customer (${accounts.filter((a) => a.roleGroup === 'customer').length})`],
+                ['helper', `Helper (${accounts.filter((a) => a.roleGroup === 'helper').length})`],
+                ['admin', `Admin (${accounts.filter((a) => a.roleGroup === 'admin').length})`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setRoleFilter(k)}
+                className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                  roleFilter === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+            {(
+              [
+                ['all', 'All Accounts'],
+                ['real_only', 'Production Only'],
+                ['test_only', `Test Accounts (${accounts.filter((a) => a.is_test).length})`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setTestAccountFilter(k)}
+                className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
+                  testAccountFilter === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredAccounts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">
-            No customer accounts match "{customerPhoneQuery}".
+            No accounts match this filter.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Account &amp; Role</th>
+                  <th className="px-4 py-3">Phone &amp; Email (Masked)</th>
                   <th className="px-4 py-3">Area</th>
-                  <th className="px-4 py-3 text-center">Bookings</th>
-                  <th className="px-4 py-3">Account Status</th>
-                  <th className="px-4 py-3 text-right">Moderation</th>
+                  <th className="px-4 py-3">Last Booking &amp; Completed</th>
+                  <th className="px-4 py-3">Status &amp; Test Flag</th>
+                  <th className="px-4 py-3 text-right">Block / Moderation</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredCustomers.slice(0, 50).map((c) => (
-                  <tr key={c.id} className={c.is_blocked ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'}>
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">{c.full_name}</div>
-                      {c.email && <div className="text-[11px] text-slate-500">{c.email}</div>}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                      {c.phone ? (
-                        <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
-                          <Phone className="h-3 w-3" />
-                          {c.phone}
-                        </a>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{c.area}</td>
-                    <td className="px-4 py-3 text-center font-bold text-slate-900">
-                      {c.bookingsCount}
-                    </td>
-                    <td className="px-4 py-3">
-                      {c.is_blocked ? (
-                        <div>
-                          <span className="badge bg-rose-100 text-rose-800 font-bold text-[10px]">
-                            Blocked
+                {filteredAccounts.slice(0, 100).map((c) => {
+                  const reasonVal = blockReasonById[c.id] || '';
+                  const isBlockDisabled = !c.is_blocked && reasonVal.trim().length < 3;
+                  return (
+                    <tr
+                      key={c.id}
+                      className={
+                        c.is_blocked
+                          ? 'bg-rose-50/40'
+                          : c.is_test
+                          ? 'bg-violet-50/35'
+                          : 'hover:bg-slate-50/70'
+                      }
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900">{c.full_name}</span>
+                          <span
+                            className={`badge text-[9px] font-black uppercase ${
+                              c.roleGroup === 'admin'
+                                ? 'bg-slate-900 text-white'
+                                : c.roleGroup === 'helper'
+                                ? 'bg-brand-100 text-brand-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {c.roleGroup === 'helper' ? 'Helper' : c.roleGroup === 'admin' ? 'Admin' : 'Customer'}
                           </span>
-                          {c.blocked_reason && (
-                            <p className="text-[10px] text-rose-700 mt-0.5 max-w-[180px] truncate">
-                              {c.blocked_reason}
-                            </p>
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-400 mt-0.5 truncate max-w-[160px]">
+                          {c.id}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <MaskedContactCell
+                          recordId={`acct_${c.id}`}
+                          scope={`account_${c.roleGroup}`}
+                          phone={c.phone}
+                          email={c.email}
+                          revealed={Boolean(revealedPiiIds[`acct_${c.id}`])}
+                          onToggleReveal={handleToggleRevealPii}
+                        />
+                      </td>
+
+                      <td className="px-4 py-3 text-slate-600">{c.area}</td>
+
+                      <td className="px-4 py-3 text-[11px]">
+                        <div className="text-slate-700">
+                          Last Booking: <strong className="text-slate-900">{formatShortDate(c.lastBookingDate)}</strong>
+                        </div>
+                        <div className="text-slate-600">
+                          Completed Jobs: <strong className="text-emerald-700">{c.completedJobsCount}</strong>
+                          <span className="text-slate-400"> ({c.bookingsCount} total)</span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 space-y-1.5">
+                        <div>
+                          {c.is_blocked ? (
+                            <div>
+                              <span className="badge bg-rose-100 text-rose-800 font-bold text-[10px]">
+                                Blocked
+                              </span>
+                              {c.block_reason && (
+                                <p className="text-[10px] text-rose-700 mt-0.5 max-w-[180px] truncate">
+                                  {c.block_reason}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="badge bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                              <CheckCircle2 className="h-3 w-3 mr-1 inline" />
+                              Active
+                            </span>
                           )}
                         </div>
-                      ) : (
-                        <span className="badge bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          <CheckCircle2 className="h-3 w-3 mr-1 inline" />
-                          Active
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {!c.is_blocked && c.fromDb && (
-                          <input
-                            type="text"
-                            placeholder="Block reason..."
-                            value={blockReasonById[c.id] || ''}
-                            onChange={(e) =>
-                              setBlockReasonById((prev) => ({
-                                ...prev,
-                                [c.id]: e.target.value,
-                              }))
-                            }
-                            className="input py-1 px-2 text-[11px] w-32"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          disabled={togglingBlockId === c.id || !c.fromDb}
-                          title={!c.fromDb ? 'Guest / local booking without profile UUID' : undefined}
-                          onClick={() => handleToggleCustomerBlock(c)}
-                          className={`btn py-1.5 px-3 text-[11px] font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
-                            c.is_blocked
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-                          }`}
-                        >
-                          {c.is_blocked ? (
-                            <>
-                              <Unlock className="h-3 w-3" />
-                              <span>Unblock</span>
-                            </>
-                          ) : (
-                            <>
-                              <Ban className="h-3 w-3" />
-                              <span>Block Account</span>
-                            </>
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAccountIsTest(c)}
+                            className={`badge text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              c.is_test
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                            title="Toggle is_test flag (test rows remain visible here, excluded from production metrics)"
+                          >
+                            <FlaskConical className="h-2.5 w-2.5" />
+                            <span>{c.is_test ? 'is_test: TRUE' : 'Mark Test'}</span>
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex flex-col items-end gap-1.5">
+                          {c.roleGroup !== 'admin' && (
+                            <div className="flex items-center justify-end gap-1.5">
+                              {!c.is_blocked && c.fromDb && (
+                                <input
+                                  type="text"
+                                  placeholder="Block reason (required) *"
+                                  value={reasonVal}
+                                  onChange={(e) =>
+                                    setBlockReasonById((prev) => ({
+                                      ...prev,
+                                      [c.id]: e.target.value,
+                                    }))
+                                  }
+                                  className="input py-1 px-2 text-[11px] w-40"
+                                />
+                              )}
+                              <button
+                                type="button"
+                                disabled={togglingBlockId === c.id || !c.fromDb || isBlockDisabled}
+                                title={
+                                  !c.fromDb
+                                    ? 'Guest / local booking without profile UUID'
+                                    : isBlockDisabled
+                                    ? 'Enter a mandatory Block reason (min 3 chars) first'
+                                    : undefined
+                                }
+                                onClick={() => handleToggleCustomerBlock(c)}
+                                className={`btn py-1.5 px-3 text-[11px] font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
+                                  c.is_blocked
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                                }`}
+                              >
+                                {c.is_blocked ? (
+                                  <>
+                                    <Unlock className="h-3 w-3" />
+                                    <span>Unblock</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Ban className="h-3 w-3" />
+                                    <span>Block Account</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
                           )}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+
+                          {c.is_test && c.fromDb && c.roleGroup !== 'admin' && (
+                            <button
+                              type="button"
+                              disabled={deletingAccountId === c.id}
+                              onClick={() => handleDeleteTestAccount(c)}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>{deletingAccountId === c.id ? 'Deleting...' : 'Delete Test Account'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

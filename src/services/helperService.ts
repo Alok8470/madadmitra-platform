@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { toTitleCase, normalizeUniqueAreas } from '../utils/formatters';
+import { toTitleCase, normalizeUniqueAreas, resolveIsTestFlag } from '../utils/formatters';
 import type { Worker, VerificationStatus, ServiceId } from '../types';
 
 /**
@@ -70,6 +70,7 @@ export function mapHelperRowToWorker(row: any): Worker {
     cancellations_count: Number(row.cancellations_count ?? 0),
     reviews_count: Number(row.reviews_count ?? row.reviewsCount ?? 0),
     lead_tokens_balance: Number(row.lead_tokens_balance ?? 0),
+    is_test: resolveIsTestFlag(row.is_test, { name: row.full_name || row.name }),
     pricePerVisit: Number(row.price_per_visit) || 200,
     experienceYears: Number(row.experience_years) || 2,
     avatarColor: row.avatar_color || 'bg-brand-600',
