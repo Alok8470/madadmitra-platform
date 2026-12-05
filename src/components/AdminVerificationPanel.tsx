@@ -326,10 +326,40 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
   const [rejecting, setRejecting] = useState(false);
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [cleanUpStorageOnApprove, setCleanUpStorageOnApprove] = useState(false);
+  const [checklist, setChecklist] = useState({
+    maskedIdChecked: false,
+    photoMatchChecked: false,
+    deoriaConfirmed: false,
+  });
+
+  const hasFrontDoc = Boolean(record.aadhaar_front_path && String(record.aadhaar_front_path).trim());
+  const hasBackDoc = Boolean(record.aadhaar_back_path && String(record.aadhaar_back_path).trim());
+  const hasSelfieDoc = Boolean(record.selfie_path && String(record.selfie_path).trim());
+  const hasAllRequiredDocs = hasFrontDoc && hasBackDoc && hasSelfieDoc;
+  const missingDocLabels = [
+    !hasFrontDoc ? 'Front Aadhaar' : null,
+    !hasBackDoc ? 'Back Aadhaar' : null,
+    !hasSelfieDoc ? 'Live Selfie' : null,
+  ].filter(Boolean) as string[];
+  const isUnsubmittedOrMissingDocs =
+    record.verification_status === 'unsubmitted' || !hasAllRequiredDocs;
+  const allChecklistChecked =
+    checklist.maskedIdChecked && checklist.photoMatchChecked && checklist.deoriaConfirmed;
 
   const reviewerActor = currentUser?.email || currentUser?.id || 'admin';
 
   async function handleApprove() {
+    if (!hasAllRequiredDocs) {
+      setApproveError(
+        `Cannot approve: missing required document(s): ${missingDocLabels.join(', ')}.`
+      );
+      return;
+    }
+    if (!allChecklistChecked) {
+      setApproveError('Complete all 3 verification checklist items before approving.');
+      return;
+    }
+
     setApproving(true);
     setApproveError(null);
     const nowIso = new Date().toISOString();
@@ -400,6 +430,12 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
             helper_name: record.helper_name || 'Helper',
             aadhaar_masked: maskAadhaarLast4(record.aadhaar_last4),
             purged_raw_docs: cleanUpStorageOnApprove,
+            checklist_verified: {
+              masked_id_checked: checklist.maskedIdChecked,
+              photo_match_checked: checklist.photoMatchChecked,
+              deoria_onboarding_confirmed: checklist.deoriaConfirmed,
+            },
+            reviewed_by: reviewerActor,
             reviewed_at: nowIso,
           },
         });
@@ -467,6 +503,7 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
             helper_name: record.helper_name || 'Helper',
             aadhaar_masked: maskAadhaarLast4(record.aadhaar_last4),
             reason: cleanReason,
+            reviewed_by: reviewerActor,
             reviewed_at: nowIso,
           },
         });
@@ -504,11 +541,22 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
             {maskAadhaarLast4(record.aadhaar_last4)}
           </p>
         </div>
-        <div>
-          <span className="text-slate-400">Submitted</span>
-          <p>{formatDate(record.submitted_at)}</p>
-        </div>
-        {record.kyc_reviewed_at && (
+        {record.verification_status !== 'unsubmitted' && hasAllRequiredDocs && record.submitted_at ? (
+          <div>
+            <span className="text-slate-400">Submitted</span>
+            <p>{formatDate(record.submitted_at)}</p>
+          </div>
+        ) : record.verification_status !== 'verified' ? (
+          <div>
+            <span className="text-slate-400">Submission Status</span>
+            <p className="font-medium text-slate-500">
+              {record.verification_status === 'unsubmitted'
+                ? 'Not submitted yet'
+                : `Incomplete (${missingDocLabels.join(', ')} missing)`}
+            </p>
+          </div>
+        ) : null}
+        {record.kyc_reviewed_at && record.verification_status !== 'unsubmitted' && (
           <div className="col-span-2">
             <span className="text-slate-400">Last Reviewed</span>
             <p className="text-slate-700">
@@ -559,49 +607,114 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
         />
       </div>
 
-      {/* Admin actions — for pending, unsubmitted, or rejected helpers */}
+      {/* Admin actions — gated strictly by document completeness and checklist */}
       {record.verification_status !== 'verified' ? (
-        <div className="border-t border-slate-100 pt-3 space-y-2.5">
-          <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={cleanUpStorageOnApprove}
-              onChange={(e) => setCleanUpStorageOnApprove(e.target.checked)}
-              className="rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
-            />
-            <span>Delete raw ID images from storage on approve (saves storage space & protects privacy)</span>
-          </label>
-
-          {!showRejectForm && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={handleApprove}
-                disabled={approving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50 transition-colors cursor-pointer shadow-sm"
-              >
-                {approving
-                  ? <Loader2 size={12} className="animate-spin" />
-                  : <CheckCircle2 size={12} />}
-                ✓ Approve
-              </button>
-              <button
-                onClick={() => setShowRejectForm(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-              >
-                <XCircle size={12} /> ✗ Reject
-              </button>
+        isUnsubmittedOrMissingDocs ? (
+          <div className="border-t border-slate-100 pt-3">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-xs text-amber-900 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle size={13} className="text-amber-700 shrink-0" />
+                <span>
+                  {record.verification_status === 'unsubmitted'
+                    ? 'Awaiting Helper KYC Submission'
+                    : 'Cannot Approve — Required Documents Missing'}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-800/90 leading-relaxed">
+                Missing: <strong>{missingDocLabels.join(', ')}</strong>. Front Aadhaar, Back Aadhaar, and Live Selfie must all be uploaded before verification actions are enabled.
+              </p>
             </div>
-          )}
-          {approveError && <p className="text-xs text-red-500">{approveError}</p>}
-          {showRejectForm && (
-            <RejectForm
-              onConfirm={handleReject}
-              onCancel={() => { setShowRejectForm(false); setRejectError(null); }}
-              submitting={rejecting}
-            />
-          )}
-          {rejectError && <p className="text-xs text-red-500">{rejectError}</p>}
-        </div>
+          </div>
+        ) : (
+          <div className="border-t border-slate-100 pt-3 space-y-3">
+            {/* Mandatory Pre-Approval Verification Checklist */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 space-y-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                Verification Checklist (Required to Approve)
+              </p>
+              <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={checklist.maskedIdChecked}
+                  onChange={(e) =>
+                    setChecklist((prev) => ({ ...prev, maskedIdChecked: e.target.checked }))
+                  }
+                  className="mt-0.5 rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
+                />
+                <span>
+                  Masked Aadhaar (<code className="font-mono">{maskAadhaarLast4(record.aadhaar_last4)}</code>) &amp; helper name verified on Front/Back ID
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={checklist.photoMatchChecked}
+                  onChange={(e) =>
+                    setChecklist((prev) => ({ ...prev, photoMatchChecked: e.target.checked }))
+                  }
+                  className="mt-0.5 rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
+                />
+                <span>Live selfie clearly matches Aadhaar photo &amp; identity details</span>
+              </label>
+              <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={checklist.deoriaConfirmed}
+                  onChange={(e) =>
+                    setChecklist((prev) => ({ ...prev, deoriaConfirmed: e.target.checked }))
+                  }
+                  className="mt-0.5 rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
+                />
+                <span>Deoria service locality &amp; partner onboarding details confirmed</span>
+              </label>
+            </div>
+
+            <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={cleanUpStorageOnApprove}
+                onChange={(e) => setCleanUpStorageOnApprove(e.target.checked)}
+                className="rounded text-brand-600 focus:ring-brand-500 h-3.5 w-3.5"
+              />
+              <span>Delete raw ID images from storage on approve (saves storage space &amp; protects privacy)</span>
+            </label>
+
+            {!showRejectForm && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleApprove}
+                  disabled={!hasAllRequiredDocs || !allChecklistChecked || approving}
+                  title={
+                    !allChecklistChecked
+                      ? 'Complete all 3 checklist items above to enable Approve'
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
+                >
+                  {approving
+                    ? <Loader2 size={12} className="animate-spin" />
+                    : <CheckCircle2 size={12} />}
+                  ✓ Approve
+                </button>
+                <button
+                  onClick={() => setShowRejectForm(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                >
+                  <XCircle size={12} /> ✗ Reject
+                </button>
+              </div>
+            )}
+            {approveError && <p className="text-xs text-red-500">{approveError}</p>}
+            {showRejectForm && (
+              <RejectForm
+                onConfirm={handleReject}
+                onCancel={() => { setShowRejectForm(false); setRejectError(null); }}
+                submitting={rejecting}
+              />
+            )}
+            {rejectError && <p className="text-xs text-red-500">{rejectError}</p>}
+          </div>
+        )
       ) : (
         <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
           <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
@@ -662,23 +775,30 @@ export default function AdminVerificationPanel() {
       }
 
       if (Array.isArray(data)) {
-        const mappedRecords: HelperVerification[] = data.map((row: any) => ({
-          id: row.id,
-          helper_id: row.id,
-          helper_name: row.full_name || row.name || 'Service Partner',
-          helper_phone: row.phone || '',
-          aadhaar_last4: row.aadhaar_last4 || '••••',
-          aadhaar_front_path: row.aadhaar_front_path || null,
-          aadhaar_back_path: row.aadhaar_back_path || null,
-          selfie_path: row.selfie_path || null,
-          verification_status: (row.verification_status as VerificationStatus) || 'unsubmitted',
-          rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
-          kyc_rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
-          kyc_reviewed_by: row.kyc_reviewed_by || null,
-          kyc_reviewed_at: row.kyc_reviewed_at || null,
-          submitted_at: row.submitted_at || row.updated_at || row.created_at || null,
-          verified_at: row.verified_at || null,
-        }));
+        const mappedRecords: HelperVerification[] = data.map((row: any) => {
+          const verStatus: VerificationStatus = (row.verification_status as VerificationStatus) || 'unsubmitted';
+          const hasDocs = Boolean(row.aadhaar_front_path && row.aadhaar_back_path && row.selfie_path);
+          return {
+            id: row.id,
+            helper_id: row.id,
+            helper_name: row.full_name || row.name || 'Service Partner',
+            helper_phone: row.phone || '',
+            aadhaar_last4: row.aadhaar_last4 || '••••',
+            aadhaar_front_path: row.aadhaar_front_path || null,
+            aadhaar_back_path: row.aadhaar_back_path || null,
+            selfie_path: row.selfie_path || null,
+            verification_status: verStatus,
+            rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
+            kyc_rejection_reason: row.kyc_rejection_reason || row.rejection_reason || null,
+            kyc_reviewed_by: row.kyc_reviewed_by || null,
+            kyc_reviewed_at: verStatus === 'unsubmitted' ? null : (row.kyc_reviewed_at || null),
+            submitted_at:
+              verStatus === 'unsubmitted' || !hasDocs
+                ? null
+                : (row.submitted_at || row.updated_at || row.created_at || null),
+            verified_at: verStatus === 'verified' ? (row.verified_at || null) : null,
+          };
+        });
         setRecords(mappedRecords);
       }
     } catch (e: unknown) {

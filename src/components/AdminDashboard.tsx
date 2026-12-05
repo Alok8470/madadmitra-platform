@@ -281,7 +281,6 @@ export default function AdminDashboard() {
     bookings,
     setView,
     toggleWorkerOnline,
-    toggleWorkerVerified,
     catalogMode,
     setCatalogMode,
     currentUser,
@@ -2823,10 +2822,15 @@ export default function AdminDashboard() {
                         </div>
                       </td>
 
-                      {/* Verification Status + Reviewer Timestamp */}
+                      {/* Verification Status + Reviewer Timestamp (opens Aadhaar KYC Review — never bypasses checklist) */}
                       <td className="px-4 py-3">
                         <button
-                          onClick={() => toggleWorkerVerified(w.id)}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('aadhaar');
+                            showToast(`Review documents & checklist for ${w.name} in Aadhaar KYC Review.`, 'info');
+                          }}
+                          title="Open Aadhaar KYC Review to inspect documents & verify checklist"
                           className={`badge cursor-pointer px-2.5 py-1 text-[10px] font-bold ${
                             verStatusLabel === 'Approved'
                               ? 'bg-emerald-100 text-emerald-800'
