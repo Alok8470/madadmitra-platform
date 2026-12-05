@@ -514,17 +514,8 @@ export default function Homepage() {
                 </div>
               </div>
 
-              {/* Primary & Priority Hero CTAs */}
+              {/* Priority Dispatch & Trust Strip */}
               <div className="mt-5 flex flex-wrap gap-3 items-center min-w-0">
-                <button
-                  type="button"
-                  onClick={() => openCategoryOrWaitlist('cleaner')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-slate-950 font-black px-5 py-3 text-xs sm:text-sm shadow-xl transition-all min-h-[48px] max-w-full cursor-pointer"
-                >
-                  <span>{isHi ? 'मेड व सफाई बुक करें (₹119 से)' : 'Book House Maid (From ₹119)'}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </button>
-
                 <button
                   type="button"
                   onClick={() => setShowSosModal(true)}
@@ -784,277 +775,175 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ LIVE SERVICE + LAUNCHING SOON CATALOG ════════════════ */}
+      {/* ════════════════ UNIFORM SERVICES CATALOG GRID ════════════════ */}
       {(() => {
         const visibleServices = SERVICES.filter(
           (s) => (catalogConfig.statuses[s.id] || 'coming_soon') !== 'hidden'
-        ).map((s) => ({
-          ...s,
-          startingPrice: Number(catalogConfig.prices[s.id] ?? s.startingPrice),
-        }));
-        const liveServices = visibleServices
-          .filter((s) => dynamicLiveCategoryIds.has(s.id))
-          .sort((a, b) => (a.id === 'cleaner' ? -1 : b.id === 'cleaner' ? 1 : 0));
-        const upcomingServices = visibleServices.filter(
-          (s) => !dynamicLiveCategoryIds.has(s.id)
-        );
-        const featuredLive = liveServices.find((s) => s.id === 'cleaner') || liveServices[0] || null;
-        const extraLiveServices = featuredLive ? liveServices.filter((s) => s.id !== featuredLive.id) : [];
+        )
+          .map((s) => ({
+            ...s,
+            startingPrice: Number(catalogConfig.prices[s.id] ?? s.startingPrice),
+            isLive: dynamicLiveCategoryIds.has(s.id),
+          }))
+          .sort((a, b) => {
+            if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+            if (a.id === 'cleaner') return -1;
+            if (b.id === 'cleaner') return 1;
+            return 0;
+          });
 
         return (
-          <section id="services" className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0 space-y-8">
+          <section id="services" className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
             <div id="results" className="scroll-mt-20" />
 
-            {/* ── 1. FEATURED LIVE SERVICE IN DEORIA ── */}
-            {featuredLive && (
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
               <div>
-                <div className="flex flex-wrap items-end justify-between gap-2 mb-3.5">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                      {isHi ? 'देवरिया में अभी लाइव' : 'Live Now in Deoria'}
-                    </span>
-                    <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
-                      {isHi ? 'आज बुक करने के लिए उपलब्ध सेवा' : 'Book Today in Deoria'}
-                    </h2>
-                  </div>
-                  <span className="text-xs font-bold text-slate-700">
-                    {isHi ? '₹119 से सेवाएं • ₹29 से बुकिंग शुल्क' : 'Services starting from ₹119 • Booking fee from ₹29'}
-                  </span>
-                </div>
-
-                {(() => {
-                  const FeaturedIcon = featuredLive.icon;
-                  return (
-                    <div className="rounded-3xl border-2 border-emerald-500 bg-gradient-to-br from-emerald-50/90 via-white to-brand-50/60 p-5 sm:p-7 shadow-soft">
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                        <div className="flex items-start gap-4 min-w-0 flex-1">
-                          <div className={`grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-2xl bg-gradient-to-br ${featuredLive.accent} text-white shadow-soft shrink-0`}>
-                            <FeaturedIcon className="h-7 w-7 sm:h-8 sm:w-8" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                                {isHi ? 'लाइव सेवा' : 'LIVE IN DEORIA'}
-                              </span>
-                              <span className="rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                                {isHi ? `₹${featuredLive.startingPrice} से शुरू` : `Services starting from ₹${featuredLive.startingPrice}`}
-                              </span>
-                            </div>
-
-                            <h3 className="font-display text-lg sm:text-2xl font-black text-slate-950 leading-snug">
-                              {featuredLive.title}
-                            </h3>
-                            <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                              {featuredLive.description}
-                            </p>
-
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                              {featuredLive.popularItems.map((item) => (
-                                <span
-                                  key={item}
-                                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
-                                >
-                                  ✓ {item}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-emerald-200/70 lg:pl-6 shrink-0">
-                          <div className="lg:text-right">
-                            <p className="text-[11px] uppercase font-bold text-slate-700">
-                              {isHi ? 'शुरुआती दर' : 'Services starting from'}
-                            </p>
-                            <p className="font-display text-2xl sm:text-3xl font-black text-emerald-800 leading-tight">
-                              ₹{featuredLive.startingPrice}
-                            </p>
-                            <p className="text-[11px] font-medium text-slate-600 mt-0.5 max-w-[240px]">
-                              {isHi
-                                ? 'बुकिंग शुल्क ₹29 से (₹29–₹199); सेवा शुल्क सीधे मददगार को'
-                                : 'Booking fee from ₹29 (₹29–₹199 tiered; service charge paid directly to helper)'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFilter(featuredLive.id);
-                              if (setSelectedCategory) setSelectedCategory(featuredLive.id);
-                              setView('category');
-                            }}
-                            className="btn-primary py-3.5 px-6 text-xs sm:text-sm font-black rounded-2xl shadow-soft inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-95"
-                          >
-                            <span>{isHi ? `${featuredLive.title} बुक करें` : `Book ${featuredLive.title}`}</span>
-                            <ArrowRight className="h-4 w-4 shrink-0" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {extraLiveServices.length > 0 && (
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                    {extraLiveServices.map((s) => {
-                      const ExtraIcon = s.icon;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            setFilter(s.id);
-                            if (setSelectedCategory) setSelectedCategory(s.id);
-                            setView('category');
-                          }}
-                          className="group card-hover p-4 sm:p-5 text-left flex flex-col justify-between rounded-2xl border border-emerald-200 bg-white hover:border-emerald-400 transition-all"
-                        >
-                          <div>
-                            <div className="flex items-start justify-between">
-                              <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
-                                <ExtraIcon className="h-5 w-5" />
-                              </div>
-                              <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] px-2 font-bold">
-                                Live
-                              </span>
-                            </div>
-                            <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700">
-                              {s.title}
-                            </h3>
-                            <p className="mt-1 text-xs text-slate-600 line-clamp-2">{s.description}</p>
-                          </div>
-                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                            <div>
-                              <span className="text-[10px] uppercase font-bold text-slate-600 block">From</span>
-                              <span className="font-extrabold text-brand-700 text-sm">₹{s.startingPrice}</span>
-                            </div>
-                            <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5">
-                              Book →
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {isHi ? 'देवरिया होम सर्विसेज' : 'Deoria Home Services'}
+                </span>
+                <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                  {isHi ? 'अपनी ज़रूरत की सेवा चुनें' : 'Choose a Service Category'}
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {isHi
+                    ? 'लाइव सेवाएं आज बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।'
+                    : 'Book live categories right away or tap upcoming categories to get notified at launch.'}
+                </p>
               </div>
-            )}
-
-            {/* ── 2. LAUNCHING SOON IN DEORIA (NOTIFY ME) ── */}
-            <div>
-              <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-800">
-                    <Bell className="h-3 w-3 text-amber-700" />
-                    {isHi ? 'देवरिया में जल्द शुरू हो रहा है' : 'Launching Soon in Deoria (Notify Me)'}
-                  </span>
-                  <h2 className="mt-0.5 font-display text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
-                    {isHi ? 'आने वाली सेवा श्रेणियां' : 'Upcoming Categories in Deoria'}
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    {isHi
-                      ? 'इन सेवाओं के लाइव होते ही SMS पाने के लिए किसी भी कार्ड पर टैप करें।'
-                      : 'Onboarding Aadhaar-verified partners now — tap any category to get notified as soon as it goes live.'}
-                  </p>
-                </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold text-slate-700">
+                  {isHi ? '₹119 से सेवाएं • ₹29 से बुकिंग शुल्क' : 'Services from ₹119 • Booking fee from ₹29'}
+                </span>
                 {filter !== 'all' && (
                   <button
                     type="button"
                     onClick={() => setFilter('all')}
-                    className="text-xs font-bold text-rose-500 hover:text-rose-600 inline-flex items-center gap-0.5 shrink-0"
+                    className="text-xs font-bold text-rose-600 hover:text-rose-700 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
                   >
                     Clear filter
                   </button>
                 )}
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full">
-                {upcomingServices.map((s) => {
-                  const Icon = s.icon;
-                  const isActive = filter === s.id || selectedCategory === s.id;
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full">
+              {visibleServices.map((s) => {
+                const Icon = s.icon;
+                const isActive = filter === s.id || selectedCategory === s.id;
 
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => {
-                        setNotifyTargetService(s.id);
-                        setNotifyModalOpen(true);
-                      }}
-                      className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border cursor-pointer ${
-                        isActive
-                          ? 'border-amber-500 ring-2 ring-amber-200 bg-amber-50/70 shadow-soft'
-                          : 'border-amber-200/80 bg-white hover:border-amber-300 hover:bg-amber-50/30 hover:shadow-sm'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className={`grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2 shrink-0 opacity-90`}>
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <span className="badge bg-amber-100 text-amber-800 border border-amber-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
-                            Launching Soon
-                          </span>
-                        </div>
-                        <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-amber-900 transition-colors leading-snug break-words">
-                          {s.title}
-                        </h3>
-                        <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                          {s.description}
-                        </p>
-                      </div>
-                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-slate-700 leading-tight">
-                          {isHi ? 'लॉन्च पर दरें घोषित' : 'Pricing announced at launch'}
-                        </span>
-                        <span className="text-[11px] sm:text-xs font-bold text-amber-800 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                          Notify Me 🔔
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-
-                {/* Balanced 8th Card so 4-column desktop / 2-column mobile grid has no orphan slot */}
-                {upcomingServices.length % 4 !== 0 && (
+                return (
                   <button
+                    key={s.id}
                     type="button"
-                    onClick={() => {
-                      setNotifyTargetService(null);
-                      setNotifyModalOpen(true);
-                    }}
-                    className="group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer"
+                    onClick={() => openCategoryOrWaitlist(s.id)}
+                    className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border cursor-pointer ${
+                      s.isLive
+                        ? isActive
+                          ? 'border-emerald-600 ring-2 ring-emerald-200 bg-emerald-50/60 shadow-soft'
+                          : 'border-emerald-300 bg-white hover:border-emerald-500 hover:bg-emerald-50/20 hover:shadow-md'
+                        : isActive
+                        ? 'border-amber-500 ring-2 ring-amber-200 bg-amber-50/70 shadow-soft'
+                        : 'border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/30 hover:shadow-sm'
+                    }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2 shrink-0">
-                          <Bell className="h-5 w-5" />
+                        <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                          <Icon className="h-5 w-5" />
                         </div>
-                        <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
-                          Waitlist
-                        </span>
+                        {s.isLive ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 text-white text-[9px] sm:text-[10px] px-2.5 py-0.5 font-black uppercase tracking-wider whitespace-nowrap">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                            {isHi ? 'लाइव' : 'LIVE NOW'}
+                          </span>
+                        ) : (
+                          <span className="badge bg-amber-100 text-amber-800 border border-amber-200 text-[9px] sm:text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
+                            {isHi ? 'जल्द आ रहा है' : 'COMING SOON'}
+                          </span>
+                        )}
                       </div>
-                      <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
-                        {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
+
+                      <h3
+                        className={`mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 leading-snug break-words transition-colors ${
+                          s.isLive ? 'group-hover:text-emerald-800' : 'group-hover:text-amber-900'
+                        }`}
+                      >
+                        {s.title}
                       </h3>
-                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                        {isHi
-                          ? 'अपनी कॉलोनी व ज़रूरत बताएं — हम देवरिया में प्राथमिकता से लॉन्च करेंगे।'
-                          : 'Tell us which category you want next in your Deoria colony.'}
+                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {s.description}
                       </p>
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-700">
-                        {isHi ? 'देवरिया प्राथमिकता सूची' : 'Deoria launch waitlist'}
-                      </span>
-                      <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                        Request Now →
-                      </span>
+
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      {s.isLive ? (
+                        <>
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-600 block">
+                              {isHi ? 'शुरुआती दर' : 'From'}
+                            </span>
+                            <span className="font-extrabold text-slate-950 text-sm">
+                              ₹{s.startingPrice}
+                            </span>
+                          </div>
+                          <span className="text-xs font-extrabold text-emerald-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            {isHi ? 'बुक करें →' : 'Book Now →'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[11px] font-semibold text-slate-700 leading-tight">
+                            {isHi ? 'लॉन्च पर दरें घोषित' : 'Pricing announced at launch'}
+                          </span>
+                          <span className="text-[11px] sm:text-xs font-bold text-amber-800 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            {isHi ? 'सूचित करें 🔔' : 'Notify Me 🔔'}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </button>
-                )}
-              </div>
+                );
+              })}
+
+              {/* Optional Waitlist Card only when needed to balance 4-column grid */}
+              {visibleServices.length % 4 !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifyTargetService(null);
+                    setNotifyModalOpen(true);
+                  }}
+                  className="group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
+                        <Bell className="h-5 w-5" />
+                      </div>
+                      <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
+                        Waitlist
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
+                      {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
+                    </h3>
+                    <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+                      {isHi
+                        ? 'अपनी कॉलोनी व ज़रूरत बताएं — हम देवरिया में प्राथमिकता से लॉन्च करेंगे।'
+                        : 'Tell us which category you want next in your Deoria colony.'}
+                    </p>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      {isHi ? 'देवरिया प्राथमिकता सूची' : 'Deoria launch waitlist'}
+                    </span>
+                    <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                      Request Now →
+                    </span>
+                  </div>
+                </button>
+              )}
             </div>
           </section>
         );
