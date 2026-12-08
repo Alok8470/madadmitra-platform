@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useMemo, useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   Search,
   Star,
@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Zap,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   Sparkles,
@@ -34,62 +32,6 @@ import type { AreaAvailabilityResult } from '../types';
 const SOSBookingModal = lazy(() => import('./SOSBookingModal'));
 const NotifyDemandModal = lazy(() => import('./NotifyDemandModal'));
 
-// ─── Offer Banner Data ────────────────────────────────────────────────────────
-const OFFER_BANNERS = [
-  {
-    id: 'b1',
-    bg: 'from-violet-600 via-purple-600 to-indigo-700',
-    icon: '🎉',
-    label: 'LAUNCH OFFER',
-    title: 'First Booking Free Platform Fee',
-    subtitle: 'Use code MADADDO — ₹0 Booking Fee on your first booking (once per account)',
-    cta: 'Apply MADADDO',
-    accent: 'bg-white/20',
-    textAccent: 'text-white',
-    blob1: 'bg-white/10',
-    blob2: 'bg-purple-400/20',
-  },
-  {
-    id: 'b2',
-    bg: 'from-emerald-600 via-teal-600 to-cyan-700',
-    icon: '✨',
-    label: 'LIVE NOW',
-    title: 'House Maid & Home Cleaning',
-    subtitle: 'Daily sweeping, mopping, utensil wash & kitchen clean • Pay helper after work',
-    cta: 'Book Maid Now',
-    accent: 'bg-white/20',
-    textAccent: 'text-white',
-    blob1: 'bg-emerald-400/20',
-    blob2: 'bg-white/10',
-  },
-  {
-    id: 'b3',
-    bg: 'from-amber-700 via-orange-700 to-rose-700',
-    icon: '⚡',
-    label: 'PRIORITY',
-    title: 'Priority Maid Dispatch',
-    subtitle: 'Faster helper assignment (+₹30 priority add-on) in active areas',
-    cta: 'Request Now',
-    accent: 'bg-white/20',
-    textAccent: 'text-white',
-    blob1: 'bg-amber-400/20',
-    blob2: 'bg-white/10',
-  },
-  {
-    id: 'b4',
-    bg: 'from-brand-700 via-brand-600 to-sky-700',
-    icon: '🛡️',
-    label: 'FAIR PAY PROMISE',
-    title: 'Your helper keeps 100% of the service charge',
-    subtitle: 'Fixed upfront rate cards • Pay directly via Cash or UPI after work completion.',
-    cta: 'Explore Services',
-    accent: 'bg-white/20',
-    textAccent: 'text-white',
-    blob1: 'bg-brand-400/20',
-    blob2: 'bg-sky-400/10',
-  },
-];
-
 export default function Homepage() {
   const { workers, bookings, city, setView, catalogMode, openAuthModal, setSelectedCategory, selectedCategory } = useApp();
   const { language } = useLanguage();
@@ -97,10 +39,7 @@ export default function Homepage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ServiceId | 'all'>('all');
   const [showSosModal, setShowSosModal] = useState(false);
-  const [bannerIdx, setBannerIdx] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const autoRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Area-based availability check state
   const [checkingArea, setCheckingArea] = useState(true);
@@ -255,82 +194,26 @@ export default function Homepage() {
     document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // ── Carousel auto-advance & scroll-snap sync ─────────────────────────────
-  const scrollTo = useCallback((idx: number) => {
-    const next = (idx + OFFER_BANNERS.length) % OFFER_BANNERS.length;
-    setBannerIdx(next);
-    if (carouselRef.current) {
-      carouselRef.current.scrollTo({
-        left: next * carouselRef.current.clientWidth,
-        behavior: 'smooth',
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    autoRef.current = setInterval(() => {
-      setBannerIdx((prev) => {
-        const next = (prev + 1) % OFFER_BANNERS.length;
-        if (carouselRef.current) {
-          carouselRef.current.scrollTo({
-            left: next * carouselRef.current.clientWidth,
-            behavior: 'smooth',
-          });
-        }
-        return next;
-      });
-    }, 4500);
-    return () => { if (autoRef.current) clearInterval(autoRef.current); };
-  }, []);
-
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // ── Handle Banner CTA actions ─────────────────────────────────────────────
-  const handleBannerAction = (bannerId: string) => {
-    switch (bannerId) {
-      case 'b1': {
-        // Slide 1: Launch offer — save pending MADADDO promo, copy code & scroll to live service
-        setPendingPromoCode('MADADDO');
-        try {
-          if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText('MADADDO');
-          }
-        } catch {
-          // fallback
-        }
-        setToastMsg(isHi ? '🎉 प्रोमो कोड MADADDO लागू हो गया! पहली बुकिंग पर ₹0 बुकिंग शुल्क।' : '🎉 Promo MADADDO saved! Applies ₹0 booking fee at checkout (eligible accounts).');
-        setTimeout(() => setToastMsg(null), 4000);
-        const servicesEl = document.getElementById('services') || document.getElementById('results');
-        if (servicesEl) {
-          servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        break;
+  const handleApplyLaunchPromo = () => {
+    setPendingPromoCode('MADADDO');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText('MADADDO');
       }
-      case 'b2': {
-        // Slide 2: Live House Maid & Cleaning — navigate directly to cleaner rate card
-        openCategoryOrWaitlist('cleaner');
-        break;
-      }
-      case 'b3': {
-        // Slide 3: 30-min urgent dispatch — open emergency modal
-        setShowSosModal(true);
-        break;
-      }
-      case 'b4': {
-        // Slide 4: Customer-framed 0% helper commission promise -> explore services
-        const servicesEl = document.getElementById('services') || document.getElementById('results');
-        if (servicesEl) {
-          servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        break;
-      }
-      default: {
-        const servicesEl = document.getElementById('services') || document.getElementById('results');
-        if (servicesEl) {
-          servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        break;
-      }
+    } catch {
+      // fallback
+    }
+    setToastMsg(
+      isHi
+        ? 'प्रोमो कोड MADADDO लागू हो गया! पहली बुकिंग पर ₹0 बुकिंग शुल्क।'
+        : 'Promo MADADDO saved! Applies ₹0 booking fee on your first booking.'
+    );
+    setTimeout(() => setToastMsg(null), 4000);
+    const servicesEl = document.getElementById('services') || document.getElementById('results');
+    if (servicesEl) {
+      servicesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -442,10 +325,10 @@ export default function Homepage() {
               <h1 className="font-display text-[1.9rem] sm:text-4xl lg:text-[3.05rem] font-extrabold leading-[1.09] tracking-tight text-white text-balance">
                 {isHi ? 'घर के लिए भरोसेमंद\nमददगार खोजें' : 'Find Trusted Helpers\nfor Your Home'}
               </h1>
-              <p className="mt-3 text-sm sm:text-base text-blue-100 leading-relaxed max-w-lg font-normal">
+              <p className="mt-3 text-sm sm:text-base text-blue-100 leading-relaxed max-w-xl font-normal">
                 {isHi
-                  ? 'अपने क्षेत्र में आधार-सत्यापित मददगार तय रेट-कार्ड और OTP सुरक्षा के साथ घर बैठे बुक करें।'
-                  : 'Book Aadhaar-verified home helpers in your area with fixed upfront rate cards and doorstep OTP security.'}
+                  ? '₹119 से सेवाएं शुरू • ₹29+ बुकिंग शुल्क ऑनलाइन • 0% कमीशन के साथ सीधे आधार-सत्यापित मददगार को भुगतान।'
+                  : 'Services starting from ₹119 • ₹29+ booking fee online • 0% commission for helpers — pay your verified helper directly after work.'}
               </p>
 
               {/* Streamlined Single Search Bar */}
@@ -538,10 +421,10 @@ export default function Homepage() {
               </div>
             </div>
 
-            {/* ── RIGHT COLUMN: Photorealistic Editorial Showcase Card ── */}
-            <div className="hidden lg:flex lg:col-span-5 items-center justify-center relative select-none">
-              <div className="relative w-full max-w-md rounded-3xl bg-white/10 backdrop-blur-md border border-white/25 p-2 shadow-2xl">
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-brand-950">
+            {/* ── RIGHT COLUMN: Balanced Showcase Card (Zero Overlapping Elements) ── */}
+            <div className="hidden lg:flex lg:col-span-5 items-center justify-center">
+              <div className="w-full max-w-md rounded-3xl bg-white/10 backdrop-blur-md border border-white/25 p-3 shadow-2xl space-y-3">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-brand-950">
                   <img
                     src="/hero-helper.jpg"
                     alt={
@@ -555,48 +438,38 @@ export default function Homepage() {
                     decoding="async"
                     className="h-full w-full object-cover object-center"
                   />
-                  {/* Scrim for guaranteed legibility of top & bottom glass overlays */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-950/10 to-slate-950/20 pointer-events-none" />
+                </div>
 
-                  {/* Top-Left Frosted Quality Standard Badge */}
-                  <div className="absolute top-3 left-3 right-12 sm:right-auto max-w-[260px] rounded-2xl bg-white/95 backdrop-blur-md border border-white/80 px-3.5 py-2.5 shadow-lg flex items-center gap-2.5">
-                    <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-                      <ShieldCheck className="h-5 w-5 text-emerald-700" />
+                <div className="rounded-2xl bg-white p-4 shadow-md flex items-center justify-between gap-3 text-slate-900">
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      <span>{isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-Verified Helpers'}</span>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 leading-none">
-                        {isHi ? 'गुणवत्ता मानक' : 'Quality Standard'}
-                      </p>
-                      <p className="text-xs font-black text-slate-950 mt-1 truncate">
-                        {isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-Verified Helpers'}
-                      </p>
-                    </div>
+                    <p className="text-sm font-black text-slate-950 mt-1 leading-tight">
+                      {isHi ? '₹119 से सेवाएं • ₹29+ बुकिंग शुल्क' : 'Services from ₹119 • ₹29+ booking fee'}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">
+                      {isHi ? '0% कमीशन • तय रेट-कार्ड' : '0% helper commission • Fixed rate-card'}
+                    </p>
                   </div>
-
-                  {/* Bottom Frosted Pricing & Direct Booking Card */}
                   <button
                     type="button"
                     onClick={() => openCategoryOrWaitlist('cleaner')}
-                    className="group absolute bottom-3 left-3 right-3 rounded-2xl bg-white/95 hover:bg-white backdrop-blur-md border border-white px-4 py-3 shadow-xl flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2.5 min-h-[44px] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                      dynamicLiveCategoryIds.has('cleaner')
+                        ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                        : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-black text-slate-950 leading-tight">
-                        {isHi ? '₹119 से सेवाएं शुरू' : 'Services from ₹119'}
-                      </p>
-                      <p className="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">
-                        {isHi ? 'तय रेट-कार्ड • काम के बाद भुगतान' : 'Fixed rate-card • Pay helper after work'}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition-colors ${
-                        dynamicLiveCategoryIds.has('cleaner')
-                          ? 'bg-emerald-700 text-white group-hover:bg-emerald-800'
-                          : 'bg-amber-100 text-amber-900 border border-amber-300'
-                      }`}
-                    >
+                    <span>
                       {dynamicLiveCategoryIds.has('cleaner')
-                        ? isHi ? 'बुक करें →' : 'LIVE NOW →'
-                        : isHi ? 'सूचित करें' : 'WAITLIST'}
+                        ? isHi
+                          ? 'बुक करें →'
+                          : 'Book Now →'
+                        : isHi
+                        ? 'सूचित करें'
+                        : 'Notify Me'}
                     </span>
                   </button>
                 </div>
@@ -607,107 +480,43 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ OFFER BANNER CAROUSEL ════════════════ */}
-      <section className="mx-auto max-w-6xl px-3 sm:px-4 mt-5 w-full min-w-0 overflow-hidden">
-        <h2 className="sr-only">{isHi ? 'प्रमुख ऑफ़र और योजनाएं' : 'Featured Service Offers'}</h2>
-        <div className="relative w-full min-w-0">
-
-          {/* ── Slides track ── Horizontal scroll-snap container with full-width non-bleeding slides */}
-          <div
-            ref={carouselRef}
-            onScroll={() => {
-              const el = carouselRef.current;
-              if (!el || el.clientWidth === 0) return;
-              const current = Math.round(el.scrollLeft / el.clientWidth);
-              if (current !== bannerIdx && current >= 0 && current < OFFER_BANNERS.length) {
-                setBannerIdx(current);
-              }
-            }}
-            className="flex w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth rounded-2xl relative z-10"
-          >
-            {OFFER_BANNERS.map((b) => (
-              <div
-                key={b.id}
-                className={`relative w-full min-w-full shrink-0 snap-center snap-always rounded-2xl bg-gradient-to-r ${b.bg} overflow-hidden cursor-pointer select-none box-border`}
-                onClick={() => handleBannerAction(b.id)}
-              >
-                {/* Decorative blobs inside slide */}
-                <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${b.blob1} blur-2xl pointer-events-none`} />
-                <div className={`absolute -left-8 bottom-0 h-24 w-24 rounded-full ${b.blob2} blur-2xl pointer-events-none`} />
-
-                {/* Inner content — px-14/sm:px-16 ensures 40-44px carousel nav arrows never overlap slide text */}
-                <div className="relative z-10 flex items-center justify-between gap-3 px-14 sm:px-16 py-4 sm:py-6 min-w-0 w-full box-border">
-                  <div className="min-w-0 flex-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/35 border border-white/25 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white uppercase mb-1.5 max-w-full">
-                      <span className="shrink-0">{b.icon}</span>
-                      <span className="truncate">{b.label}</span>
-                    </div>
-                    <h3 className="font-display font-black text-white text-[13px] sm:text-lg leading-snug break-words">
-                      {b.title}
-                    </h3>
-                    <p className="mt-1 text-[11px] sm:text-xs text-white leading-relaxed max-w-md break-words">
-                      {b.subtitle}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBannerAction(b.id);
-                      }}
-                      className="mt-2.5 sm:mt-3 relative z-20 cursor-pointer pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-md hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      {b.cta} <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                    </button>
-                  </div>
-                  <div className="hidden sm:block text-5xl shrink-0 opacity-90 pr-1">{b.icon}</div>
-                </div>
+      {/* ════════════════ SINGLE LAUNCH OFFER CARD (MADADDO) ════════════════ */}
+      <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0">
+        <div className="rounded-2xl bg-white border border-brand-200/90 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 border border-brand-200/80">
+              <Tag className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-brand-700">
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>{isHi ? 'लॉन्च ऑफ़र' : 'Launch Offer'}</span>
               </div>
-            ))}
+              <h2 className="font-display text-sm sm:text-base font-extrabold text-slate-950 mt-1 leading-snug">
+                {isHi
+                  ? 'पहली बुकिंग पर ₹0 बुकिंग शुल्क — कोड MADADDO'
+                  : '₹0 Booking Fee on Your First Booking'}
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                {isHi
+                  ? 'चेकआउट के समय प्रोमो कोड MADADDO लागू करें (प्रति अकाउंट एक बार)।'
+                  : 'Apply promo code MADADDO at checkout to waive the booking fee on your first booking (once per account).'}
+              </p>
+            </div>
           </div>
 
-          {/* ── Nav arrows container — pointer-events-none so it never blocks slide content, arrows have pointer-events-auto ── */}
-          <div className="absolute inset-y-0 left-1.5 right-1.5 flex items-center justify-between pointer-events-none z-30">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 font-mono text-xs font-black tracking-wider text-slate-800 select-all">
+              MADADDO
+            </span>
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                scrollTo(bannerIdx - 1);
-              }}
-              className="pointer-events-auto h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
-              aria-label="Previous slide"
+              onClick={handleApplyLaunchPromo}
+              className="btn-primary px-4 py-2.5 min-h-[44px] text-xs font-bold rounded-xl shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
             >
-              <ChevronLeft className="h-4 w-4 text-slate-800" />
+              <span>{isHi ? 'MADADDO लागू करें' : 'Apply MADADDO'}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                scrollTo(bannerIdx + 1);
-              }}
-              className="pointer-events-auto h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-white active:scale-90 transition-all cursor-pointer"
-              aria-label="Next slide"
-            >
-              <ChevronRight className="h-4 w-4 text-slate-800" />
-            </button>
-          </div>
-
-          {/* Dot Indicators */}
-          <div className="flex items-center justify-center gap-1.5 mt-3 relative z-20">
-            {OFFER_BANNERS.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => scrollTo(i)}
-                className={`rounded-full transition-all cursor-pointer p-1 ${i === bannerIdx ? 'bg-brand-100' : 'hover:bg-slate-200/70'}`}
-                aria-label={`Go to slide ${i + 1}`}
-              >
-                <span
-                  className={`block rounded-full transition-all ${
-                    i === bannerIdx ? 'w-5 h-1.5 bg-brand-600' : 'w-1.5 h-1.5 bg-slate-400'
-                  }`}
-                />
-              </button>
-            ))}
           </div>
         </div>
       </section>
@@ -806,7 +615,7 @@ export default function Homepage() {
                     key={s.id}
                     type="button"
                     onClick={() => openCategoryOrWaitlist(s.id)}
-                    className={`group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                    className={`group h-full p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                       s.isLive
                         ? isActive
                           ? 'border-emerald-600 ring-2 ring-emerald-200 bg-emerald-50/70 shadow-card'
@@ -822,13 +631,13 @@ export default function Homepage() {
                           <Icon className="h-5 w-5" />
                         </div>
                         {s.isLive ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 text-white text-[9px] sm:text-[10px] px-2.5 py-0.5 font-black uppercase tracking-wider whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
                             <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                            {isHi ? 'लाइव' : 'LIVE NOW'}
+                            {isHi ? 'लाइव' : 'Live now'}
                           </span>
                         ) : (
-                          <span className="badge bg-amber-100 text-amber-800 border border-amber-200 text-[9px] sm:text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
-                            {isHi ? 'जल्द आ रहा है' : 'COMING SOON'}
+                          <span className="badge bg-amber-100 text-amber-900 border border-amber-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
+                            {isHi ? 'जल्द आ रहा है' : 'Coming soon'}
                           </span>
                         )}
                       </div>
@@ -840,7 +649,7 @@ export default function Homepage() {
                       >
                         {s.title}
                       </h3>
-                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 min-h-[2.25rem] leading-relaxed">
                         {s.description}
                       </p>
                     </div>
@@ -850,10 +659,16 @@ export default function Homepage() {
                         <>
                           <div>
                             <span className="text-[10px] uppercase font-bold text-slate-600 block">
-                              {isHi ? 'शुरुआती दर' : 'From'}
+                              {s.id === 'cleaner'
+                                ? isHi
+                                  ? 'रेट-कार्ड टास्क'
+                                  : 'Rate-card tasks'
+                                : isHi
+                                ? 'शुरुआती दर'
+                                : 'From'}
                             </span>
                             <span className="font-extrabold text-slate-950 text-sm">
-                              ₹{s.startingPrice}
+                              {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
                             </span>
                           </div>
                           <span className="text-xs font-extrabold text-emerald-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
@@ -862,11 +677,17 @@ export default function Homepage() {
                         </>
                       ) : (
                         <>
-                          <span className="text-[11px] font-semibold text-slate-700 leading-tight">
-                            {isHi ? 'लॉन्च पर दरें घोषित' : 'Pricing announced at launch'}
-                          </span>
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                              {isHi ? 'आगामी सेवा' : 'Launching soon'}
+                            </span>
+                            <span className="font-bold text-slate-700 text-xs">
+                              {isHi ? `₹${s.startingPrice} से` : `From ₹${s.startingPrice}`}
+                            </span>
+                          </div>
                           <span className="text-[11px] sm:text-xs font-bold text-amber-800 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                            {isHi ? 'सूचित करें 🔔' : 'Notify Me 🔔'}
+                            <Bell className="h-3.5 w-3.5 shrink-0" />
+                            <span>{isHi ? 'सूचित करें' : 'Notify Me'}</span>
                           </span>
                         </>
                       )}

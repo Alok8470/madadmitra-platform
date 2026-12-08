@@ -16,6 +16,7 @@ import {
   Sparkles,
   Bell,
   Lock,
+  HelpCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -35,18 +36,35 @@ import type { AreaAvailabilityResult, ServiceId, ServiceItemSKU } from '../types
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
 export default function CategoryPage() {
-  const { workers, city, selectedCategory, setView, setSelectedWorker, preferredHelper, setPreferredHelper, catalogMode, showToast } = useApp();
+  const {
+    workers,
+    city,
+    selectedCategory,
+    setSelectedCategory,
+    setView,
+    setSelectedWorker,
+    preferredHelper,
+    setPreferredHelper,
+    catalogMode,
+    showToast,
+  } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
-  const isRepairCategory = ['electrician', 'plumber', 'carpenter', 'painter'].includes(selectedCategory || '');
-  const isSubscriptionCategory = selectedCategory === 'cook' || selectedCategory === 'cleaner';
+  const activeCategoryId = useMemo<ServiceId>(() => {
+    const matched = SERVICES.find((s) => s.id === selectedCategory);
+    return (matched ? matched.id : 'cleaner') as ServiceId;
+  }, [selectedCategory]);
+
+  const isRepairCategory = ['electrician', 'plumber', 'carpenter', 'painter'].includes(activeCategoryId);
+  const isSubscriptionCategory = activeCategoryId === 'cook' || activeCategoryId === 'cleaner';
 
   const [activeTab, setActiveTab] = useState<'rate_card' | 'workers' | 'parts'>('rate_card');
   const [planFrequency, setPlanFrequency] = useState<PlanFrequency>('one_time');
   const [selectedSkus, setSelectedSkus] = useState<Record<string, number>>({});
   const [selectedParts, setSelectedParts] = useState<Record<string, number>>({});
   const [expandedSku, setExpandedSku] = useState<string | null>(null);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [showCartCheckout, setShowCartCheckout] = useState(false);
   const [confirmedDispatchData, setConfirmedDispatchData] = useState<ConfirmedRateCardDispatch | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
@@ -65,10 +83,9 @@ export default function CategoryPage() {
   const [checkingArea, setCheckingArea] = useState(true);
 
   const isCategoryEnabledInCatalog = useMemo(() => {
-    if (!selectedCategory) return false;
     const cfg = getPlatformCatalogConfig();
-    return (cfg.statuses[selectedCategory] || 'coming_soon') === 'live';
-  }, [selectedCategory]);
+    return (cfg.statuses[activeCategoryId] || 'coming_soon') === 'live';
+  }, [activeCategoryId]);
 
   const isBookingLiveInSelectedArea =
     !checkingArea &&
@@ -80,32 +97,47 @@ export default function CategoryPage() {
   useEffect(() => {
     let active = true;
     setCheckingArea(true);
-    checkAreaAvailability(city, selectedCategory || undefined, workers).then((res) => {
-      if (active) {
-        setAreaAvailability(res);
-        setCheckingArea(false);
-      }
-    });
+    checkAreaAvailability(city, activeCategoryId, workers)
+      .then((res) => {
+        if (active) {
+          setAreaAvailability(res);
+          setCheckingArea(false);
+        }
+      })
+      .catch(() => {
+        if (active) setCheckingArea(false);
+      });
     return () => {
       active = false;
     };
-  }, [city, selectedCategory, workers]);
+  }, [city, activeCategoryId, workers]);
 
   const cleanArea = city.replace(/\(coming soon\)/i, '').trim();
 
-  const categoryData = SERVICES.find((s) => s.id === selectedCategory);
+  const categoryData = useMemo(
+    () => SERVICES.find((s) => s.id === activeCategoryId) || SERVICES[1] || SERVICES[0],
+    [activeCategoryId]
+  );
 
   // Available SKUs for this service
   const categorySkus = useMemo(() => {
-    if (!selectedCategory) return [];
-    return SERVICE_SKUS.filter((s) => s.serviceId === selectedCategory);
-  }, [selectedCategory]);
+    return SERVICE_SKUS.filter((s) => s.serviceId === activeCategoryId);
+  }, [activeCategoryId]);
 
   // Available Hardware Parts for this service
   const categoryParts = useMemo(() => {
-    if (!selectedCategory) return [];
-    return HARDWARE_PARTS.filter((p) => p.serviceId === selectedCategory);
-  }, [selectedCategory]);
+    return HARDWARE_PARTS.filter((p) => p.serviceId === activeCategoryId);
+  }, [activeCategoryId]);
+
+  const handleSwitchCategory = (nextCatId: ServiceId) => {
+    if (nextCatId === activeCategoryId) return;
+    setSelectedCategory(nextCatId);
+    setSelectedSkus({});
+    setSelectedParts({});
+    setExpandedSku(null);
+    setActiveTab('rate_card');
+    setPlanFrequency('one_time');
+  };
 
   // Adjust SKU for selected frequency (applicable to Cook & Cleaner)
   const getAdjustedSku = useCallback((sku: ServiceItemSKU, freq: PlanFrequency) => {
@@ -155,14 +187,13 @@ export default function CategoryPage() {
 
   // Available Workers
   const filteredWorkers = useMemo(() => {
-    if (!selectedCategory) return [];
     return workers.filter((w) => {
       if (catalogMode === 'verified_only') {
         const isVer = w.verification_status === 'verified' && (w.verified === true || w.is_verified === true);
         if (!isVer) return false;
       }
       if (!w.online) return false;
-      if (w.service !== selectedCategory) return false;
+      if (w.service !== activeCategoryId) return false;
 
       const selectedLower = city.toLowerCase().trim();
       const selectedIsDeoria = isDeoriaLocation(city);
@@ -205,7 +236,7 @@ export default function CategoryPage() {
 
       return matchesPrimary || matchesServiceable || (!selectedIsDeoria && workerCityLower === selectedLower);
     });
-  }, [workers, city, selectedCategory, catalogMode]);
+  }, [workers, city, activeCategoryId, catalogMode]);
 
   // Workers enriched with locality-to-locality distance info and sorted nearest-first
   const displayedWorkers = useMemo(() => {
@@ -336,23 +367,48 @@ export default function CategoryPage() {
     }
   };
 
-  if (!categoryData) {
-    return (
-      <div className="py-20 text-center">
-        <p>Category not found.</p>
-        <button onClick={() => setView('home')} className="btn-primary mt-4">
-          Back to Home
-        </button>
-      </div>
-    );
-  }
-
   const Icon = categoryData.icon;
+  const cfgStatuses = getPlatformCatalogConfig().statuses;
+
+  const categoryFaqs = [
+    {
+      q: isHi
+        ? `${categoryData.title} की दरें कैसे तय होती हैं?`
+        : `How does ${categoryData.title} fixed rate-card pricing work?`,
+      a: isHi
+        ? `${categoryData.title} के लिए सभी टास्क ₹${categoryData.startingPrice} से शुरू होकर स्पष्ट फिक्स्ड रेट-कार्ड में दिखते हैं (हाउस मेड व सफाई टास्क ₹119–₹299)। हर सेवा के अंदर 'What is Included?' में कार्य का पूरा विवरण है — घर पहुंचने पर कोई मोलभाव नहीं।`
+        : `Every task under ${categoryData.title} has an upfront fixed rate starting from ₹${categoryData.startingPrice}${activeCategoryId === 'cleaner' ? ' (₹119–₹299 across daily utensil wash, sweeping/mopping, bathroom scrub & kitchen degreasing)' : ''}. Tap "What is Included?" on any task card to inspect scope before booking.`,
+    },
+    {
+      q: isHi
+        ? 'बुकिंग शुल्क और सीधे मददगार भुगतान (0% कमीशन) कैसे काम करते हैं?'
+        : 'How do the ₹29+ booking fee and 0% helper commission work?',
+      a: isHi
+        ? 'स्लॉट कन्फर्म करने के लिए केवल ₹29–₹199 का छोटा टियर बुकिंग शुल्क (या पहली बुकिंग पर MADADDO कोड से ₹0) ऑनलाइन दें। काम पूरा होने के बाद सेवा शुल्क का 100% सीधे मददगार को नकद या UPI से दें — 0% कमीशन।'
+        : 'Pay only the tiered booking fee online (from ₹29, or ₹0 on your first booking with code MADADDO) to confirm dispatch. Once work is finished, pay 100% of the service charge directly to your helper via Cash or helper UPI with 0% commission deducted.',
+    },
+    {
+      q: isHi
+        ? 'क्या हर मददगार सत्यापित होता है और OTP सुरक्षा मिलती है?'
+        : 'Are helpers verified and protected with Start/End OTPs?',
+      a: isHi
+        ? 'हां। प्रत्येक मददगार सहमति-आधारित आधार KYC जांच पूरी करने के बाद ही ऑनलाइन होता है। बुकिंग स्वीकार होने तक फोन नंबर सुरक्षित रहता है और विज़िट के समय स्टार्ट व एंड OTP सत्यापन होता है।'
+        : 'Yes. Every helper completes consent-based Aadhaar KYC verification before onboarding. Contact details stay masked until helper acceptance, and every visit uses Start & End OTP verification.',
+    },
+    {
+      q: isHi
+        ? `यदि ${cleanArea} में अभी मददगार उपलब्ध न हों या री-वर्क की ज़रूरत हो तो क्या होगा?`
+        : `What if helpers are not live in ${cleanArea} yet or I need 48-hour support?`,
+      a: isHi
+        ? `यदि ${cleanArea} में कोई सेवा अभी 'Coming soon' है तो आप 'Notify Me' से वेटलिस्ट अलर्ट पा सकते हैं। सक्रिय बुकिंग में काम पूरा होने के 48 घंटे के भीतर समस्या होने पर My Bookings या हेल्प डेस्क से निःशुल्क री-वर्क सहायता मिलती है।`
+        : `If this category shows Coming soon in ${cleanArea}, tap Notify Me When Live to join the area launch waitlist. For completed bookings, our Support Help Desk coordinates 48-hour re-work assistance at zero extra booking fee.`,
+    },
+  ];
 
   return (
     <div className="pb-44 sm:pb-36 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
       {/* Header Back & Location */}
-      <div className="flex items-center justify-between gap-2 mb-6 min-w-0">
+      <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
         <button
           onClick={() => setView('home')}
           className="btn-ghost flex items-center gap-1.5 sm:gap-2 text-slate-600 px-2 sm:px-3 shrink-0"
@@ -375,6 +431,39 @@ export default function CategoryPage() {
         </span>
       </div>
 
+      {/* Category Switcher Strip (direct route friendly) */}
+      <nav aria-label="Service categories" className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-3">
+        {SERVICES.filter((s) => (cfgStatuses[s.id] || 'coming_soon') !== 'hidden').map((s) => {
+          const selected = s.id === activeCategoryId;
+          const isCatLive =
+            (cfgStatuses[s.id] || 'coming_soon') === 'live' &&
+            !areaAvailability.isComingSoonArea;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => handleSwitchCategory(s.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
+                selected
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  selected
+                    ? 'bg-white'
+                    : isCatLive
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-400'
+                }`}
+              />
+              <span>{s.title}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Premium Hero Banner */}
       <div
         className={`rounded-3xl bg-gradient-to-br ${categoryData.accent} p-5 sm:p-10 text-white shadow-elevated relative overflow-hidden mb-6 w-full max-w-full`}
@@ -382,21 +471,41 @@ export default function CategoryPage() {
         <div className="absolute right-0 top-0 opacity-15 pointer-events-none overflow-hidden">
           <Icon className="w-36 h-36 sm:w-56 sm:h-56 transform translate-x-4 -translate-y-4" />
         </div>
-        <div className="relative z-10 max-w-xl">
+        <div className="relative z-10 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold border ${
+                isBookingLiveInSelectedArea
+                  ? 'bg-emerald-600/90 text-white border-emerald-300/60'
+                  : 'bg-amber-400 text-slate-950 border-amber-200'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isBookingLiveInSelectedArea ? 'bg-white animate-pulse' : 'bg-slate-950'
+                }`}
+              />
+              {isBookingLiveInSelectedArea
+                ? isHi
+                  ? `${cleanArea} में लाइव`
+                  : `Live now in ${cleanArea}`
+                : isHi
+                ? `${cleanArea} में जल्द आ रहा है`
+                : `Coming soon in ${cleanArea}`}
+            </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-xs font-bold text-white border border-white/25">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-              {isHi ? 'हर मददगार आधार-सत्यापित' : 'Every helper is Aadhaar-verified'}
+              {isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-verified helpers'}
             </span>
             <AadhaarVerifyExplainer isHi={isHi} dark />
           </div>
-          <h1 className="font-display text-xl sm:text-4xl font-black tracking-tight text-white">
+          <h1 className="font-display text-2xl sm:text-4xl font-black tracking-tight text-white">
             {categoryData.title}
           </h1>
-          <p className="mt-2 text-white/90 text-xs sm:text-sm leading-relaxed font-medium">
+          <p className="mt-2 text-white/95 text-xs sm:text-sm leading-relaxed font-medium">
             {isHi
-              ? 'तय अग्रिम दरें, हर मददगार आधार-सत्यापित, और काम के बाद सीधे मददगार को भुगतान (0% कमीशन)।'
-              : 'Fixed upfront rate card with zero on-site haggling. Every helper is Aadhaar-verified, with 48-Hour Re-work Guarantee and pay after work.'}
+              ? `₹${categoryData.startingPrice} से शुरू फिक्स्ड रेट-कार्ड • ₹29+ बुकिंग शुल्क • काम के बाद 0% कमीशन के साथ सीधे मददगार को भुगतान।`
+              : `${categoryData.description} Fixed rate-card tasks starting from ${activeCategoryId === 'cleaner' ? '₹119–₹299' : `₹${categoryData.startingPrice}`} • ₹29+ booking fee • 0% commission for helpers.`}
           </p>
         </div>
       </div>
@@ -499,7 +608,7 @@ export default function CategoryPage() {
       {/* TAB 1: STANDARDIZED RATE CARD & MENU */}
       {activeTab === 'rate_card' && (
         <div className="space-y-4">
-          {preferredHelper && preferredHelper.service === selectedCategory && (
+          {preferredHelper && preferredHelper.service === activeCategoryId && (
             <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -979,6 +1088,46 @@ export default function CategoryPage() {
         </div>
       )}
 
+      {/* CATEGORY FAQs SECTION */}
+      <section className="mt-10 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex items-center gap-2 mb-4">
+          <HelpCircle className="h-4 w-4 text-brand-600 shrink-0" />
+          <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-950">
+            {isHi ? `${categoryData.title} — अक्सर पूछे जाने वाले सवाल` : `${categoryData.title} FAQs`}
+          </h2>
+        </div>
+
+        <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+          {categoryFaqs.map((faq, idx) => {
+            const isOpen = openFaqIdx === idx;
+            return (
+              <div key={faq.q}>
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
+                  className="w-full px-4 sm:px-5 py-3.5 min-h-[48px] text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  <span className="font-display font-bold text-slate-900 text-xs sm:text-sm leading-snug">
+                    {faq.q}
+                  </span>
+                  {isOpen ? (
+                    <ChevronUp className="h-4 w-4 text-brand-600 shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-600 shrink-0" />
+                  )}
+                </button>
+                {isOpen && (
+                  <div className="px-4 sm:px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {faq.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* STICKY BOTTOM FLOATING CART TRAY */}
       {totalCartCount > 0 && isBookingLiveInSelectedArea && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
@@ -1014,7 +1163,7 @@ export default function CategoryPage() {
       <RateCardCheckoutModal
         open={showCartCheckout}
         onClose={() => setShowCartCheckout(false)}
-        serviceId={(selectedCategory || 'cleaner') as ServiceId}
+        serviceId={activeCategoryId}
         serviceTitle={categoryData.title}
         isSubscriptionCategory={isSubscriptionCategory}
         planFrequency={planFrequency}
@@ -1048,7 +1197,7 @@ export default function CategoryPage() {
             setConfirmedDispatchData(null);
           }}
           serviceName={categoryData.title}
-          serviceCategory={selectedCategory || undefined}
+          serviceCategory={activeCategoryId}
           areaName={confirmedDispatchData?.areaName || preferredHelper?.area || city}
           serviceAmount={
             confirmedDispatchData?.servicesTotal ??
@@ -1081,7 +1230,7 @@ export default function CategoryPage() {
         onClose={() => setShowNotifyModal(false)}
         area={cleanArea}
         city={areaAvailability.checkedCity}
-        serviceCategory={selectedCategory}
+        serviceCategory={activeCategoryId}
       />
     </div>
   );

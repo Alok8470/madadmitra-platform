@@ -4,17 +4,30 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import './index.css';
 
-// Register PWA service worker for low-bandwidth Tier-2/3 performance
+// Register PWA service worker in production; unregister stale workers in local dev so edits load immediately
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then((reg) => {
-        console.debug('MadadMitra PWA ServiceWorker active:', reg.scope);
-      })
-      .catch((err) => {
-        console.debug('ServiceWorker registration fallback:', err);
+    if (import.meta.env.PROD) {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((reg) => {
+          console.debug('MadadMitra PWA ServiceWorker active:', reg.scope);
+        })
+        .catch((err) => {
+          console.debug('ServiceWorker registration fallback:', err);
+        });
+    } else {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister());
       });
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          keys
+            .filter((k) => k.startsWith('madadmitra-pwa-'))
+            .forEach((k) => caches.delete(k));
+        });
+      }
+    }
   });
 }
 

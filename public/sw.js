@@ -2,7 +2,7 @@
 // MADADMITRA HIGH-EFFICIENCY SERVICE WORKER (Tier-2/3 3G/4G Optimized)
 // ==============================================================================
 
-const CACHE_NAME = 'madadmitra-pwa-v2.7';
+const CACHE_NAME = 'madadmitra-pwa-v2.8';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -39,7 +39,32 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Static same-origin assets (images, fonts, stylesheets, scripts, audio) -> CacheFirst
+  // Never intercept Vite dev/HMR modules or source files
+  if (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
+  // Brand icons and manifest use NetworkFirst so visual updates propagate immediately
+  if (url.pathname === '/favicon.svg' || url.pathname === '/manifest.json') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Static same-origin assets (hashed bundles, images, fonts, stylesheets, audio) -> CacheFirst
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||

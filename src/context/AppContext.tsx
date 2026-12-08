@@ -99,9 +99,44 @@ const AppContext = createContext<AppState | null>(null);
 
 const FREE_LIMIT = 5;
 
+const VALID_CATEGORIES = new Set([
+  'cook',
+  'cleaner',
+  'electrician',
+  'plumber',
+  'carpenter',
+  'painter',
+  'all-rounder',
+  'tag-team',
+]);
+
+const CATEGORY_ALIASES: Record<string, string> = {
+  maid: 'cleaner',
+  'house-maid': 'cleaner',
+  cleaning: 'cleaner',
+  cleaners: 'cleaner',
+  chef: 'cook',
+  cooking: 'cook',
+  electrical: 'electrician',
+  plumbing: 'plumber',
+  carpentry: 'carpenter',
+  painting: 'painter',
+  allrounder: 'all-rounder',
+  tagteam: 'tag-team',
+};
+
+function normalizeCategorySlug(raw?: string | null): string {
+  const clean = (raw || '').trim().toLowerCase();
+  const mapped = CATEGORY_ALIASES[clean] || clean;
+  return VALID_CATEGORIES.has(mapped) ? mapped : 'cleaner';
+}
+
 function getViewFromPathname(): View {
   if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const path = window.location.pathname
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\.html$/i, '')
+    .toLowerCase();
   if (path === 'bookings') return 'bookings';
   if (path === 'worker') return 'worker';
   if (path === 'customer') return 'customer';
@@ -109,7 +144,7 @@ function getViewFromPathname(): View {
   if (path === 'admin-login') return 'admin-login';
   if (path === 'partner-join') return 'partner-join';
   if (path === 'partner-pass') return 'partner-pass';
-  if (path === 'category') return 'category';
+  if (path === 'category' || path.startsWith('category/')) return 'category';
   if (path === 'wallet') return 'wallet';
   if (path === 'reset-password') return 'reset-password';
   if (path === 'profile') return 'profile';
@@ -122,8 +157,18 @@ function getViewFromPathname(): View {
 function getInitialCategoryFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
-  const service = params.get('service');
-  return service ? service.trim().toLowerCase() : null;
+  const service = params.get('service') || params.get('category');
+  if (service) return normalizeCategorySlug(service);
+  const path = window.location.pathname
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\.html$/i, '')
+    .toLowerCase();
+  if (path.startsWith('category/')) {
+    const slug = path.slice('category/'.length).split('/')[0];
+    return normalizeCategorySlug(slug);
+  }
+  if (path === 'category') return 'cleaner';
+  return null;
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -131,7 +176,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [view, setViewState] = useState<View>(getViewFromPathname);
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [preferredHelper, setPreferredHelper] = useState<Worker | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(getInitialCategoryFromUrl);
+  const [selectedCategory, setSelectedCategoryState] = useState<string | null>(getInitialCategoryFromUrl);
+  const selectedCategoryRef = useRef<string | null>(selectedCategory);
+  useEffect(() => {
+    selectedCategoryRef.current = selectedCategory;
+  }, [selectedCategory]);
+
+  const setSelectedCategory = useCallback((cat: string | null) => {
+    const next = cat ? normalizeCategorySlug(cat) : null;
+    selectedCategoryRef.current = next;
+    setSelectedCategoryState(next);
+    if (typeof window !== 'undefined' && next) {
+      const cleanPath = window.location.pathname.replace(/\.html$/i, '').toLowerCase();
+      if (cleanPath === '/category' || cleanPath.startsWith('/category/')) {
+        const nextUrl = `/category?service=${encodeURIComponent(next)}`;
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
+    }
+  }, []);
   const [workers, setWorkers] = useState<Worker[]>(getInitialWorkers);
   const [catalogMode, setCatalogModeState] = useState<CatalogMode>(getInitialCatalogMode);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
@@ -232,8 +296,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setView = useCallback((newView: View) => {
     setViewState(newView);
     if (typeof window !== 'undefined') {
+      if (newView === 'category') {
+        const cat = normalizeCategorySlug(selectedCategoryRef.current);
+        selectedCategoryRef.current = cat;
+        setSelectedCategoryState(cat);
+        const nextUrl = `/category?service=${encodeURIComponent(cat)}`;
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+        return;
+      }
       const newPath = newView === 'home' ? '/' : `/${newView}`;
-      if (window.location.pathname !== newPath) {
+      if (window.location.pathname !== newPath || window.location.search) {
         window.history.pushState(null, '', newPath);
       }
     }
@@ -242,7 +316,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Handle browser Back / Forward buttons
   useEffect(() => {
     const handlePopState = () => {
-      setViewState(getViewFromPathname());
+      const nextView = getViewFromPathname();
+      setViewState(nextView);
+      if (nextView === 'category') {
+        const nextCat = getInitialCategoryFromUrl() || 'cleaner';
+        selectedCategoryRef.current = nextCat;
+        setSelectedCategoryState(nextCat);
+      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -1144,6 +1224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectedWorker,
       preferredHelper,
       selectedCategory,
+      setSelectedCategory,
       workers,
       toggleWorkerOnline,
       toggleWorkerVerified,
