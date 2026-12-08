@@ -55,11 +55,16 @@ export default function Header() {
     ).length;
   }, [bookings]);
 
-  // Default to logged-in customer's saved area, or neutral 'Deoria (All Areas)' when logged out
+  // Sync locality only when active user ID transitions (login / logout), preserving manual selection
+  const lastSyncedUserIdRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    const nextUserId = currentUser?.id ?? null;
+    if (lastSyncedUserIdRef.current === nextUserId) return;
+    lastSyncedUserIdRef.current = nextUserId;
+
     if (currentUser?.area) {
       setCity(currentUser.area);
-    } else {
+    } else if (!currentUser) {
       setCity('Deoria (All Areas)');
     }
   }, [currentUser, setCity]);
@@ -94,19 +99,20 @@ export default function Header() {
         const updated = await updateUserProfileLocation(currentUser, result.city, result.area);
         setCurrentUser(updated);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Geolocation detection error:', err);
       const isHi = language === 'hi';
+      const errObj = err as { message?: string; code?: number };
       let errorMsg =
-        err?.message ||
+        errObj?.message ||
         (isHi
           ? 'स्थान का पता लगाने में असमर्थ — कृपया मैन्युअल रूप से चुनें।'
           : 'Unable to detect location — please select your area manually.');
-      if (err?.code === 1 || err?.message?.includes('denied')) {
+      if (errObj?.code === 1 || errObj?.message?.includes('denied')) {
         errorMsg = isHi
           ? 'स्थान अनुमति अस्वीकृत — कृपया मैन्युअल रूप से अपना क्षेत्र चुनें या खोजें।'
           : 'Location permission denied — please select your area manually or type in search.';
-      } else if (err?.code === 3 || err?.message?.includes('timed out')) {
+      } else if (errObj?.code === 3 || errObj?.message?.includes('timed out')) {
         errorMsg = isHi
           ? 'स्थान अनुरोध का समय समाप्त — कृपया मैन्युअल रूप से अपना क्षेत्र चुनें।'
           : 'Location request timed out — please select your area manually or type in search.';
@@ -173,7 +179,7 @@ export default function Header() {
   ) => (
     <button
       onClick={onClick}
-      className={`relative ${breakpoint === 'md' ? 'hidden md:inline-flex' : 'hidden lg:inline-flex'} btn px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm whitespace-nowrap shrink-0 transition-all duration-150 ${
+      className={`relative ${breakpoint === 'md' ? 'hidden md:inline-flex' : 'hidden lg:inline-flex'} btn px-3 lg:px-3.5 py-2 min-h-[44px] text-xs lg:text-sm whitespace-nowrap shrink-0 transition-all duration-150 ${
         active
           ? 'bg-brand-50 text-brand-700 border border-brand-200 shadow-soft'
           : 'bg-white text-slate-700 border border-slate-200/90 hover:bg-slate-50 hover:border-slate-300'
@@ -240,14 +246,22 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
+    <header className="sticky top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto max-w-6xl px-2.5 sm:px-5 lg:px-6 w-full box-border">
         <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-4 min-w-0">
           {/* Logo */}
-          <button onClick={() => setView('home')} className="flex items-center gap-1.5 sm:gap-2 shrink-0 text-left group focus-visible:outline-none">
-            <div className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-soft group-hover:scale-105 transition-transform shrink-0">
-              <Handshake className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-            </div>
+          <button
+            type="button"
+            onClick={() => setView('home')}
+            className="flex items-center gap-2 shrink-0 text-left group focus-visible:outline-none cursor-pointer"
+          >
+            <img
+              src="/favicon.svg"
+              alt="MadadMitra"
+              width={36}
+              height={36}
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl shadow-soft group-hover:scale-105 transition-transform shrink-0"
+            />
             <div className="leading-tight">
               <div className="font-display text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900">
                 Madad<span className="text-brand-600">Mitra</span>
@@ -260,11 +274,12 @@ export default function Header() {
 
           {/* Right cluster */}
           <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink">
-            {/* Language Switcher Pill */}
+            {/* Language Switcher Pill (Desktop/Tablet top bar; moved to menu on mobile) */}
             <button
+              type="button"
               onClick={toggleLanguage}
               title="Toggle हिंदी / EN"
-              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-3 py-2 min-h-[44px] text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
               <Languages className="h-3.5 w-3.5 text-brand-700 shrink-0" />
               <span>
@@ -277,14 +292,15 @@ export default function Header() {
             {/* Single Unified Location Selector (visible on mobile & desktop) */}
             <div ref={cityRef} className="relative min-w-0 shrink">
               <button
+                type="button"
                 onClick={() => setCityOpen((o) => !o)}
                 aria-label="Select city or locality"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[118px] sm:max-w-[170px] lg:max-w-[195px] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[170px] lg:max-w-[195px] cursor-pointer"
               >
                 <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-700 shrink-0" />
                 {city === 'Deoria (All Areas)' ? (
                   <>
-                    <span className="sm:hidden truncate">All Deoria</span>
+                    <span className="sm:hidden truncate">Deoria</span>
                     <span className="hidden sm:inline truncate">Deoria (All Areas)</span>
                   </>
                 ) : (
@@ -486,7 +502,7 @@ export default function Header() {
               <div ref={userRef} className="relative shrink-0">
                 <button
                   onClick={() => setUserMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2.5 sm:px-3 py-1.5 min-h-[44px] text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs cursor-pointer"
                 >
                   {currentUser.avatarUrl ? (
                     <img
@@ -602,7 +618,7 @@ export default function Header() {
                       <span>Receipts &amp; Wallet</span>
                     </button>
 
-                    {(currentUser.role === 'admin' || currentUser.email?.toLowerCase() === 'admin@madadmitra.com' || currentUser.email?.toLowerCase().startsWith('admin@')) && (
+                    {currentUser.role === 'admin' && (
                       <button
                         onClick={() => {
                           setView('admin');
@@ -618,6 +634,20 @@ export default function Header() {
                     <div className="border-t border-slate-100 my-1" />
 
                     <button
+                      type="button"
+                      onClick={toggleLanguage}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Languages className="h-3.5 w-3.5 text-brand-600" />
+                        <span>{language === 'hi' ? 'भाषा (Language)' : 'Language'}</span>
+                      </span>
+                      <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-700">
+                        {language === 'hi' ? 'हिंदी / EN' : 'EN / हिंदी'}
+                      </span>
+                    </button>
+
+                    <button
                       onClick={async () => {
                         setUserMenuOpen(false);
                         await logout();
@@ -631,14 +661,78 @@ export default function Header() {
                 )}
               </div>
             ) : (
-              <button
-                onClick={() => openAuth('customer')}
-                className="btn-primary px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap"
-              >
-                <LogIn className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">{t.loginSignUp}</span>
-                <span className="sm:hidden">Login</span>
-              </button>
+              <div ref={userRef} className="relative shrink-0">
+                {/* Desktop / Tablet Direct Login Button */}
+                <button
+                  type="button"
+                  onClick={() => openAuth('customer')}
+                  className="hidden sm:inline-flex btn-primary px-4 py-2 min-h-[44px] text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <LogIn className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t.loginSignUp}</span>
+                </button>
+
+                {/* Mobile Compact Account / Menu Action */}
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((o) => !o)}
+                  aria-label={language === 'hi' ? 'अकाउंट और भाषा मेनू' : 'Account and language menu'}
+                  aria-expanded={userMenuOpen}
+                  className="inline-flex sm:hidden items-center gap-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-2 min-h-[44px] text-[11px] font-bold shadow-soft active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+                >
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <span>{language === 'hi' ? 'अकाउंट' : 'Account'}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 transition-transform duration-200 ${
+                      userMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {userMenuOpen && (
+                  <div className="sm:hidden absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-elevated animate-scale-in origin-top-right z-50 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        openAuth('customer');
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3 py-2.5 min-h-[44px] text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <LogIn className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.loginSignUp}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        setView('partner-join');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Briefcase className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                      <span>{language === 'hi' ? 'पार्टनर बनें' : 'Partner with Us'}</span>
+                    </button>
+
+                    <div className="border-t border-slate-100 my-1" />
+
+                    <button
+                      type="button"
+                      onClick={toggleLanguage}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Languages className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                        <span>{language === 'hi' ? 'भाषा बदलें' : 'Language'}</span>
+                      </span>
+                      <span className="rounded-lg bg-brand-50 border border-brand-200 px-2 py-0.5 text-[10px] font-extrabold text-brand-700">
+                        {language === 'hi' ? 'हिंदी / EN' : 'EN / हिंदी'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

@@ -72,8 +72,18 @@ export default function BookingsView() {
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
+    let active = true;
     refreshBookings();
-    fetchCustomerReworkRequests(currentUser?.id).then(setReworkRequests);
+    fetchCustomerReworkRequests(currentUser?.id)
+      .then((list) => {
+        if (active) setReworkRequests(list);
+      })
+      .catch((err) => {
+        console.warn('Could not load customer rework requests:', err);
+      });
+    return () => {
+      active = false;
+    };
   }, [currentUser?.id, refreshBookings]);
 
   useEffect(() => {
@@ -505,7 +515,7 @@ export default function BookingsView() {
               </h3>
               <p className="text-xs text-slate-500">{SERVICE_LABELS[activeCallModal.service]}</p>
               <p className="mt-3 font-mono text-lg font-bold text-slate-800">
-                +91 98765 43210
+                {activeCallModal.workerPhone || SUPPORT_CONFIG.phoneDisplay}
               </p>
               <p className="mt-1 text-[11px] text-slate-400">
                 Available between 07:00 AM - 08:00 PM for booking coordination
@@ -516,7 +526,7 @@ export default function BookingsView() {
                 Close
               </button>
               <a
-                href="tel:+919876543210"
+                href={`tel:${(activeCallModal.workerPhone || SUPPORT_CONFIG.phoneDisplay).replace(/[^+\d]/g, '')}`}
                 className="btn-primary flex-1 text-xs py-3 flex items-center justify-center gap-1"
               >
                 <Phone className="h-3.5 w-3.5" /> Call Now
@@ -736,13 +746,20 @@ export default function BookingsView() {
                           issueSummary: reworkIssueText.trim(),
                           deadlineAt: elig.deadlineIso,
                         });
-                        setReworkRequests((prev) => [res.record, ...prev]);
+                        if (!res.success || !res.record) {
+                          showToast(res.error || 'Could not submit re-work request. Please try again.', 'error');
+                          return;
+                        }
+                        setReworkRequests((prev) => [res.record!, ...prev]);
                         setReworkTarget(null);
                         showToast(
                           `48-Hour Re-work Support request submitted for ${reworkTarget.bookingCode || reworkTarget.id}.`,
                           'success',
                           6000
                         );
+                      } catch (err) {
+                        console.error('Rework request submit failed:', err);
+                        showToast('Failed to submit re-work request. Please try again.', 'error');
                       } finally {
                         setSubmittingRework(false);
                       }

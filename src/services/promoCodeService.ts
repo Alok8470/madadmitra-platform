@@ -55,7 +55,7 @@ function writeLocalPromoCodes(list: PromoCodeRecord[]): void {
   }
 }
 
-function mapPromoCodeRow(row: any): PromoCodeRecord {
+function mapPromoCodeRow(row: Record<string, unknown>): PromoCodeRecord {
   return {
     id: String(row.id),
     code: String(row.code || '').trim().toUpperCase(),
@@ -121,7 +121,12 @@ export async function savePromoCodeAsAdmin(params: {
     discount_type: params.discount_type,
     discount_value: Math.max(0, Number(params.discount_value) || 0),
     max_total_uses:
-      params.max_total_uses && params.max_total_uses > 0 ? Math.trunc(params.max_total_uses) : null,
+      params.max_total_uses !== null &&
+      params.max_total_uses !== undefined &&
+      Number.isFinite(Number(params.max_total_uses)) &&
+      Number(params.max_total_uses) >= 0
+        ? Math.trunc(Number(params.max_total_uses))
+        : null,
     per_account_limit: Math.max(1, Math.trunc(Number(params.per_account_limit) || 1)),
     starts_at: params.starts_at || nowIso,
     expires_at: params.expires_at || null,
@@ -193,7 +198,13 @@ export async function togglePromoCodeActiveAsAdmin(params: {
   const nextActive = !params.promo.is_active;
   const nowIso = new Date().toISOString();
 
-  if (isSupabaseConfigured && supabase && UUID_REGEX.test(params.promo.id)) {
+  if (isSupabaseConfigured && supabase) {
+    if (!UUID_REGEX.test(params.promo.id)) {
+      return {
+        success: false,
+        error: 'Promo code must be saved in database before toggling active status.',
+      };
+    }
     const { data, error } = await supabase
       .from('promo_codes')
       .update({ is_active: nextActive, updated_at: nowIso })

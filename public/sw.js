@@ -2,14 +2,14 @@
 // MADADMITRA HIGH-EFFICIENCY SERVICE WORKER (Tier-2/3 3G/4G Optimized)
 // ==============================================================================
 
-const CACHE_NAME = 'madadmitra-pwa-v2.5';
+const CACHE_NAME = 'madadmitra-pwa-v2.7';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
   '/favicon.svg',
-  '/og-cover.png',
-  '/vite.svg'
+  '/hero-helper.jpg',
+  '/og-cover.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -34,22 +34,26 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method !== 'GET') return;
 
-  // Static assets (images, fonts, stylesheets, scripts, audio) -> CacheFirst
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Static same-origin assets (images, fonts, stylesheets, scripts, audio) -> CacheFirst
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
     request.destination === 'style' ||
     request.destination === 'script' ||
     request.destination === 'audio' ||
-    request.url.includes('.mp3')
+    url.pathname.endsWith('.mp3')
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         return (
           cached ||
           fetch(request).then((response) => {
-            if (response && response.status === 200) {
+            if (response && response.status === 200 && response.type === 'basic') {
               const clone = response.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
             }
@@ -61,8 +65,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML & API queries -> NetworkFirst with offline cache fallback
-  event.respondWith(
-    fetch(request).catch(() => caches.match(request) || caches.match('/index.html'))
-  );
+  // Same-origin navigation requests -> NetworkFirst with offline shell fallback
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match(request) || caches.match('/index.html'))
+    );
+  }
 });

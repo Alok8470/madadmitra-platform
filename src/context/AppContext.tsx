@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, useEffect, useCallback, useRef, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { CITIES, INITIAL_BOOKINGS } from '../data/mockData';
 import { getStoredSession, saveSession, clearSession } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -13,7 +13,7 @@ import {
 } from '../services/helperService';
 import { handleHelperDeclineOrTimeout } from '../services/dispatchService';
 import { refundTokenOnCustomerCancel } from '../services/tokenLedgerService';
-import { fetchCustomerBookingsFromSupabase } from '../services/bookingService';
+import { fetchCustomerBookingsFromSupabase, mapDbBookingRowToBooking } from '../services/bookingService';
 import type { Booking, Worker, UserProfile, UserRole, CatalogMode, VerificationStatus, ToastNotification } from '../types';
 
 export type View = 'home' | 'worker-profile' | 'customer' | 'worker' | 'bookings' | 'admin' | 'partner-join' | 'partner-pass' | 'category' | 'wallet' | 'admin-login' | 'reset-password' | 'profile' | 'privacy-policy' | 'terms-of-service' | 'refund-policy';
@@ -74,7 +74,7 @@ interface AppState {
   setContractWorker: (name: string) => void;
   // User Authentication
   currentUser: UserProfile | null;
-  setCurrentUser: (u: UserProfile | null) => void;
+  setCurrentUser: Dispatch<SetStateAction<UserProfile | null>>;
   logout: () => void;
   forceHelperLogout: (reason?: string) => Promise<void>;
   globalToast: ToastNotification | null;
@@ -141,6 +141,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentContractWorker, setContractWorker] = useState<string>('');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredSession);
 
+  const currentUserRef = useRef<UserProfile | null>(currentUser);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  const workersRef = useRef<Worker[]>(workers);
+  useEffect(() => {
+    workersRef.current = workers;
+  }, [workers]);
+
+  const bookingsRef = useRef<Booking[]>(bookings);
+  useEffect(() => {
+    bookingsRef.current = bookings;
+  }, [bookings]);
+
+  const authEventEpochRef = useRef(0);
+
   // Global Toast Notification State
   const [globalToast, setGlobalToast] = useState<ToastNotification | null>(null);
 
@@ -168,7 +185,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearSession();
       try {
         localStorage.removeItem(STORAGE_LIVE_WORKERS);
-      } catch {}
+      } catch (e) {
+        console.debug('Failed to remove local worker storage:', e);
+      }
 
       setCurrentUser(null);
       setViewState('home');
@@ -190,27 +209,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authModalRole, setAuthModalRole] = useState<UserRole>('customer');
   const [authModalWorkerMode, setAuthModalWorkerMode] = useState<'login' | 'signup'>('login');
 
-  const openAuthModal = (role: UserRole = 'customer', mode: 'login' | 'signup' = 'login') => {
+  const openAuthModal = useCallback((role: UserRole = 'customer', mode: 'login' | 'signup' = 'login') => {
     setAuthModalRole(role);
     setAuthModalWorkerMode(mode);
     setAuthModalOpen(true);
-  };
+  }, []);
 
-  const closeAuthModal = () => {
+  const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
-  };
+  }, []);
 
-  const setCatalogMode = (mode: CatalogMode) => {
+  const setCatalogMode = useCallback((mode: CatalogMode) => {
     setCatalogModeState(mode);
     try {
       localStorage.setItem(STORAGE_CATALOG_MODE, mode);
     } catch (e) {
       console.error('Failed to save catalog mode', e);
     }
-  };
+  }, []);
 
   // Sync browser URL with view state
-  const setView = (newView: View) => {
+  const setView = useCallback((newView: View) => {
     setViewState(newView);
     if (typeof window !== 'undefined') {
       const newPath = newView === 'home' ? '/' : `/${newView}`;
@@ -218,7 +237,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         window.history.pushState(null, '', newPath);
       }
     }
-  };
+  }, []);
 
   // Handle browser Back / Forward buttons
   useEffect(() => {
@@ -230,7 +249,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Sync helpers with Supabase public.helpers table on mount and via Realtime
-  const refreshHelpers = async () => {
+  const refreshHelpers = useCallback(async () => {
     try {
       const supaHelpers = await fetchHelpersFromSupabase();
       if (supaHelpers.length > 0) {
@@ -244,7 +263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.warn('Could not refresh helpers from Supabase:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -284,51 +303,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   : [mapped, ...prev];
                 try {
                   localStorage.setItem(STORAGE_LIVE_WORKERS, JSON.stringify(next));
-                } catch {}
+                } catch (err) {
+                  console.debug('Failed to cache live workers:', err);
+                }
                 return next;
               });
             } else if (payload.eventType === 'DELETE') {
-              const oldRecord = (payload.old as any) || {};
-              const deletedId = oldRecord.id;
-              const deletedUserId = oldRecord.user_id;
+              const oldRecord = (payload.old as Record<string, unknown>) || {};
+              const deletedId = typeof oldRecord.id === 'string' ? oldRecord.id : undefined;
+              const deletedUserId = typeof oldRecord.user_id === 'string' ? oldRecord.user_id : undefined;
               const deletedPhone = oldRecord.phone;
 
-              setWorkers((prev) => {
-                // 1. Check if logged-in helper account was deleted
-                const storedUser = getStoredSession();
-                const activeUser = currentUser || storedUser;
+              const storedUser = getStoredSession();
+              const activeUser = currentUserRef.current || storedUser;
+              let shouldForceLogout = false;
 
-                if (activeUser && activeUser.role === 'worker') {
-                  const myPhone = activeUser.phone ? activeUser.phone.replace(/\D/g, '').slice(-10) : '';
-                  const delPhone = deletedPhone ? String(deletedPhone).replace(/\D/g, '').slice(-10) : '';
+              if (activeUser && activeUser.role === 'worker') {
+                const myPhone = activeUser.phone ? activeUser.phone.replace(/\D/g, '').slice(-10) : '';
+                const delPhone = deletedPhone ? String(deletedPhone).replace(/\D/g, '').slice(-10) : '';
+                const targetWorker = workersRef.current.find((w) => w.id === deletedId);
+                const targetWorkerPhone = targetWorker?.phone ? targetWorker.phone.replace(/\D/g, '').slice(-10) : '';
 
-                  // Find helper in current workers list to compare name, phone, or id
-                  const targetWorker = prev.find((w) => w.id === deletedId);
-                  const targetWorkerPhone = targetWorker?.phone ? targetWorker.phone.replace(/\D/g, '').slice(-10) : '';
-                  const targetWorkerName = targetWorker?.name?.toLowerCase();
-                  const myName = activeUser.fullName?.toLowerCase();
+                const isMe =
+                  Boolean(deletedId && (deletedId === activeUser.id || (targetWorker && targetWorker.user_id === activeUser.id))) ||
+                  Boolean(deletedUserId && deletedUserId === activeUser.id) ||
+                  Boolean(delPhone && myPhone && delPhone === myPhone) ||
+                  Boolean(targetWorkerPhone && myPhone && targetWorkerPhone === myPhone);
 
-                  const isMe =
-                    (deletedId && (deletedId === activeUser.id || (targetWorker && targetWorker.id === activeUser.id))) ||
-                    (deletedUserId && deletedUserId === activeUser.id) ||
-                    (delPhone && myPhone && delPhone === myPhone) ||
-                    (targetWorkerPhone && myPhone && targetWorkerPhone === myPhone) ||
-                    (targetWorkerName && myName && targetWorkerName === myName);
-
-                  if (isMe) {
-                    console.warn('Realtime event: Logged-in helper record deleted by admin. Triggering real-time logout.');
-                    setTimeout(() => {
-                      forceHelperLogout('Your helper account has been removed by the administrator.');
-                    }, 50);
-                  }
+                if (isMe) {
+                  shouldForceLogout = true;
                 }
+              }
 
+              setWorkers((prev) => {
                 const next = prev.filter((w) => w.id !== deletedId);
                 try {
                   localStorage.setItem(STORAGE_LIVE_WORKERS, JSON.stringify(next));
-                } catch {}
+                } catch (err) {
+                  console.debug('Failed to cache live workers after DELETE:', err);
+                }
                 return next;
               });
+
+              if (shouldForceLogout) {
+                console.warn('Realtime event: Logged-in helper record deleted by admin. Triggering real-time logout.');
+                forceHelperLogout('Your helper account has been removed by the administrator.');
+              }
             }
           }
         )
@@ -337,7 +357,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           { event: '*', schema: 'public', table: 'bookings' },
           (payload) => {
             if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
-              const row = payload.new as any;
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const row = payload.new as Record<string, any>;
+              if (!row?.id) return;
               setBookings((prev) => {
                 const exists = prev.some((b) => b.id === row.id);
                 if (exists) {
@@ -352,10 +374,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
                       assigned_helper_id: row.assigned_helper_id || b.assigned_helper_id,
                       current_offer_helper_id: row.current_offer_helper_id,
                       offer_expires_at: row.offer_expires_at ?? b.offer_expires_at,
-                      attempt_count: row.attempt_count || b.attempt_count,
+                      attempt_count: row.attempt_count ?? b.attempt_count,
                       rejected_helper_ids: row.rejected_helper_ids ?? b.rejected_helper_ids,
+                      paymentStatus: row.payment_status ?? b.paymentStatus,
+                      payment_ref: row.payment_ref ?? b.payment_ref,
+                      updatedAt: row.updated_at ?? b.updatedAt,
+                      completedAt: row.completed_at ?? b.completedAt,
                     };
                   });
+                }
+                const activeUser = currentUserRef.current;
+                if (
+                  activeUser &&
+                  (row.customer_id === activeUser.id ||
+                    row.assigned_helper_id === activeUser.id ||
+                    row.current_offer_helper_id === activeUser.id ||
+                    activeUser.role === 'admin')
+                ) {
+                  return [mapDbBookingRowToBooking(row), ...prev];
                 }
                 return prev;
               });
@@ -364,8 +400,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         )
         .subscribe();
 
-      const handleAssignedWindow = (e: any) => {
-        const detail = (e as CustomEvent)?.detail;
+      interface BookingAssignedDetail {
+        bookingId?: string;
+        helper?: { id?: string; name?: string; phone?: string };
+      }
+      interface BookingStatusDetail {
+        bookingId?: string;
+        status?: Booking['status'];
+        attempt_count?: number;
+        current_offer_helper_id?: string | null;
+        offer_expires_at?: string | null;
+        rejected_helper_ids?: string[];
+        helper?: { id?: string; name?: string; phone?: string };
+        candidate?: { id?: string; name?: string; phone?: string };
+      }
+
+      const handleAssignedWindow = (e: Event) => {
+        const detail = (e as CustomEvent<BookingAssignedDetail>)?.detail;
         if (detail?.bookingId && detail?.helper) {
           setBookings((prev) =>
             prev.map((b) =>
@@ -373,10 +424,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ? {
                     ...b,
                     status: 'assigned',
-                    workerName: detail.helper.name,
-                    workerId: detail.helper.id,
-                    workerPhone: detail.helper.phone || b.workerPhone || '9876543210',
-                    assigned_helper_id: detail.helper.id,
+                    workerName: detail.helper?.name || b.workerName,
+                    workerId: detail.helper?.id || b.workerId,
+                    workerPhone: detail.helper?.phone || b.workerPhone,
+                    assigned_helper_id: detail.helper?.id || b.assigned_helper_id,
                   }
                 : b
             )
@@ -384,29 +435,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       };
 
-      const handleBookingStatusUpdated = (e: any) => {
-        const detail = (e as CustomEvent)?.detail;
+      const handleBookingStatusUpdated = (e: Event) => {
+        const detail = (e as CustomEvent<BookingStatusDetail>)?.detail;
         if (detail?.bookingId && detail?.status) {
           setBookings((prev) =>
             prev.map((b) => {
               if (b.id !== detail.bookingId) return b;
+              const isConfirmed = detail.status === 'assigned' || detail.status === 'accepted';
               return {
                 ...b,
-                status: detail.status,
+                status: detail.status!,
                 attempt_count: detail.attempt_count ?? b.attempt_count,
                 current_offer_helper_id: detail.current_offer_helper_id !== undefined ? detail.current_offer_helper_id : b.current_offer_helper_id,
                 offer_expires_at: detail.offer_expires_at !== undefined ? detail.offer_expires_at : b.offer_expires_at,
                 rejected_helper_ids: detail.rejected_helper_ids ?? b.rejected_helper_ids,
-                workerName: detail.status === 'assigned' || detail.status === 'accepted'
+                workerName: isConfirmed
                   ? (detail.helper?.name || detail.candidate?.name || b.workerName)
                   : b.workerName,
-                workerId: detail.status === 'assigned' || detail.status === 'accepted'
+                workerId: isConfirmed
                   ? (detail.helper?.id || detail.candidate?.id || b.workerId)
                   : b.workerId,
-                workerPhone: detail.status === 'assigned' || detail.status === 'accepted'
-                  ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone || '9876543210')
+                workerPhone: isConfirmed
+                  ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone)
                   : b.workerPhone,
-                assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
+                assigned_helper_id: isConfirmed
                   ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
                   : b.assigned_helper_id,
               };
@@ -426,8 +478,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
     }
 
-    const handleAssignedWindowFallback = (e: any) => {
-      const detail = (e as CustomEvent)?.detail;
+    const handleAssignedWindowFallback = (e: Event) => {
+      const detail = (e as CustomEvent<{ bookingId?: string; helper?: { id?: string; name?: string; phone?: string } }>)?.detail;
       if (detail?.bookingId && detail?.helper) {
         setBookings((prev) =>
           prev.map((b) =>
@@ -435,10 +487,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
               ? {
                   ...b,
                   status: 'assigned',
-                  workerName: detail.helper.name,
-                  workerId: detail.helper.id,
-                  workerPhone: detail.helper.phone || b.workerPhone || '9876543210',
-                  assigned_helper_id: detail.helper.id,
+                  workerName: detail.helper?.name || b.workerName,
+                  workerId: detail.helper?.id || b.workerId,
+                  workerPhone: detail.helper?.phone || b.workerPhone,
+                  assigned_helper_id: detail.helper?.id || b.assigned_helper_id,
                 }
               : b
           )
@@ -446,29 +498,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const handleBookingStatusUpdatedFallback = (e: any) => {
-      const detail = (e as CustomEvent)?.detail;
+    const handleBookingStatusUpdatedFallback = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        bookingId?: string;
+        status?: Booking['status'];
+        attempt_count?: number;
+        current_offer_helper_id?: string | null;
+        offer_expires_at?: string | null;
+        rejected_helper_ids?: string[];
+        helper?: { id?: string; name?: string; phone?: string };
+        candidate?: { id?: string; name?: string; phone?: string };
+      }>)?.detail;
       if (detail?.bookingId && detail?.status) {
         setBookings((prev) =>
           prev.map((b) => {
             if (b.id !== detail.bookingId) return b;
+            const isConfirmed = detail.status === 'assigned' || detail.status === 'accepted';
             return {
               ...b,
-              status: detail.status,
+              status: detail.status!,
               attempt_count: detail.attempt_count ?? b.attempt_count,
               current_offer_helper_id: detail.current_offer_helper_id !== undefined ? detail.current_offer_helper_id : b.current_offer_helper_id,
               offer_expires_at: detail.offer_expires_at !== undefined ? detail.offer_expires_at : b.offer_expires_at,
               rejected_helper_ids: detail.rejected_helper_ids ?? b.rejected_helper_ids,
-              workerName: detail.status === 'assigned' || detail.status === 'accepted'
+              workerName: isConfirmed
                 ? (detail.helper?.name || detail.candidate?.name || b.workerName)
                 : b.workerName,
-              workerId: detail.status === 'assigned' || detail.status === 'accepted'
+              workerId: isConfirmed
                 ? (detail.helper?.id || detail.candidate?.id || b.workerId)
                 : b.workerId,
-              workerPhone: detail.status === 'assigned' || detail.status === 'accepted'
-                ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone || '9876543210')
+              workerPhone: isConfirmed
+                ? (detail.helper?.phone || detail.candidate?.phone || b.workerPhone)
                 : b.workerPhone,
-              assigned_helper_id: detail.status === 'assigned' || detail.status === 'accepted'
+              assigned_helper_id: isConfirmed
                 ? (detail.helper?.id || detail.candidate?.id || b.assigned_helper_id)
                 : b.assigned_helper_id,
             };
@@ -485,7 +547,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('madadmitra:booking_assigned', handleAssignedWindowFallback);
       window.removeEventListener('madadmitra:booking_status_updated', handleBookingStatusUpdatedFallback);
     };
-  }, []);
+  }, [forceHelperLogout]);
 
   // ── Background 2-Minute Accept Window Cascade Watcher ──
   // Ensures any 'searching_helper' booking automatically cascades to the next nearest
@@ -535,6 +597,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             );
           })
           .catch((err) => {
+            cascadedOfferKeysRef.current.delete(offerKey);
             console.warn('Background offer timeout cascade note:', err);
           });
       }, delayMs);
@@ -552,10 +615,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !supabase) return;
 
     let isMounted = true;
+    const pendingTimeouts: ReturnType<typeof setTimeout>[] = [];
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!isMounted) return;
+        const currentEpoch = ++authEventEpochRef.current;
 
         if (event === 'PASSWORD_RECOVERY') {
           setViewState('reset-password');
@@ -571,7 +636,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (isMounted) {
             setCurrentUser(null);
             setSelectedWorker(null);
-            setWorkers((prev) => prev.filter((w) => !w.userId));
+            setWorkers((prev) => prev.filter((w) => !w.user_id));
           }
           return;
         }
@@ -579,10 +644,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const activeUserId = session.user.id;
         const activeUserEmail = session.user.email?.toLowerCase();
         const stored = getStoredSession();
+        const prevUser = currentUserRef.current;
 
         // 1. When user signs in or when signed-in user.id or user.email changes, clear previous user's cached profile and helper state immediately
         const isDifferentUser =
-          (currentUser && (currentUser.id !== activeUserId || (currentUser.email && currentUser.email.toLowerCase() !== activeUserEmail))) ||
+          (prevUser && (prevUser.id !== activeUserId || (prevUser.email && prevUser.email.toLowerCase() !== activeUserEmail))) ||
           (stored && (stored.id !== activeUserId || (stored.email && stored.email.toLowerCase() !== activeUserEmail)));
 
         if (event === 'SIGNED_IN' || isDifferentUser) {
@@ -590,14 +656,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (isMounted) {
             setCurrentUser(null);
             setSelectedWorker(null);
-            setWorkers((prev) => prev.filter((w) => !w.userId));
+            setWorkers((prev) => prev.filter((w) => !w.user_id));
           }
         }
 
         // NEVER synchronously await supabase database queries inside onAuthStateChange
         // callback to prevent auth lock deadlock. Always defer with setTimeout.
-        setTimeout(async () => {
-          if (!isMounted) return;
+        const timeoutId = setTimeout(async () => {
+          if (!isMounted || authEventEpochRef.current !== currentEpoch) return;
 
           try {
             // Strictly fetch public.profiles for the active session.user.id
@@ -607,18 +673,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
               .eq('id', session.user.id)
               .maybeSingle();
 
+            if (!isMounted || authEventEpochRef.current !== currentEpoch) return;
+
             if (profileErr) {
               console.warn('Profile fetch note in onAuthStateChange:', profileErr.message);
             }
 
-            const metaRole = session.user.app_metadata?.role || session.user.user_metadata?.role;
-            const isAdminEmail =
-              session.user.email?.toLowerCase() === 'admin@madadmitra.com' ||
-              session.user.email?.toLowerCase().startsWith('admin@');
+            // Security: Never promote admin from mutable user_metadata or startsWith('admin@')
+            const appMetaRole = session.user.app_metadata?.role as UserRole | undefined;
             const resolvedRole: UserRole =
-              profileRow?.role ||
-              metaRole ||
-              (isAdminEmail ? 'admin' : 'customer');
+              appMetaRole === 'admin' || profileRow?.role === 'admin'
+                ? 'admin'
+                : (profileRow?.role as UserRole) || 'customer';
 
             const rawName = profileRow?.full_name;
             const metaName = session.user.user_metadata?.full_name;
@@ -633,8 +699,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
             // If DB had 'Customer' but metadata had the real name, repair DB
             if (profileRow && resolvedFullName !== rawName && resolvedFullName !== 'MadadMitra User') {
-              supabase.from('profiles').update({ full_name: resolvedFullName }).eq('id', session.user.id);
+              const { error: repairErr } = await supabase
+                .from('profiles')
+                .update({ full_name: resolvedFullName })
+                .eq('id', session.user.id);
+              if (repairErr) {
+                console.warn('Profile name repair note:', repairErr.message);
+              }
             }
+
+            if (!isMounted || authEventEpochRef.current !== currentEpoch) return;
 
             const restoredProfile: UserProfile = {
               id: session.user.id,
@@ -657,6 +731,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 .eq('user_id', session.user.id)
                 .maybeSingle();
 
+              if (!isMounted || authEventEpochRef.current !== currentEpoch) return;
+
               if (helperErr) {
                 console.warn('Helper fetch note in onAuthStateChange:', helperErr.message);
               }
@@ -672,21 +748,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
                 const mapped = mapHelperRowToWorker(helperRow);
                 setWorkers((prev) => {
-                  const filtered = prev.filter((w) => w.id !== mapped.id && (!w.userId || w.userId === session.user.id));
+                  const filtered = prev.filter((w) => w.id !== mapped.id && (!w.user_id || w.user_id === session.user.id));
                   return [mapped, ...filtered];
                 });
               } else if (isMounted) {
                 // Ensure no worker tied to another user is kept
-                setWorkers((prev) => prev.filter((w) => !w.userId || w.userId === session.user.id));
+                setWorkers((prev) => prev.filter((w) => !w.user_id || w.user_id === session.user.id));
               }
             } else {
               // Non-worker account (Admin or Customer): remove any worker mapping tied to this user
               if (isMounted) {
-                setWorkers((prev) => prev.filter((w) => !w.userId || w.userId !== session.user.id));
+                setWorkers((prev) => prev.filter((w) => !w.user_id || w.user_id !== session.user.id));
               }
             }
 
-            if (isMounted) {
+            if (isMounted && authEventEpochRef.current === currentEpoch) {
               saveSession(restoredProfile);
               setCurrentUser(restoredProfile);
             }
@@ -694,25 +770,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
             console.warn('Error restoring profile from onAuthStateChange:', err);
           }
         }, 0);
+        pendingTimeouts.push(timeoutId);
       }
     );
 
     return () => {
       isMounted = false;
+      pendingTimeouts.forEach((id) => clearTimeout(id));
       authListener.subscription.unsubscribe();
     };
   }, []);
 
-  const toggleWorkerOnline = (id: string) => {
-    let newOnline = false;
+  const toggleWorkerOnline = useCallback((id: string) => {
+    const existing = workersRef.current.find((w) => w.id === id);
+    if (!existing) return;
+    const prevOnline = Boolean(existing.online);
+    const nextOnline = !prevOnline;
+
     setWorkers((prev) => {
-      const updated = prev.map((w) => {
-        if (w.id === id) {
-          newOnline = !w.online;
-          return { ...w, online: newOnline, is_online: newOnline };
-        }
-        return w;
-      });
+      const updated = prev.map((w) =>
+        w.id === id ? { ...w, online: nextOnline, is_online: nextOnline } : w
+      );
       try {
         const liveOnly = updated.filter((x) => x.isRealPartner || x.id.startsWith('w_live_'));
         localStorage.setItem(STORAGE_LIVE_WORKERS, JSON.stringify(liveOnly));
@@ -722,24 +800,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return updated;
     });
 
-    updateHelperInSupabase(id, { online: newOnline, is_online: newOnline }).catch(console.warn);
-  };
-
-  const toggleWorkerVerified = (id: string) => {
-    let newVerified = false;
-    setWorkers((prev) => {
-      const updated = prev.map((w) => {
-        if (w.id === id) {
-          newVerified = !(w.verification_status === 'verified' && (w.verified || w.is_verified));
-          return {
-            ...w,
-            verified: newVerified,
-            is_verified: newVerified,
-            verification_status: newVerified ? ('verified' as VerificationStatus) : ('unsubmitted' as VerificationStatus),
-          };
+    updateHelperInSupabase(id, { online: nextOnline, is_online: nextOnline })
+      .then((res) => {
+        if (!res.success) {
+          setWorkers((prev) =>
+            prev.map((w) => (w.id === id ? { ...w, online: prevOnline, is_online: prevOnline } : w))
+          );
+          showToast(res.error || 'Could not sync helper online status.', 'error');
         }
-        return w;
+      })
+      .catch((err) => {
+        console.warn(err);
       });
+  }, [showToast]);
+
+  const toggleWorkerVerified = useCallback((id: string) => {
+    const existing = workersRef.current.find((w) => w.id === id);
+    if (!existing) return;
+    const wasVerified = existing.verification_status === 'verified' && Boolean(existing.verified || existing.is_verified);
+    const nextVerified = !wasVerified;
+
+    setWorkers((prev) => {
+      const updated = prev.map((w) =>
+        w.id === id
+          ? {
+              ...w,
+              verified: nextVerified,
+              is_verified: nextVerified,
+              verification_status: nextVerified ? ('verified' as VerificationStatus) : ('unsubmitted' as VerificationStatus),
+            }
+          : w
+      );
       try {
         const liveOnly = updated.filter((x) => x.isRealPartner || x.id.startsWith('w_live_'));
         localStorage.setItem(STORAGE_LIVE_WORKERS, JSON.stringify(liveOnly));
@@ -749,10 +840,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return updated;
     });
 
-    setHelperVerificationInSupabase(id, newVerified ? 'verified' : 'unsubmitted').catch(console.warn);
-  };
+    setHelperVerificationInSupabase(id, nextVerified ? 'verified' : 'unsubmitted').catch(console.warn);
+  }, []);
 
-  const setWorkerVerified = (
+  const setWorkerVerified = useCallback((
     idOrPhone: string,
     verified: boolean,
     status?: VerificationStatus,
@@ -788,13 +879,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     setHelperVerificationInSupabase(idOrPhone, finalStatus, rejectionReason).catch(console.warn);
-  };
+  }, []);
 
-  const addBooking = (b: Booking) =>
+  const addBooking = useCallback((b: Booking) =>
     setBookings((prev) => {
       const exists = prev.some((x) => x.id === b.id);
       return exists ? prev.map((x) => (x.id === b.id ? b : x)) : [b, ...prev];
-    });
+    }), []);
 
   const refreshBookings = useCallback(async () => {
     const uid = currentUser?.id;
@@ -813,17 +904,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refreshBookings();
   }, [refreshBookings]);
 
-  const updateBooking = (b: Booking) =>
+  const updateBooking = useCallback((b: Booking) =>
     setBookings((prev) => {
       const exists = prev.some((x) => x.id === b.id);
       if (exists) {
         return prev.map((x) => (x.id === b.id ? b : x));
       }
       return [b, ...prev];
-    });
+    }), []);
 
-  const cancelBooking = (id: string) => {
-    const target = bookings.find((b) => b.id === id);
+  const cancelBooking = useCallback((id: string) => {
+    const target = bookingsRef.current.find((b) => b.id === id);
+    const previousStatus = target?.status;
     setBookings((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'cancelled' as const } : b))
     );
@@ -836,7 +928,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const helperIdToRefund = target.assigned_helper_id || target.workerId;
 
       if (wasAcceptedByHelper && helperIdToRefund) {
-        const matchedHelper = workers.find((w) => w.id === helperIdToRefund);
+        const matchedHelper = workersRef.current.find((w) => w.id === helperIdToRefund);
         refundTokenOnCustomerCancel(
           helperIdToRefund,
           target.id,
@@ -845,24 +937,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       if (isSupabaseConfigured && supabase) {
-        supabase
-          .from('bookings')
-          .update({
-            status: 'cancelled',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', id)
+        Promise.resolve(
+          supabase
+            .from('bookings')
+            .update({
+              status: 'cancelled',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', id)
+        )
           .then(({ error }) => {
-            if (error) console.warn('Booking cancel sync warning:', error.message);
+            if (error) {
+              console.warn('Booking cancel sync warning:', error.message);
+              if (previousStatus) {
+                setBookings((prev) =>
+                  prev.map((b) => (b.id === id ? { ...b, status: previousStatus } : b))
+                );
+              }
+              showToast('Could not cancel booking on server. Please try again.', 'error');
+            }
+          })
+          .catch((err: unknown) => {
+            console.warn('Booking cancel exception:', err);
+            if (previousStatus) {
+              setBookings((prev) =>
+                prev.map((b) => (b.id === id ? { ...b, status: previousStatus } : b))
+              );
+            }
+            showToast('Network error while cancelling booking.', 'error');
           });
       }
     }
-  };
+  }, [showToast]);
 
-  const decrementFreeBooking = () =>
-    setFreeBookingsLeft((n) => Math.max(0, n - 1));
+  const decrementFreeBooking = useCallback(() =>
+    setFreeBookingsLeft((n) => Math.max(0, n - 1)), []);
 
-  const addWorker = (w: Worker) => {
+  const addWorker = useCallback((w: Worker) => {
     const isApproved = w.verification_status === 'verified' && (w.is_verified === true || w.verified === true);
     const partnerWorker: Worker = {
       ...w,
@@ -883,9 +994,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     createHelperInSupabase(partnerWorker).catch(console.warn);
-  };
+  }, []);
 
-  const updateWorker = (w: Worker) => {
+  const updateWorker = useCallback((w: Worker) => {
     setWorkers((prev) => {
       const updated = prev.map((x) => (x.id === w.id ? { ...x, ...w } : x));
       try {
@@ -898,9 +1009,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     updateHelperInSupabase(w.id, w).catch(console.warn);
-  };
+  }, []);
 
-  const removeWorker = (id: string) => {
+  const removeWorker = useCallback((id: string) => {
     setWorkers((prev) => {
       const updated = prev.filter((w) => w.id !== id);
       try {
@@ -913,26 +1024,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     deleteHelperFromSupabase(id).catch(console.warn);
-  };
+  }, []);
 
-  // ── Session Verification Guard on App Load, Route Navigation & Screen Wakeup ──
+  // ── Session Verification Guard on App Load & Tab Wakeup ──
+  const lastWakeupVerifyRef = useRef(0);
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'worker') return;
 
     let isSubscribed = true;
+    const userToVerify = currentUser;
 
     const verifyCurrentSession = async () => {
-      const exists = await checkHelperExistsInSupabase(currentUser);
+      const now = Date.now();
+      if (now - lastWakeupVerifyRef.current < 10000) return;
+      lastWakeupVerifyRef.current = now;
+
+      const exists = await checkHelperExistsInSupabase(userToVerify);
       if (isSubscribed && !exists) {
         console.warn('Session verification guard: Helper record not found in public.helpers.');
         await forceHelperLogout('Your helper account has been removed by the administrator.');
       }
     };
 
-    // 1. Run check on initial load & view navigation
     verifyCurrentSession();
 
-    // 2. Run check when device screen wakes up or browser tab gains focus
     const handleWakeup = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         verifyCurrentSession();
@@ -955,9 +1070,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         window.removeEventListener('focus', handleWakeup);
       }
     };
-  }, [currentUser, view, forceHelperLogout]);
+  }, [currentUser?.id, currentUser?.role, currentUser, forceHelperLogout]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       if (isSupabaseConfigured && supabase) {
         await supabase.auth.signOut();
@@ -969,9 +1084,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCurrentUser(null);
     setBookings(INITIAL_BOOKINGS);
     setSelectedWorker(null);
-    setWorkers((prev) => prev.filter((w) => !w.userId));
+    setWorkers((prev) => prev.filter((w) => !w.user_id));
     setView('home');
-  };
+  }, [setView]);
 
   const value = useMemo<AppState>(
     () => ({
@@ -1025,23 +1140,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       city,
       view,
+      setView,
       selectedWorker,
       preferredHelper,
       selectedCategory,
       workers,
+      toggleWorkerOnline,
+      toggleWorkerVerified,
+      setWorkerVerified,
       bookings,
+      addBooking,
+      updateBooking,
+      cancelBooking,
+      refreshBookings,
       freeBookingsLeft,
+      decrementFreeBooking,
       contractActive,
       workerAbsent,
       currentContractWorker,
       currentUser,
+      logout,
+      forceHelperLogout,
+      globalToast,
+      showToast,
+      addWorker,
+      updateWorker,
+      removeWorker,
+      refreshHelpers,
       catalogMode,
+      setCatalogMode,
       authModalOpen,
       authModalRole,
       authModalWorkerMode,
-      globalToast,
-      forceHelperLogout,
-      showToast,
+      openAuthModal,
+      closeAuthModal,
     ]
   );
 

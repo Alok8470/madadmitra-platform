@@ -31,11 +31,12 @@ export function isDeoriaLocation(locationStr: string): boolean {
 export function parseAreaAndCity(
   locationStr: string
 ): { city: string; area: string; isComingSoon: boolean; isDeoriaScope: boolean } {
+  const cleanRaw = (locationStr || '').trim().toLowerCase();
   const isComingSoon =
-    locationStr.toLowerCase().includes('coming soon') ||
-    COMING_SOON_CITIES.some((c) => c.toLowerCase().includes(locationStr.toLowerCase()));
+    cleanRaw.includes('coming soon') ||
+    (cleanRaw.length > 0 && COMING_SOON_CITIES.some((c) => c.toLowerCase().includes(cleanRaw)));
 
-  const clean = locationStr.replace(/\(coming soon\)/i, '').trim();
+  const clean = (locationStr || '').replace(/\(coming soon\)/i, '').trim();
 
   // If format is "Area (City)" e.g. "Civil Lines (Deoria)"
   const parenMatch = clean.match(/^(.+?)\s*\((.+?)\)$/);
@@ -184,22 +185,25 @@ export async function checkAreaAvailability(
     return false;
   };
 
-  const matchingHelpers: Array<{ service: string }> = [];
+  const matchingHelpers: Array<{ id: string; service: string }> = [];
+  const seenHelperIds = new Set<string>();
 
-  // 1. Check Supabase if configured (query public.helpers first, fallback to public.workers)
+  // 1. Check Supabase public.helpers if configured
   if (isSupabaseConfigured && supabase) {
     try {
       const { data: helpersData, error: helpersErr } = await supabase
         .from('helpers')
-        .select('id, full_name, service_category, is_online, is_verified, verification_status, is_suspended, city, primary_area, serviceable_areas')
+        .select('id, full_name, service_category, is_online, is_verified, verification_status, is_suspended, primary_area, serviceable_areas')
         .eq('is_online', true)
         .eq('is_verified', true);
 
-      if (!helpersErr && Array.isArray(helpersData) && helpersData.length > 0) {
+      if (helpersErr) {
+        console.warn('Supabase helpers availability check error:', helpersErr.message);
+      } else if (Array.isArray(helpersData)) {
         helpersData.forEach((h) => {
           if (
             matchesAreaAndService({
-              city: h.city,
+              city: 'Deoria',
               primary_area: h.primary_area,
               serviceable_areas: h.serviceable_areas,
               service_category: h.service_category,
@@ -209,39 +213,27 @@ export async function checkAreaAvailability(
               is_suspended: h.is_suspended,
             })
           ) {
-            matchingHelpers.push({
-              service: (h.service_category || '').toLowerCase(),
-            });
-          }
-        });
-      } else {
-        const { data, error } = await supabase
-          .from('workers')
-          .select('id, name, service, service_category, is_online, online, is_verified, verified, area, primary_area, serviceable_areas')
-          .or('is_online.eq.true,online.eq.true')
-          .or('is_verified.eq.true,verified.eq.true');
-
-        if (!error && data) {
-          data.forEach((w) => {
-            if (matchesAreaAndService(w)) {
+            if (!seenHelperIds.has(String(h.id))) {
+              seenHelperIds.add(String(h.id));
               matchingHelpers.push({
-                service: (w.service_category || w.service || '').toLowerCase(),
+                id: String(h.id),
+                service: (h.service_category || '').toLowerCase(),
               });
             }
-          });
-        }
+          }
+        });
       }
     } catch (err) {
       console.warn('Supabase helpers availability check failed:', err);
     }
   }
 
-  // 2. Also check localWorkers state (e.g., live partners created during session/local testing)
+  // 2. Also include localWorkers state (deduplicated by helper id)
   localWorkers.forEach((w) => {
-    if (matchesAreaAndService(w)) {
+    if (!seenHelperIds.has(w.id) && matchesAreaAndService(w)) {
+      seenHelperIds.add(w.id);
       const srv = (w.service_category || w.service || '').toLowerCase();
-      // Avoid duplicate counting if already matched from Supabase
-      matchingHelpers.push({ service: srv });
+      matchingHelpers.push({ id: w.id, service: srv });
     }
   });
 

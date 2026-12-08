@@ -67,6 +67,9 @@ export const DispatchRadarModal: React.FC<Props> = ({
   const activeBookingIdRef = useRef<string | null>(null);
   const matchedHelperRef = useRef<Worker | null>(null);
   matchedHelperRef.current = matchedHelper;
+  const workersRef = useRef<Worker[]>(workers);
+  workersRef.current = workers;
+  const hasDispatchedRef = useRef(false);
 
   // 1. Silent Background Auto-Dispatch Cascade (reuses pre-dispatched result if already created by checkout)
   useEffect(() => {
@@ -75,12 +78,14 @@ export const DispatchRadarModal: React.FC<Props> = ({
       setDispatchResult(null);
       setMatchedHelper(null);
       activeBookingIdRef.current = null;
+      hasDispatchedRef.current = false;
       return;
     }
 
     if (initialDispatchResult) {
       setDispatchResult(initialDispatchResult);
       activeBookingIdRef.current = initialDispatchResult.bookingId;
+      hasDispatchedRef.current = true;
       if (initialDispatchResult.status === 'searching_helper' && initialDispatchResult.assigned_helper) {
         setMatchedHelper(initialDispatchResult.assigned_helper);
         setPhase('pending_assignment');
@@ -89,6 +94,9 @@ export const DispatchRadarModal: React.FC<Props> = ({
       }
       return;
     }
+
+    if (hasDispatchedRef.current) return;
+    hasDispatchedRef.current = true;
 
     let active = true;
 
@@ -102,7 +110,7 @@ export const DispatchRadarModal: React.FC<Props> = ({
       totalAmount: totalBill,
       customerName: currentUser?.fullName,
       customerPhone: currentUser?.phone,
-      localWorkers: workers,
+      localWorkers: workersRef.current,
       preferredHelperId: preferredHelper?.id,
     }).then((res) => {
       if (!active) return;
@@ -146,19 +154,34 @@ export const DispatchRadarModal: React.FC<Props> = ({
       } else if (res.status === 'manual_needed') {
         setPhase('manual_needed');
       }
+    }).catch((err: unknown) => {
+      console.warn('Dispatch initiation error:', err);
+      if (active) setPhase('manual_needed');
     });
 
     return () => {
       active = false;
     };
-  }, [open, cleanArea, serviceCategory, serviceName, totalBill, workers, currentUser, initialDispatchResult]);
+  }, [
+    open,
+    cleanArea,
+    serviceCategory,
+    serviceName,
+    totalBill,
+    resolvedServiceAmount,
+    resolvedPlatformFee,
+    preferredHelper?.id,
+    currentUser,
+    initialDispatchResult,
+    addBooking,
+  ]);
 
   // 2. Real-time background listener for helper acceptance or status updates
   useEffect(() => {
     if (!open || !dispatchResult?.bookingId) return;
 
     const bId = dispatchResult.bookingId;
-    let channel: any = null;
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
 
     if (isSupabaseConfigured && supabase) {
       channel = supabase
@@ -172,27 +195,30 @@ export const DispatchRadarModal: React.FC<Props> = ({
             filter: `id=eq.${bId}`,
           },
           (payload) => {
-            const row = payload.new as any;
+            const row = payload.new as Record<string, unknown>;
             if (!row) return;
 
             if (row.status === 'assigned') {
               setPhase('assigned');
-              if (row.worker_id || row.assigned_helper_id) {
-                const helper = workers.find((w) => w.id === (row.assigned_helper_id || row.worker_id));
+              const assignedId = (row.assigned_helper_id || row.worker_id) as string | undefined;
+              if (assignedId) {
+                const helper = workersRef.current.find((w) => w.id === assignedId);
                 if (helper) setMatchedHelper(helper);
               }
             } else if (row.status === 'manual_needed') {
               setPhase('manual_needed');
             } else if (row.status === 'searching_helper') {
-              // Silently update background candidate
-              const nextHelper = workers.find((w) => w.id === row.current_offer_helper_id);
-              if (nextHelper) setMatchedHelper(nextHelper);
+              const offerHelperId = row.current_offer_helper_id as string | null | undefined;
+              if (offerHelperId) {
+                const nextHelper = workersRef.current.find((w) => w.id === offerHelperId);
+                if (nextHelper) setMatchedHelper(nextHelper);
+              }
               setDispatchResult((prev) =>
                 prev
                   ? {
                       ...prev,
-                      attempt_count: row.attempt_count || prev.attempt_count + 1,
-                      current_offer_helper_id: row.current_offer_helper_id,
+                      attempt_count: typeof row.attempt_count === 'number' ? row.attempt_count : prev.attempt_count + 1,
+                      current_offer_helper_id: offerHelperId ?? null,
                     }
                   : null
               );
@@ -201,8 +227,9 @@ export const DispatchRadarModal: React.FC<Props> = ({
         )
         .on('broadcast', { event: 'booking_assigned' }, (payload) => {
           setPhase('assigned');
-          if (payload.payload?.helperId) {
-            const h = workers.find((w) => w.id === payload.payload.helperId);
+          const helperId = payload.payload?.helperId as string | undefined;
+          if (helperId) {
+            const h = workersRef.current.find((w) => w.id === helperId);
             if (h) setMatchedHelper(h);
           }
         })
@@ -255,11 +282,12 @@ export const DispatchRadarModal: React.FC<Props> = ({
       window.removeEventListener('madadmitra:booking_assigned', handleAssignedEvent);
       window.removeEventListener('madadmitra:booking_status_updated', handleStatusUpdateEvent);
     };
-  }, [open, dispatchResult?.bookingId, workers]);
+  }, [open, dispatchResult?.bookingId]);
 
   // 3. Silent 2-Minute Cascade in Background (if helper declines or doesn't respond)
   useEffect(() => {
-    if (phase !== 'pending_assignment') return;
+    if (!open || phase !== 'pending_assignment') return;
+    let active = true;
 
     const timeout = setTimeout(() => {
       const bId = activeBookingIdRef.current;
@@ -268,20 +296,29 @@ export const DispatchRadarModal: React.FC<Props> = ({
         handleHelperDeclineOrTimeout(bId, currentH.id, {
           serviceCategory: (serviceCategory || serviceName).toLowerCase(),
           customerArea: cleanArea,
-          localWorkers: workers,
-        }).then((nextRes) => {
-          setDispatchResult(nextRes);
-          if (nextRes.status === 'searching_helper' && nextRes.assigned_helper) {
-            setMatchedHelper(nextRes.assigned_helper);
-          } else {
-            setPhase('manual_needed');
-          }
-        });
+          localWorkers: workersRef.current,
+        })
+          .then((nextRes) => {
+            if (!active) return;
+            setDispatchResult(nextRes);
+            if (nextRes.status === 'searching_helper' && nextRes.assigned_helper) {
+              setMatchedHelper(nextRes.assigned_helper);
+            } else {
+              setPhase('manual_needed');
+            }
+          })
+          .catch((err: unknown) => {
+            console.warn('DispatchRadarModal cascade timeout error:', err);
+            if (active) setPhase('manual_needed');
+          });
       }
     }, 120000); // 2 minutes
 
-    return () => clearTimeout(timeout);
-  }, [phase, serviceCategory, serviceName, cleanArea, workers]);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [open, phase, serviceCategory, serviceName, cleanArea]);
 
   const handleGoToBookings = () => {
     onClose();
@@ -409,6 +446,29 @@ export const DispatchRadarModal: React.FC<Props> = ({
                 {isHi ? 'जारी रखें (बंद करें)' : 'Done / Keep Browsing'}
               </button>
             </div>
+          </div>
+        )}
+
+        {/* ── 2b. FALLBACK CONFIRMED IF HELPER DETAILS STILL SYNCING ── */}
+        {phase === 'assigned' && !matchedHelper && (
+          <div className="space-y-4 animate-fade-in text-center py-4">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="h-7 w-7" />
+            </div>
+            <h3 className="font-display text-xl font-black text-slate-950">
+              {isHi ? 'मददगार कन्फर्म हो गया!' : 'Helper Confirmed & Assigned!'}
+            </h3>
+            <p className="text-xs text-slate-600">
+              {isHi
+                ? 'आपकी बुकिंग कन्फर्म हो गई है। विवरण देखने के लिए माई बुकिंग्स खोलें।'
+                : 'Your booking is confirmed. Open My Bookings to view your helper details and Start OTP.'}
+            </p>
+            <button
+              onClick={handleGoToBookings}
+              className="btn-primary w-full py-3 text-sm font-bold rounded-xl cursor-pointer"
+            >
+              {isHi ? 'माई बुकिंग्स देखें' : 'View My Bookings'}
+            </button>
           </div>
         )}
 

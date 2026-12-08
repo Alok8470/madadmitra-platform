@@ -294,7 +294,6 @@ export default function AadhaarVerificationCard({
   helperPhone,
   language,
 }: AadhaarVerificationCardProps) {
-  const isHi = language === 'hi';
   const lang = language;
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -320,16 +319,28 @@ export default function AadhaarVerificationCard({
   const [toastError, setToastError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const previewUrlsRef = useRef<{ front: string | null; back: string | null; selfie: string | null }>({
+    front: null,
+    back: null,
+    selfie: null,
+  });
+  useEffect(() => {
+    previewUrlsRef.current = { front: frontPreview, back: backPreview, selfie: selfiePreview };
+  }, [frontPreview, backPreview, selfiePreview]);
+
   // ── Fetch existing record ────────────────────────────────────────────────
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
       setLoading(false);
       return;
     }
+    let cancelled = false;
+    setLoading(true);
     async function fetchVerification() {
       try {
         // 1. Primary: Check public.helpers table
         const helperRecord = await resolveHelperRow(userId, helperPhone);
+        if (cancelled) return;
         if (helperRecord) {
           const vStatus = (helperRecord.verification_status as VerificationStatus) || 'unsubmitted';
           if (vStatus !== 'unsubmitted') {
@@ -358,6 +369,7 @@ export default function AadhaarVerificationCard({
           .eq('helper_id', userId)
           .maybeSingle();
 
+        if (cancelled) return;
         if (legData) {
           setVerification(legData as HelperVerification);
           setStatus((legData as HelperVerification).verification_status);
@@ -365,23 +377,28 @@ export default function AadhaarVerificationCard({
           setStatus('unsubmitted');
         }
       } catch (err) {
-        console.warn('Error fetching helper verification state:', err);
-        setStatus('unsubmitted');
+        if (!cancelled) {
+          console.warn('Error fetching helper verification state:', err);
+          setStatus('unsubmitted');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchVerification();
+    return () => {
+      cancelled = true;
+    };
   }, [userId, helperPhone]);
 
   // ── Revoke preview URLs on unmount ───────────────────────────────────────
   useEffect(() => {
     return () => {
-      if (frontPreview) URL.revokeObjectURL(frontPreview);
-      if (backPreview) URL.revokeObjectURL(backPreview);
-      if (selfiePreview) URL.revokeObjectURL(selfiePreview);
+      const { front, back, selfie } = previewUrlsRef.current;
+      if (front) URL.revokeObjectURL(front);
+      if (back) URL.revokeObjectURL(back);
+      if (selfie) URL.revokeObjectURL(selfie);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── File setters with preview generation ────────────────────────────────
@@ -429,7 +446,7 @@ export default function AadhaarVerificationCard({
       } else {
         // If helper row does not exist in public.helpers, insert one so it receives a real Supabase UUID
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
-        const newHelperPayload: Record<string, any> = {
+        const newHelperPayload: Record<string, unknown> = {
           full_name: helperName || 'Service Partner',
           phone: helperPhone || '+910000000000',
           service_category: 'electrician',
@@ -459,6 +476,8 @@ export default function AadhaarVerificationCard({
       }
 
       const effectiveHelperId = targetHelperId || userId;
+      const { data: authUserData } = await supabase.auth.getUser();
+      const storageFolderId = authUserData?.user?.id || effectiveHelperId;
 
       // 2. Client-Side Image Auto-Compression before upload (max 1280px, quality 0.75, < ~300KB)
       const [compressedFront, compressedBack, compressedSelfie] = await Promise.all([
@@ -467,11 +486,11 @@ export default function AadhaarVerificationCard({
         compressImage(selfieFile!, { maxWidth: 1280, maxHeight: 1280, quality: 0.75 }),
       ]);
 
-      // 3. Clean storage paths with timestamp and resolved helper ID
+      // 3. Storage paths prefixed by authenticated user UUID (matches Storage RLS folder check)
       const timestamp = Date.now();
-      const frontPath = `${effectiveHelperId}/aadhaar_front_${timestamp}.jpg`;
-      const backPath = `${effectiveHelperId}/aadhaar_back_${timestamp}.jpg`;
-      const selfiePath = `${effectiveHelperId}/selfie_${timestamp}.jpg`;
+      const frontPath = `${storageFolderId}/aadhaar_front_${timestamp}.jpg`;
+      const backPath = `${storageFolderId}/aadhaar_back_${timestamp}.jpg`;
+      const selfiePath = `${storageFolderId}/selfie_${timestamp}.jpg`;
 
       // 4. Upload front image
       const { data: frontData, error: frontErr } = await supabase.storage
@@ -493,7 +512,7 @@ export default function AadhaarVerificationCard({
 
       // 7. Update helper row in public.helpers with verification details
       const nowIso = new Date().toISOString();
-      const updatePayload: Record<string, any> = {
+      const updatePayload: Record<string, unknown> = {
         aadhaar_last4: last4,
         aadhaar_front_path: frontData?.path || frontPath,
         aadhaar_back_path: backData?.path || backPath,
@@ -504,7 +523,7 @@ export default function AadhaarVerificationCard({
       };
 
       // Perform update on public.helpers
-      let updateError: any = null;
+      let updateError: { message?: string } | null = null;
       if (targetHelperId) {
         const { error } = await supabase
           .from('helpers')
@@ -589,7 +608,9 @@ export default function AadhaarVerificationCard({
         aadhaar_back_path: backData?.path || backPath,
         selfie_path: selfieData?.path || selfiePath,
         verification_status: 'pending',
+        rejection_reason: null,
         submitted_at: nowIso,
+        verified_at: null,
       });
       setSuccessMsg(t('successMsg', lang));
     } catch (err: unknown) {

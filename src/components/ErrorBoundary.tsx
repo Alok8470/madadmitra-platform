@@ -5,6 +5,7 @@ interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
   onResetToHome?: () => void;
+  resetKeys?: unknown[];
 }
 
 interface ErrorBoundaryState {
@@ -27,6 +28,18 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
       hasError: true,
       errorMessage: error?.message || 'Unexpected rendering error',
     };
+  }
+
+  public componentDidUpdate(prevProps: ErrorBoundaryProps): void {
+    if (!this.state.hasError) return;
+    const prevKeys = prevProps.resetKeys || [];
+    const nextKeys = this.props.resetKeys || [];
+    const changed =
+      prevKeys.length !== nextKeys.length ||
+      prevKeys.some((val, idx) => !Object.is(val, nextKeys[idx]));
+    if (changed) {
+      this.setState({ hasError: false, errorMessage: '', errorStack: '', showDetails: false });
+    }
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
@@ -56,9 +69,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   };
 
   private isDebugVisible(): boolean {
-    if (import.meta.env?.DEV) return true;
-    if (typeof window !== 'undefined' && window.location.search.includes('debug=1')) return true;
-    return false;
+    return Boolean(import.meta.env?.DEV);
   }
 
   public render(): ReactNode {
@@ -66,7 +77,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
       return this.props.children;
     }
 
-    const canShowDebug = this.isDebugVisible() || Boolean(this.state.errorMessage);
+    const canShowDebug = this.isDebugVisible();
 
     return (
       <div className="min-h-[65vh] flex items-center justify-center px-4 py-12 bg-slate-50">

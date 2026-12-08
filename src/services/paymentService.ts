@@ -9,22 +9,48 @@ const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
 
 export const isRazorpayLive = Boolean(RAZORPAY_KEY && RAZORPAY_KEY.startsWith('rzp_'));
 
+let razorpayScriptPromise: Promise<boolean> | null = null;
+
 /**
- * Dynamically injects Razorpay Checkout script into document head
+ * Dynamically injects Razorpay Checkout script into document head (deduplicated with timeout)
  */
 export function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
+  if (typeof window !== 'undefined' && window.Razorpay) {
+    return Promise.resolve(true);
+  }
+  if (razorpayScriptPromise) {
+    return razorpayScriptPromise;
+  }
+
+  razorpayScriptPromise = new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing && window.Razorpay) {
       resolve(true);
       return;
     }
 
-    const script = document.createElement('script');
+    const timeout = setTimeout(() => {
+      razorpayScriptPromise = null;
+      resolve(false);
+    }, 10000);
+
+    const script = existing || document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
+    script.onload = () => {
+      clearTimeout(timeout);
+      resolve(Boolean(window.Razorpay));
+    };
+    script.onerror = () => {
+      clearTimeout(timeout);
+      razorpayScriptPromise = null;
+      resolve(false);
+    };
+    if (!existing) {
+      document.body.appendChild(script);
+    }
   });
+
+  return razorpayScriptPromise;
 }
 
 export interface PaymentParams {
@@ -38,7 +64,7 @@ export interface PaymentParams {
 }
 
 /**
- * Initiates Razorpay payment or runs verified simulation if no live key is set yet
+ * Initiates Razorpay payment (dev simulation strictly gated behind import.meta.env.DEV)
  */
 export async function initiatePayment({
   amountRupees,
@@ -49,16 +75,34 @@ export async function initiatePayment({
   onSuccess,
   onError,
 }: PaymentParams): Promise<void> {
+  if (!Number.isFinite(amountRupees) || amountRupees <= 0) {
+    onError('Invalid payment amount.');
+    return;
+  }
+
+  const amountPaise = Math.round(amountRupees * 100);
+  if (amountPaise < 100) {
+    onError('Payment amount must be at least ₹1.');
+    return;
+  }
+
   if (isRazorpayLive) {
     const loaded = await loadRazorpayScript();
-    if (!loaded) {
+    if (!loaded || !window.Razorpay) {
       onError('Unable to load payment gateway. Please check your internet connection.');
       return;
     }
 
+    let settled = false;
+    const finishError = (msg: string) => {
+      if (settled) return;
+      settled = true;
+      onError(msg);
+    };
+
     const options = {
       key: RAZORPAY_KEY,
-      amount: amountRupees * 100, // Razorpay takes amount in paise
+      amount: amountPaise, // Razorpay takes integer amount in paise
       currency: 'INR',
       name: 'MadadMitra Services',
       description: description,
@@ -71,29 +115,44 @@ export async function initiatePayment({
       theme: {
         color: '#1d4ed8', // Brand blue
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      handler: function (response: any) {
-        if (response.razorpay_payment_id) {
+      handler: function (response: { razorpay_payment_id?: string }) {
+        if (settled) return;
+        settled = true;
+        if (response?.razorpay_payment_id) {
           onSuccess(response.razorpay_payment_id);
         } else {
           onError('Payment confirmation not received');
         }
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       modal: {
         ondismiss: function () {
-          onError('Payment cancelled by user');
+          finishError('Payment cancelled by user');
         },
       },
     };
 
-    const rzp = new window.Razorpay(options);
-    rzp.open();
-  } else {
-    // Simulated instant test payment for local/prototype mode
+    try {
+      const rzp = new window.Razorpay(options);
+      if (typeof rzp.on === 'function') {
+        rzp.on('payment.failed', (failure: { error?: { description?: string } }) => {
+          finishError(failure?.error?.description || 'Payment failed at gateway.');
+        });
+      }
+      rzp.open();
+    } catch (err) {
+      finishError(err instanceof Error ? err.message : 'Unable to open Razorpay checkout.');
+    }
+    return;
+  }
+
+  if (import.meta.env.DEV) {
+    // Dev-only simulated test payment when VITE_RAZORPAY_KEY_ID is not set
     setTimeout(() => {
-      const mockTxnId = `pay_mock_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const mockTxnId = `pay_mock_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       onSuccess(mockTxnId);
     }, 1200);
+    return;
   }
+
+  onError('Online payment gateway is not configured in production.');
 }

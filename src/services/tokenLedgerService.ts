@@ -163,21 +163,25 @@ export async function getTokenLedgerSummary(
 
   if (isSupabaseConfigured && supabase && validAuthUuid) {
     try {
+      const safeHelperKey = helperKey.replace(/[^a-zA-Z0-9_-]/g, '');
+      const orFilter = safeHelperKey
+        ? `helper_id.eq.${safeHelperKey},user_id.eq.${validAuthUuid}`
+        : `user_id.eq.${validAuthUuid}`;
       const { data, error } = await supabase
         .from('token_ledger')
         .select('*')
-        .or(`helper_id.eq.${helperKey},user_id.eq.${validAuthUuid}`)
+        .or(orFilter)
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data) && data.length > 0) {
-        const mapped: TokenLedgerEntry[] = data.map((row: any) => ({
+        const mapped: TokenLedgerEntry[] = data.map((row: Record<string, unknown>) => ({
           id: String(row.id),
           helper_id: String(row.helper_id),
-          user_id: row.user_id || null,
+          user_id: typeof row.user_id === 'string' ? row.user_id : null,
           delta: Number(row.delta) || 0,
           reason: row.reason as TokenLedgerReason,
-          booking_id: row.booking_id || null,
-          created_at: row.created_at || new Date().toISOString(),
+          booking_id: typeof row.booking_id === 'string' ? row.booking_id : null,
+          created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
         }));
         writeLocalLedger(helperKey, mapped);
         return summarizeEntries(mapped);
@@ -301,24 +305,45 @@ export async function saveHelperUpiId(
   }
 
   if (authUserId) {
-    await saveUserUpiIdToSupabase(authUserId, clean);
+    const profileOk = await saveUserUpiIdToSupabase(authUserId, clean);
+    if (!profileOk && isSupabaseConfigured && supabase) {
+      return {
+        success: false,
+        upi_id: clean,
+        error: 'Could not save UPI ID to your account profile.',
+      };
+    }
   }
 
   if (isSupabaseConfigured && supabase) {
     try {
+      let updateErr: { message?: string } | null = null;
       if (helperId && UUID_REGEX.test(helperId)) {
-        await supabase
+        const { error } = await supabase
           .from('helpers')
           .update({ upi_id: clean || null, updated_at: new Date().toISOString() })
           .eq('id', helperId);
+        updateErr = error;
       } else if (authUserId && UUID_REGEX.test(authUserId)) {
-        await supabase
+        const { error } = await supabase
           .from('helpers')
           .update({ upi_id: clean || null, updated_at: new Date().toISOString() })
           .eq('user_id', authUserId);
+        updateErr = error;
+      }
+      if (updateErr) {
+        return {
+          success: false,
+          upi_id: clean,
+          error: updateErr.message || 'Could not sync UPI ID to partner record.',
+        };
       }
     } catch (err) {
-      console.warn('helpers upi_id sync warning:', err);
+      return {
+        success: false,
+        upi_id: clean,
+        error: err instanceof Error ? err.message : 'Network error while saving UPI ID.',
+      };
     }
   }
 
@@ -344,19 +369,22 @@ export async function getHelperTokenLedgerForAdmin(
         .select('*')
         .order('created_at', { ascending: false });
 
-      const { data, error } = validHelperUuid
-        ? await baseQuery.or(`helper_id.eq.${helperKey},user_id.eq.${validHelperUuid}`)
+      const safeHelperKey = helperKey.replace(/[^a-zA-Z0-9_-]/g, '');
+      const { data, error } = validHelperUuid && safeHelperKey
+        ? await baseQuery.or(`helper_id.eq.${safeHelperKey},user_id.eq.${validHelperUuid}`)
+        : validHelperUuid
+        ? await baseQuery.eq('user_id', validHelperUuid)
         : await baseQuery.eq('helper_id', helperKey);
 
       if (!error && Array.isArray(data) && data.length > 0) {
-        const mapped: TokenLedgerEntry[] = data.map((row: any) => ({
+        const mapped: TokenLedgerEntry[] = data.map((row: Record<string, unknown>) => ({
           id: String(row.id),
           helper_id: String(row.helper_id),
-          user_id: row.user_id || null,
+          user_id: typeof row.user_id === 'string' ? row.user_id : null,
           delta: Number(row.delta) || 0,
           reason: row.reason as TokenLedgerReason,
-          booking_id: row.booking_id || null,
-          created_at: row.created_at || new Date().toISOString(),
+          booking_id: typeof row.booking_id === 'string' ? row.booking_id : null,
+          created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
         }));
         writeLocalLedger(helperKey, mapped);
         return summarizeEntries(mapped);

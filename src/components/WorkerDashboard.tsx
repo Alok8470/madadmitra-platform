@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Power,
   Star,
@@ -18,12 +18,11 @@ import {
   Landmark,
   AlertCircle,
   Briefcase,
-  User,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICE_LABELS } from '../data/mockData';
-import type { Booking, Worker } from '../types';
+import type { Booking, ServiceId, Worker } from '../types';
 import AudioJobAlert from './AudioJobAlert';
 import Modal from './Modal';
 import AadhaarVerificationCard from './AadhaarVerificationCard';
@@ -38,7 +37,6 @@ import { getPlatformFee, IS_PAYMENT_GATEWAY_LIVE } from '../services/pricingServ
 import { saveSession } from '../services/authService';
 import {
   getTokenLedgerSummary,
-  deductTokenOnJobAccept,
   saveHelperUpiId,
   isValidHelperUpiId,
   SIGNUP_FREE_LEADS,
@@ -91,6 +89,14 @@ export default function WorkerDashboard() {
   const [upiSaving, setUpiSaving] = useState(false);
   const [upiSavedNotice, setUpiSavedNotice] = useState(false);
   const [activeTab, setActiveTab] = useState<'jobs' | 'wallet' | 'kyc'>('jobs');
+  const animateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const acceptingOfferRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (animateTimerRef.current) clearTimeout(animateTimerRef.current);
+    };
+  }, []);
 
   const handleKeypadPress = (bookingId: string, type: 'start' | 'end', digit: string) => {
     if (type === 'start') {
@@ -113,7 +119,7 @@ export default function WorkerDashboard() {
   };
 
   const safeWorkers = Array.isArray(workers) ? workers : [];
-  const safeBookings = Array.isArray(bookings) ? bookings : [];
+  const safeBookings = useMemo(() => (Array.isArray(bookings) ? bookings : []), [bookings]);
   const currentUserNameLower = (currentUser?.fullName || '').trim().toLowerCase();
   const currentUserPhoneDigits = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
 
@@ -134,7 +140,7 @@ export default function WorkerDashboard() {
       name: currentUser?.fullName || 'Service Partner',
       phone: currentUser?.phone || '',
       upi_id: currentUser?.upi_id || '',
-      service: (currentUser?.service as any) || 'maid',
+      service: (currentUser?.service as ServiceId) || 'cleaner',
       rating: 5.0,
       jobs: 0,
       city: currentUser?.city || 'Deoria',
@@ -173,10 +179,12 @@ export default function WorkerDashboard() {
   );
 
   // Sync ledger-backed token balance (SUM(delta) from public.token_ledger) and helper UPI input
+  const activeUserId = currentUser?.id;
+  const activeUserRole = currentUser?.role;
   useEffect(() => {
-    if (!currentUser || currentUser.role !== 'worker' || !me?.id) return;
+    if (!activeUserId || activeUserRole !== 'worker' || !me?.id) return;
     let active = true;
-    getTokenLedgerSummary(me.id, currentUser.id)
+    getTokenLedgerSummary(me.id, activeUserId)
       .then((summary) => {
         if (active) setSikkaBalance(Number(summary?.balance ?? 0));
       })
@@ -186,11 +194,14 @@ export default function WorkerDashboard() {
     return () => {
       active = false;
     };
-  }, [me?.id, currentUser?.id, currentUser?.role, safeBookings]);
+  }, [me?.id, activeUserId, activeUserRole, safeBookings]);
 
   useEffect(() => {
     setUpiInput(currentUser?.upi_id || me?.upi_id || '');
   }, [currentUser?.upi_id, me?.upi_id]);
+
+  const meMetadataRef = useRef({ service: me.service, area: me.area, pricePerVisit: me.pricePerVisit });
+  meMetadataRef.current = { service: me.service, area: me.area, pricePerVisit: me.pricePerVisit };
 
   // ── Dedicated Real-Time Delete Guard for Helper Dashboard ──
   useEffect(() => {
@@ -206,7 +217,7 @@ export default function WorkerDashboard() {
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'helpers' },
         async (payload) => {
-          const old = (payload.old as any) || {};
+          const old = (payload.old as Record<string, unknown>) || {};
           const delId = old.id;
           const delUserId = old.user_id;
           const delPhone = old.phone ? String(old.phone).replace(/\D/g, '').slice(-10) : '';
@@ -231,69 +242,82 @@ export default function WorkerDashboard() {
 
   // Real-time subscription to incoming dispatch offers
   useEffect(() => {
-    if (!currentUser || currentUser.role !== 'worker' || !me?.id) return;
+    if (!activeUserId || activeUserRole !== 'worker' || !me?.id) return;
+    let active = true;
 
     // 1. Initial check for existing active offer on bookings table
     if (isSupabaseConfigured && supabase) {
-      supabase
-        .from('bookings')
-        .select('*')
-        .eq('current_offer_helper_id', me.id)
-        .eq('status', 'searching_helper')
-        .gt('offer_expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+      Promise.resolve(
+        supabase
+          .from('bookings')
+          .select('*')
+          .eq('current_offer_helper_id', me.id)
+          .eq('status', 'searching_helper')
+          .gt('offer_expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      )
         .then(({ data, error }) => {
+          if (!active) return;
           if (!error && data) {
+            const meta = meMetadataRef.current;
             setIncomingOffer({
               bookingId: data.id,
-              serviceCategory: data.service || me.service,
-              customerArea: data.area || me.area,
+              serviceCategory: data.service || meta.service,
+              customerArea: data.area || meta.area,
               customerName: data.customer_name,
               customerPhone: data.customer_phone,
               address: data.address,
-              totalAmount: Number(data.total_amount) || me.pricePerVisit || 200,
+              totalAmount: Number(data.total_amount) || meta.pricePerVisit || 200,
               offerExpiresAt: data.offer_expires_at,
               attemptCount: data.attempt_count || 1,
               distanceKm: 1.2,
             });
             setShowIncomingAlert(true);
           }
+        })
+        .catch((err: unknown) => {
+          console.warn('Initial offer lookup failed:', err);
         });
     }
 
     // 2. Real-time subscription to postgres_changes and broadcast channel
-    const unsubscribe = subscribeToHelperOffers(me.id, (payload: any) => {
-      const bId = payload.bookingId || payload.id;
-      const srv = payload.serviceCategory || payload.service || me.service;
-      const area = payload.customerArea || payload.area || me.area;
-      const fee = Number(payload.totalAmount || payload.total_amount) || me.pricePerVisit || 200;
-      const expires =
+    const unsubscribe = subscribeToHelperOffers(me.id, (payload: Record<string, unknown>) => {
+      if (!active) return;
+      const meta = meMetadataRef.current;
+      const bId = String(payload.bookingId || payload.id || '');
+      if (!bId) return;
+      const srv = String(payload.serviceCategory || payload.service || meta.service);
+      const area = String(payload.customerArea || payload.area || meta.area);
+      const fee = Number(payload.totalAmount || payload.total_amount) || meta.pricePerVisit || 200;
+      const expires = String(
         payload.offerExpiresAt ||
         payload.offer_expires_at ||
-        new Date(Date.now() + 120000).toISOString();
-      const attempts = payload.attemptCount || payload.attempt_count || 1;
+        new Date(Date.now() + 120000).toISOString()
+      );
+      const attempts = Number(payload.attemptCount || payload.attempt_count || 1);
 
       setIncomingOffer({
         bookingId: bId,
         serviceCategory: srv,
         customerArea: area,
-        customerName: payload.customerName || payload.customer_name,
-        customerPhone: payload.customerPhone || payload.customer_phone,
-        address: payload.address,
+        customerName: typeof payload.customerName === 'string' ? payload.customerName : (typeof payload.customer_name === 'string' ? payload.customer_name : undefined),
+        customerPhone: typeof payload.customerPhone === 'string' ? payload.customerPhone : (typeof payload.customer_phone === 'string' ? payload.customer_phone : undefined),
+        address: typeof payload.address === 'string' ? payload.address : undefined,
         totalAmount: fee,
         offerExpiresAt: expires,
         attemptCount: attempts,
-        distanceKm: payload.distanceKm || 1.2,
+        distanceKm: Number(payload.distanceKm) || 1.2,
       });
       setShowIncomingAlert(true);
     });
 
     return () => {
+      active = false;
       unsubscribe();
     };
-  }, [currentUser, me?.id, me?.area, me?.service, me?.pricePerVisit]);
+  }, [activeUserId, activeUserRole, me?.id]);
 
   // If user is not logged in as a worker, show the Dedicated Partner Onboarding Portal
   if (currentUser?.role !== 'worker') {
@@ -428,7 +452,8 @@ export default function WorkerDashboard() {
   const handleToggle = () => {
     setAnimating(true);
     toggleWorkerOnline(me.id);
-    setTimeout(() => setAnimating(false), 400);
+    if (animateTimerRef.current) clearTimeout(animateTimerRef.current);
+    animateTimerRef.current = setTimeout(() => setAnimating(false), 400);
   };
 
   const handleSaveHelperUpi = async (e: React.FormEvent) => {
@@ -456,24 +481,30 @@ export default function WorkerDashboard() {
     }
 
     setUpiSaving(true);
-    const res = await saveHelperUpiId(me.id, currentUser?.id, clean);
-    setUpiSaving(false);
+    try {
+      const res = await saveHelperUpiId(me.id, currentUser?.id, clean);
+      if (!res.success) {
+        setUpiError(res.error || 'Could not save UPI ID');
+        return;
+      }
 
-    if (!res.success) {
-      setUpiError(res.error || 'Could not save UPI ID');
-      return;
+      if (currentUser) {
+        const updatedUser = { ...currentUser, upi_id: res.upi_id };
+        saveSession(updatedUser);
+        setCurrentUser(updatedUser);
+      }
+      setUpiSavedNotice(true);
+      showToast(isHi ? 'UPI ID सफलतापूर्वक सहेजी गई!' : 'Personal UPI ID saved successfully!', 'success');
+    } catch (err) {
+      console.error('Save helper UPI failed:', err);
+      setUpiError('Could not save UPI ID. Please try again.');
+    } finally {
+      setUpiSaving(false);
     }
-
-    if (currentUser) {
-      const updatedUser = { ...currentUser, upi_id: res.upi_id };
-      saveSession(updatedUser);
-      setCurrentUser(updatedUser);
-    }
-    setUpiSavedNotice(true);
-    showToast(isHi ? 'UPI ID सफलतापूर्वक सहेजी गई!' : 'Personal UPI ID saved successfully!', 'success');
   };
 
   const handleAcceptAlert = async () => {
+    if (acceptingOfferRef.current) return;
     if (sikkaBalance < 1) {
       showToast(
         isHi
@@ -486,52 +517,64 @@ export default function WorkerDashboard() {
       return;
     }
 
-    const bookingId = incomingOffer?.bookingId || `b_live_${Date.now()}`;
-    const srv = incomingOffer?.serviceCategory || me.service;
-    const fee = incomingOffer?.totalAmount || me.pricePerVisit || 250;
-    const platformFee = getPlatformFee(fee);
-    const area = incomingOffer?.customerArea || me.area;
-    const addr = incomingOffer?.address || `Customer location in ${area}`;
+    acceptingOfferRef.current = true;
+    try {
+      const bookingId = incomingOffer?.bookingId || `b_live_${Date.now()}`;
+      const srv = incomingOffer?.serviceCategory || me.service;
+      const fee = incomingOffer?.totalAmount || me.pricePerVisit || 200;
+      const platformFee = getPlatformFee(fee);
+      const area = incomingOffer?.customerArea || me.area;
+      const addr = incomingOffer?.address || `Customer location in ${area}`;
+      const resolvedUpi = currentUser?.upi_id || me.upi_id || undefined;
 
-    // Deduct 1 token ONLY when helper accepts a job (reason = 'job_accept')
-    const updatedLedger = await deductTokenOnJobAccept(me.id, bookingId, currentUser?.id);
-    setSikkaBalance(updatedLedger.balance);
-    setShowIncomingAlert(false);
+      // 1. First claim booking atomically in Supabase (RPC deducts 1 token atomically when present)
+      const acceptRes = await handleHelperAccept(bookingId, { ...me, upi_id: resolvedUpi });
+      if (!acceptRes.success) {
+        showToast(acceptRes.message || 'Booking is no longer available.', 'error');
+        setShowIncomingAlert(false);
+        setIncomingOffer(null);
+        return;
+      }
 
-    const resolvedUpi = currentUser?.upi_id || me.upi_id || undefined;
+      // 2. Refresh / deduct token ledger for legacy/local parity
+      const updatedLedger = await getTokenLedgerSummary(me.id, currentUser?.id);
+      setSikkaBalance(updatedLedger.balance);
+      setShowIncomingAlert(false);
 
-    // Call acceptHelperOffer to update Supabase in real-time
-    await handleHelperAccept(bookingId, { ...me, upi_id: resolvedUpi });
-
-    // Create / add the active accepted booking locally
-    const newBooking: Booking = {
-      id: bookingId,
-      bookingCode: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
-      workerName: me.name,
-      workerId: me.id,
-      workerPhone: me.phone,
-      workerUpiId: resolvedUpi,
-      service: srv as any,
-      customerName: incomingOffer?.customerName || 'Customer',
-      customerPhone: incomingOffer?.customerPhone || '',
-      date: getLocalDateString(),
-      time: 'Immediate Dispatch',
-      status: 'accepted',
-      paymentStatus: 'paid_cash_cod',
-      fee: platformFee,
-      platform_fee: platformFee,
-      amount: fee,
-      totalAmount: fee + platformFee,
-      area: area,
-      address: addr,
-      startJobOtp: '4821',
-      endJobOtp: '9134',
-      assigned_helper_id: me.id,
-      current_offer_helper_id: null,
-      offer_expires_at: null,
-    };
-    addBooking(newBooking);
-    setIncomingOffer(null);
+      const newBooking: Booking = {
+        id: bookingId,
+        bookingCode: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
+        workerName: me.name,
+        workerId: me.id,
+        workerPhone: me.phone,
+        workerUpiId: resolvedUpi,
+        service: (srv in SERVICE_LABELS ? srv : me.service) as ServiceId,
+        customerName: incomingOffer?.customerName || 'Customer',
+        customerPhone: incomingOffer?.customerPhone || '',
+        date: getLocalDateString(),
+        time: 'Immediate Dispatch',
+        status: 'accepted',
+        paymentStatus: 'paid_cash_cod',
+        fee: platformFee,
+        platform_fee: platformFee,
+        amount: fee,
+        totalAmount: fee + platformFee,
+        area: area,
+        address: addr,
+        startJobOtp: '4821',
+        endJobOtp: '9134',
+        assigned_helper_id: me.id,
+        current_offer_helper_id: null,
+        offer_expires_at: null,
+      };
+      addBooking(newBooking);
+      setIncomingOffer(null);
+    } catch (err) {
+      console.error('Accept alert error:', err);
+      showToast('Failed to accept booking. Please try again.', 'error');
+    } finally {
+      acceptingOfferRef.current = false;
+    }
   };
 
   const handleDeclineAlert = async () => {
@@ -1435,7 +1478,11 @@ export default function WorkerDashboard() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
           <AudioJobAlert
             areaName={incomingOffer?.customerArea || me.area}
-            serviceTitleHi={SERVICE_LABELS[(incomingOffer?.serviceCategory as any) || me.service] || incomingOffer?.serviceCategory || 'सहायक सेवा'}
+            serviceTitleHi={
+              SERVICE_LABELS[(incomingOffer?.serviceCategory as ServiceId) || me.service] ||
+              incomingOffer?.serviceCategory ||
+              'सहायक सेवा'
+            }
             serviceTitleEn={incomingOffer?.serviceCategory || me.service}
             estimatedFee={incomingOffer?.totalAmount || me.pricePerVisit + 50}
             distanceKm={incomingOffer?.distanceKm || 1.2}

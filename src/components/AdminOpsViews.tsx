@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Bell,
   Gift,
@@ -78,7 +78,7 @@ async function writeOpsAuditLog(params: {
   action: string;
   previousValue?: string | null;
   newValue?: string | null;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }) {
   if (!isSupabaseConfigured || !supabase) return;
   try {
@@ -201,6 +201,7 @@ export interface DeduplicatedWaitlistLead extends RawWaitlistLead {
   digits10: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function deduplicateWaitlistLeads(rawLeads: RawWaitlistLead[]): DeduplicatedWaitlistLead[] {
   const byKey = new Map<string, DeduplicatedWaitlistLead>();
   const sorted = [...rawLeads].sort((a, b) =>
@@ -340,7 +341,7 @@ export function AdminWaitlistDemandView({
     loadDemandLeads();
   }, [loadDemandLeads]);
 
-  const deduplicatedLeads = deduplicateWaitlistLeads(leads);
+  const deduplicatedLeads = useMemo(() => deduplicateWaitlistLeads(leads), [leads]);
 
   useEffect(() => {
     const newCount = deduplicatedLeads.filter((l) => !l.notified && !l.is_test).length;
@@ -348,7 +349,7 @@ export function AdminWaitlistDemandView({
   }, [deduplicatedLeads, onNewCountChange]);
 
   const handleToggleLeadIsTest = async (lead: DeduplicatedWaitlistLead) => {
-    const nextIsTest = !Boolean(lead.is_test);
+    const nextIsTest = !lead.is_test;
     const idSet = new Set(lead.duplicateIds);
     setLeads((prev) =>
       prev.map((l) =>
@@ -489,7 +490,8 @@ export function AdminWaitlistDemandView({
       'Notified At',
     ];
     const escapeCsv = (val: unknown) => {
-      const s = String(val ?? '');
+      const raw = String(val ?? '');
+      const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
       return `"${s.replace(/"/g, '""')}"`;
     };
     const rows = filteredLeads.map((l) => [
@@ -889,7 +891,8 @@ export function AdminPromoPaymentsView({
           .limit(300);
 
         if (!error && Array.isArray(data)) {
-          const userIds = Array.from(new Set(data.map((r: any) => r.user_id).filter(Boolean)));
+          const typedRows = data as Array<Record<string, unknown>>;
+          const userIds = Array.from(new Set(typedRows.map((r) => String(r.user_id || '')).filter(Boolean)));
           const profileMap = new Map<string, { full_name?: string; phone?: string }>();
           if (userIds.length > 0) {
             const { data: profilesData } = await supabase
@@ -897,23 +900,25 @@ export function AdminPromoPaymentsView({
               .select('id, full_name, phone')
               .in('id', userIds);
             if (Array.isArray(profilesData)) {
-              profilesData.forEach((p: any) => {
+              (profilesData as Array<{ id: string; full_name?: string; phone?: string }>).forEach((p) => {
                 profileMap.set(p.id, { full_name: p.full_name, phone: p.phone });
               });
             }
           }
 
           setRedemptions(
-            data.map((row: any) => {
-              const p = profileMap.get(row.user_id);
+            typedRows.map((row) => {
+              const uid = String(row.user_id || '');
+              const bookingId = row.booking_id ? String(row.booking_id) : null;
+              const p = profileMap.get(uid);
               const matchedBooking = bookings.find(
-                (b) => b.id === row.booking_id || b.customerId === row.user_id
+                (b) => b.id === bookingId || b.customerId === uid
               );
               return {
                 id: String(row.id),
-                user_id: String(row.user_id),
+                user_id: uid,
                 promo_code: String(row.promo_code || 'MADADDO'),
-                booking_id: row.booking_id || null,
+                booking_id: bookingId,
                 created_at: String(row.created_at || ''),
                 userName: p?.full_name || matchedBooking?.customerName || 'Customer',
                 userPhone: p?.phone || matchedBooking?.customerPhone || '',
@@ -1212,9 +1217,10 @@ export function AdminDisputesAndCustomersView({
   const [loadingReworks, setLoadingReworks] = useState(false);
 
   useEffect(() => {
+    if (mode === 'customers') return;
     const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [mode]);
   const [reworkFilter, setReworkFilter] = useState<'all' | ReworkStatus>('all');
   const [reworkDraftStatus, setReworkDraftStatus] = useState<Record<string, ReworkStatus>>({});
   const [reworkDraftNotes, setReworkDraftNotes] = useState<Record<string, string>>({});
@@ -1317,7 +1323,8 @@ export function AdminDisputesAndCustomersView({
           .limit(400);
 
         if (!error && Array.isArray(data)) {
-          data.forEach((p: any) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          data.forEach((p: Record<string, any>) => {
             const phoneDigits = String(p.phone || '').replace(/\D/g, '').slice(-10);
             const idStat = statsMap.get(String(p.id));
             const phoneStat = phoneDigits ? statsMap.get(phoneDigits) : undefined;
@@ -1389,9 +1396,13 @@ export function AdminDisputesAndCustomersView({
   }, [bookings]);
 
   useEffect(() => {
-    loadReworks();
-    loadAccounts();
-  }, [loadReworks, loadAccounts]);
+    if (mode !== 'customers') {
+      loadReworks();
+    }
+    if (mode !== 'rework') {
+      loadAccounts();
+    }
+  }, [mode, loadReworks, loadAccounts]);
 
   const handleSaveRework = async (record: ReworkRequestRecord) => {
     const nextStatus = reworkDraftStatus[record.id] || record.status;
@@ -1449,9 +1460,15 @@ export function AdminDisputesAndCustomersView({
       issueSummary: newReworkForm.issueSummary.trim(),
     });
 
-    setReworks((prev) => [res.record, ...prev]);
-    setReworkDraftStatus((prev) => ({ ...prev, [res.record.id]: res.record.status }));
-    setReworkDraftNotes((prev) => ({ ...prev, [res.record.id]: '' }));
+    if (!res.success || !res.record) {
+      showToast(res.error || 'Could not create 48-Hour Re-work case.', 'error');
+      return;
+    }
+
+    const createdRecord = res.record;
+    setReworks((prev) => [createdRecord, ...prev]);
+    setReworkDraftStatus((prev) => ({ ...prev, [createdRecord.id]: createdRecord.status }));
+    setReworkDraftNotes((prev) => ({ ...prev, [createdRecord.id]: '' }));
     setNewReworkForm({
       bookingId: '',
       customerName: '',

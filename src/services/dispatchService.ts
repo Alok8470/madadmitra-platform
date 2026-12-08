@@ -1,7 +1,8 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getPlatformFee } from './pricingService';
 import { getLocalDateString, toTitleCase } from '../utils/formatters';
-import type { Worker, Booking, BookingStatus, ServiceId } from '../types';
+import { ensureValidUuid } from './helperService';
+import type { Worker } from '../types';
 
 // Approximate coordinates for Deoria main localities and tehsils
 export const DEORIA_AREA_COORDINATES: Record<string, { lat: number; lng: number }> = {
@@ -244,8 +245,12 @@ export async function findBestAvailableHelper(
 
       if (!helpersErr && Array.isArray(helpersData) && helpersData.length > 0) {
         helpersData.forEach((row) => {
+          if (row.is_suspended) return;
+          if (row.verification_status && row.verification_status !== 'verified') return;
           const srv = (row.service_category || row.service || '').toLowerCase();
           if (srv === serviceCategory.toLowerCase() && !rejectedHelperIds.includes(row.id)) {
+            const latNum = row.lat !== null && row.lat !== undefined ? Number(row.lat) : NaN;
+            const lngNum = row.lng !== null && row.lng !== undefined ? Number(row.lng) : NaN;
             const mappedWorker: Worker = {
               id: row.id,
               user_id: row.user_id || undefined,
@@ -266,8 +271,8 @@ export async function findBestAvailableHelper(
               verification_status: 'verified',
               pricePerVisit: Number(row.price_per_visit) || 200,
               avatarColor: row.avatar_color || 'bg-brand-600',
-              lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : undefined,
-              lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : undefined,
+              lat: Number.isFinite(latNum) ? latNum : undefined,
+              lng: Number.isFinite(lngNum) ? lngNum : undefined,
             };
             candidatePool.push(mappedWorker);
             seenIds.add(mappedWorker.id);
@@ -285,6 +290,8 @@ export async function findBestAvailableHelper(
           data.forEach((row) => {
             const srv = (row.service_category || row.service || '').toLowerCase();
             if (srv === serviceCategory.toLowerCase() && !rejectedHelperIds.includes(row.id)) {
+              const latNum = row.lat !== null && row.lat !== undefined ? Number(row.lat) : NaN;
+              const lngNum = row.lng !== null && row.lng !== undefined ? Number(row.lng) : NaN;
               const mappedWorker: Worker = {
                 id: row.id,
                 name: row.name,
@@ -303,8 +310,8 @@ export async function findBestAvailableHelper(
                 is_verified: row.is_verified ?? row.verified ?? true,
                 pricePerVisit: row.price_per_visit || 200,
                 avatarColor: row.avatar_color || 'bg-brand-600',
-                lat: row.lat !== null ? Number(row.lat) : undefined,
-                lng: row.lng !== null ? Number(row.lng) : undefined,
+                lat: Number.isFinite(latNum) ? latNum : undefined,
+                lng: Number.isFinite(lngNum) ? lngNum : undefined,
               };
               candidatePool.push(mappedWorker);
               seenIds.add(mappedWorker.id);
@@ -319,7 +326,7 @@ export async function findBestAvailableHelper(
 
   // 2. Also incorporate local workers from AppContext (e.g., live partners created during session)
   localWorkers.forEach((w) => {
-    if (seenIds.has(w.id)) return;
+    if (seenIds.has(w.id) || w.is_suspended) return;
     const isVerified = w.verification_status
       ? w.verification_status === 'verified' && (w.is_verified === true || w.verified === true)
       : (w.is_verified ?? w.verified ?? false);
@@ -356,18 +363,24 @@ export async function findBestAvailableHelper(
     // Tier 0: Preferred Helper Match (Takes highest precedence for Attempt #1)
     const isPreferred = Boolean(params.preferredHelperId && worker.id === params.preferredHelperId);
 
-    // Tier 1: Primary Area Match
+    // Tier 1: Primary Area Match (guard non-empty area strings to avoid includes("") matching everything)
     const isPrimaryMatch =
-      helperPrimary.includes(cleanCustomerArea) ||
-      cleanCustomerArea.includes(helperPrimary) ||
+      Boolean(
+        cleanCustomerArea &&
+          helperPrimary &&
+          (helperPrimary.includes(cleanCustomerArea) || cleanCustomerArea.includes(helperPrimary))
+      ) ||
       cleanCustomerArea === 'deoria (all areas)' ||
       cleanCustomerArea === 'deoria';
 
     // Tier 2: Serviceable Areas Match
     const isServiceableMatch =
       !isPrimaryMatch &&
-      helperServiceable.some((area) =>
-        area.includes(cleanCustomerArea) || cleanCustomerArea.includes(area)
+      Boolean(cleanCustomerArea) &&
+      helperServiceable.some(
+        (area) =>
+          Boolean(area) &&
+          (area.includes(cleanCustomerArea) || cleanCustomerArea.includes(area))
       );
 
     if (isPreferred) {
@@ -470,35 +483,37 @@ export interface DispatchInitiationResult {
 export async function initiateAutoDispatch(
   params: InitiateDispatchParams
 ): Promise<DispatchInitiationResult> {
-  const bookingId = params.bookingId || `MM-BK-${Date.now().toString().slice(-6)}`;
+  const bookingId = ensureValidUuid(params.bookingId);
   const rejectedHelperIds = params.rejectedHelperIds || [];
 
   // Check 3-attempt fallback cascade limit
   if (rejectedHelperIds.length >= 3) {
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('bookings').upsert({
-          id: bookingId,
-          service: params.serviceCategory,
-          area: params.customerArea,
-          status: 'manual_needed',
-          current_offer_helper_id: null,
-          offer_expires_at: null,
-          attempt_count: 3,
-          rejected_helper_ids: rejectedHelperIds,
-          assigned_helper_id: null,
-          updated_at: new Date().toISOString(),
-        });
+        await supabase
+          .from('bookings')
+          .update({
+            status: 'manual_needed',
+            current_offer_helper_id: null,
+            offer_expires_at: null,
+            attempt_count: 3,
+            rejected_helper_ids: rejectedHelperIds,
+            assigned_helper_id: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', bookingId)
+          .neq('status', 'assigned');
 
-        // Broadcast to customer and admin
+        // Broadcast to customer and admin and clean up channel after send
         const channel = supabase.channel(`booking_updates:${bookingId}`);
-        await channel.subscribe((status) => {
+        channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
-            channel.send({
+            await channel.send({
               type: 'broadcast',
               event: 'booking_status_changed',
               payload: { bookingId, status: 'manual_needed', attempt_count: 3 },
             });
+            setTimeout(() => supabase?.removeChannel(channel), 500);
           }
         });
       } catch (err) {
@@ -549,7 +564,9 @@ export async function initiateAutoDispatch(
     // Persist in Supabase bookings table if configured
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('bookings').upsert({
+        const nowIso = new Date().toISOString();
+        const isExisting = Boolean(params.bookingId);
+        const dispatchPayload: Record<string, unknown> = {
           id: bookingId,
           customer_id: params.customerId || null,
           service: params.serviceCategory,
@@ -574,19 +591,31 @@ export async function initiateAutoDispatch(
           payment_status: params.paymentStatus || 'booking_fee_paid',
           booking_date: params.bookingDate || getLocalDateString(),
           booking_time: params.bookingTime || 'Immediate Express Dispatch',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        });
+          updated_at: nowIso,
+        };
+        if (!isExisting) {
+          dispatchPayload.created_at = nowIso;
+        }
+        const { error: upsertErr } = isExisting
+          ? await supabase
+              .from('bookings')
+              .update(dispatchPayload)
+              .eq('id', bookingId)
+              .in('status', ['pending', 'searching_helper', 'manual_needed'])
+          : await supabase.from('bookings').upsert(dispatchPayload);
+        if (upsertErr) {
+          console.warn('Supabase booking dispatch persist note:', upsertErr.message);
+        }
       } catch (err) {
         console.warn('Supabase booking dispatch upsert fallback:', err);
       }
 
-      // Broadcast targeted offer to helper via Realtime channel
+      // Broadcast targeted offer to helper via Realtime channel and tear down temporary channel
       try {
         const channel = supabase.channel(`helper_dispatch:${candidate.id}`);
-        await channel.subscribe((status) => {
+        channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
-            channel.send({
+            await channel.send({
               type: 'broadcast',
               event: 'job_offer_received',
               payload: {
@@ -599,6 +628,7 @@ export async function initiateAutoDispatch(
                 attemptCount,
               },
             });
+            setTimeout(() => supabase?.removeChannel(channel), 500);
           }
         });
       } catch (broadcastErr) {
@@ -858,29 +888,71 @@ export async function handleHelperAccept(
   bookingId: string,
   helper: Worker | { id: string; name: string; phone?: string; upi_id?: string }
 ): Promise<{ success: boolean; message: string }> {
-  const helperPhone = (helper as any).phone || '';
-  const helperUpiId = (helper as any).upi_id || undefined;
+  const helperPhone = 'phone' in helper ? helper.phone || '' : '';
+  const helperUpiId = 'upi_id' in helper ? helper.upi_id : undefined;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase
-        .from('bookings')
-        .update({
-          status: 'assigned',
-          assigned_helper_id: helper.id,
-          worker_id: helper.id,
-          worker_name: helper.name,
-          worker_phone: helperPhone,
-          current_offer_helper_id: null,
-          offer_expires_at: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', bookingId);
+      let accepted = false;
+      if (uuidRegex.test(bookingId) && uuidRegex.test(helper.id)) {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('accept_booking_offer', {
+          p_booking_id: bookingId,
+          p_helper_id: helper.id,
+        });
+
+        if (!rpcErr && rpcData) {
+          const resultObj = rpcData as { success?: boolean; error?: string };
+          if (resultObj.success === false) {
+            return {
+              success: false,
+              message: resultObj.error || 'Booking is no longer available or insufficient lead tokens.',
+            };
+          }
+          accepted = true;
+        } else if (rpcErr && rpcErr.code !== '42883' && !rpcErr.message?.includes('accept_booking_offer')) {
+          return {
+            success: false,
+            message: rpcErr.message || 'Failed to accept booking.',
+          };
+        }
+      }
+
+      if (!accepted) {
+        const { data: updatedRows, error: updateErr } = await supabase
+          .from('bookings')
+          .update({
+            status: 'assigned',
+            assigned_helper_id: helper.id,
+            worker_id: helper.id,
+            worker_name: helper.name,
+            worker_phone: helperPhone,
+            current_offer_helper_id: null,
+            offer_expires_at: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', bookingId)
+          .in('status', ['pending', 'searching_helper', 'manual_needed'])
+          .select('id');
+
+        if (updateErr) {
+          return {
+            success: false,
+            message: updateErr.message || 'Could not accept booking on server.',
+          };
+        }
+        if (Array.isArray(updatedRows) && updatedRows.length === 0) {
+          return {
+            success: false,
+            message: 'This job was already assigned or cancelled.',
+          };
+        }
+      }
 
       const channel = supabase.channel(`booking_updates:${bookingId}`);
-      await channel.subscribe((status) => {
+      channel.subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          channel.send({
+          await channel.send({
             type: 'broadcast',
             event: 'booking_assigned',
             payload: {
@@ -892,10 +964,15 @@ export async function handleHelperAccept(
               status: 'assigned',
             },
           });
+          setTimeout(() => supabase?.removeChannel(channel), 500);
         }
       });
     } catch (err) {
       console.warn('Supabase acceptHelperOffer error:', err);
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : 'Network error accepting job.',
+      };
     }
   }
 
@@ -928,9 +1005,9 @@ export const acceptHelperOffer = (bookingId: string, helperId: string, helperNam
  */
 export function subscribeToHelperOffers(
   helperId: string,
-  onOffer: (offer: any) => void
+  onOffer: (offer: Record<string, unknown>) => void
 ): () => void {
-  let channel: any = null;
+  let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
 
   if (isSupabaseConfigured && supabase) {
     channel = supabase
@@ -944,7 +1021,7 @@ export function subscribeToHelperOffers(
           filter: `current_offer_helper_id=eq.${helperId}`,
         },
         (payload) => {
-          const newBooking = payload.new as any;
+          const newBooking = payload.new as Record<string, unknown>;
           if (newBooking && newBooking.status === 'searching_helper') {
             onOffer(newBooking);
           }

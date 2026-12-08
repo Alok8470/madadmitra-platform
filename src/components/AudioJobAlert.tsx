@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Volume2, Check, X, MapPin, IndianRupee, MessageSquareQuote, BellRing, Clock, ChevronsRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { playStudioFemaleVoice, stopJobSpeech, playDispatchChime } from '../services/audioService';
@@ -25,7 +25,6 @@ export const AudioJobAlert: React.FC<AudioJobAlertProps> = ({
   distanceKm = 1.2,
   offerExpiresAt,
   attemptCount,
-  customerName,
   onAccept,
   onDecline,
   onTimeout,
@@ -35,31 +34,53 @@ export const AudioJobAlert: React.FC<AudioJobAlertProps> = ({
 
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const calculateInitialSeconds = () => {
+  const calculateInitialSeconds = useCallback(() => {
     if (offerExpiresAt) {
       const diff = Math.floor((new Date(offerExpiresAt).getTime() - Date.now()) / 1000);
       return Math.max(0, Math.min(120, diff));
     }
     return 120;
-  };
+  }, [offerExpiresAt]);
 
   const [secondsLeft, setSecondsLeft] = useState<number>(calculateInitialSeconds);
   const [swipeProgress, setSwipeProgress] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
   const sliderTrackRef = useRef<HTMLDivElement>(null);
+  const acceptedRef = useRef(false);
+  const timedOutRef = useRef(false);
+
+  const handleDecline = useCallback(() => {
+    stopJobSpeech();
+    onDecline();
+  }, [onDecline]);
+
+  const handleAccept = useCallback(() => {
+    if (acceptedRef.current) return;
+    acceptedRef.current = true;
+    stopJobSpeech();
+    playDispatchChime();
+    onAccept();
+  }, [onAccept]);
+
+  const onTimeoutRef = useRef(onTimeout);
+  onTimeoutRef.current = onTimeout;
+  const handleDeclineRef = useRef(handleDecline);
+  handleDeclineRef.current = handleDecline;
 
   useEffect(() => {
+    acceptedRef.current = false;
+    timedOutRef.current = false;
     setSecondsLeft(calculateInitialSeconds());
-  }, [offerExpiresAt]);
+  }, [offerExpiresAt, calculateInitialSeconds]);
 
-  const startPlayback = () => {
+  const startPlayback = useCallback(() => {
     setIsPlaying(true);
     playStudioFemaleVoice({
       serviceCategory: serviceTitleEn || serviceTitleHi,
       onStart: () => setIsPlaying(true),
       onEnd: () => setIsPlaying(false),
     });
-  };
+  }, [serviceTitleEn, serviceTitleHi]);
 
   const handleToggleAudio = () => {
     if (isPlaying) {
@@ -75,34 +96,30 @@ export const AudioJobAlert: React.FC<AudioJobAlertProps> = ({
     return () => {
       stopJobSpeech();
     };
-  }, [areaName, serviceTitleHi, serviceTitleEn]);
+  }, [areaName, startPlayback]);
 
-  // 2-Minute dispatch countdown timer
+  // 2-Minute dispatch countdown timer (single interval without 1Hz teardown/recreate)
   useEffect(() => {
-    if (secondsLeft <= 0) {
-      if (onTimeout) {
-        onTimeout();
-      } else {
-        handleDecline();
-      }
-      return;
-    }
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          if (!timedOutRef.current) {
+            timedOutRef.current = true;
+            setTimeout(() => {
+              if (onTimeoutRef.current) {
+                onTimeoutRef.current();
+              } else {
+                handleDeclineRef.current();
+              }
+            }, 0);
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft]);
-
-  const handleAccept = () => {
-    stopJobSpeech();
-    playDispatchChime();
-    onAccept();
-  };
-
-  const handleDecline = () => {
-    stopJobSpeech();
-    onDecline();
-  };
+  }, [offerExpiresAt]);
 
   const formatTimer = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -276,7 +293,9 @@ export const AudioJobAlert: React.FC<AudioJobAlertProps> = ({
           onMouseMove={(e) => isSwiping && handleTouchMove(e.clientX)}
           onMouseUp={handleTouchEnd}
           onMouseLeave={handleTouchEnd}
-          onTouchMove={(e) => handleTouchMove(e.touches[0].clientX)}
+          onTouchMove={(e) => {
+            if (e.touches.length > 0) handleTouchMove(e.touches[0].clientX);
+          }}
           onTouchEnd={handleTouchEnd}
           className="relative h-16 rounded-2xl bg-slate-900 border-2 border-emerald-500/50 p-1 flex items-center select-none overflow-hidden"
         >

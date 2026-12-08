@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+
+let activeModalScrollLockCount = 0;
 
 interface ModalProps {
   open?: boolean;
@@ -23,26 +25,33 @@ export default function Modal({
 }: ModalProps) {
   const isVisible = open ?? isOpen ?? false;
   const [mounted, setMounted] = useState(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (isVisible) {
-      document.body.style.overflow = 'hidden';
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          onClose();
-        }
-      };
-      window.addEventListener('keydown', handleKeyDown);
-      return () => {
+    if (!isVisible) return;
+
+    activeModalScrollLockCount += 1;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      activeModalScrollLockCount = Math.max(0, activeModalScrollLockCount - 1);
+      if (activeModalScrollLockCount === 0) {
         document.body.style.overflow = '';
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }
-  }, [isVisible, onClose]);
+      }
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isVisible]);
 
   if (!isVisible) return null;
 
@@ -62,10 +71,11 @@ export default function Modal({
       >
         {/* Modal card - stops propagation so clicking inside card does not close it */}
         <div
-          className={`relative w-full ${maxWidth} my-auto transform rounded-2xl sm:rounded-3xl bg-white text-left shadow-2xl transition-all overflow-hidden flex flex-col max-h-[92dvh]`}
-          onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
+          aria-label={title || 'Dialog'}
+          className={`relative w-full ${maxWidth} my-auto transform rounded-2xl sm:rounded-3xl bg-white text-left shadow-2xl transition-all overflow-hidden flex flex-col max-h-[92dvh]`}
+          onClick={(e) => e.stopPropagation()}
         >
           {/* Header with Title and Close Button */}
           {title ? (

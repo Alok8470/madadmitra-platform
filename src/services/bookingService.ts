@@ -65,7 +65,8 @@ export interface InsertBookingResult {
   error?: string;
 }
 
-export function mapDbBookingRowToBooking(row: any): Booking {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mapDbBookingRowToBooking(row: Record<string, any>): Booking {
   const serviceId = resolveServiceIdFromName(row.service_name || row.service);
   const amount = Number(row.amount ?? 0);
   const platformFee = Number(row.platform_fee ?? 0);
@@ -187,11 +188,11 @@ export async function insertBookingToSupabase(
         success: true,
         booking: mapDbBookingRowToBooking(data),
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Exception inserting booking:', err);
       return {
         success: false,
-        error: err?.message || 'Network error while saving your booking. Please try again.',
+        error: err instanceof Error ? err.message : 'Network error while saving your booking. Please try again.',
       };
     }
   }

@@ -68,11 +68,11 @@ export function isBookingEligibleFor48HourRework(
   }
   const anchorIso = getBookingCompletionAnchorIso(b);
   if (!anchorIso) {
-    return { eligible: true, remainingMs: REWORK_WINDOW_MS, deadlineIso: new Date(nowMs + REWORK_WINDOW_MS).toISOString() };
+    return { eligible: false, remainingMs: 0, deadlineIso: null };
   }
   const anchorMs = new Date(anchorIso).getTime();
   if (Number.isNaN(anchorMs)) {
-    return { eligible: true, remainingMs: REWORK_WINDOW_MS, deadlineIso: new Date(nowMs + REWORK_WINDOW_MS).toISOString() };
+    return { eligible: false, remainingMs: 0, deadlineIso: null };
   }
   const deadlineMs = anchorMs + REWORK_WINDOW_MS;
   const remainingMs = deadlineMs - nowMs;
@@ -127,7 +127,7 @@ export async function createReworkRequest(params: {
   area?: string | null;
   issueSummary: string;
   deadlineAt?: string | null;
-}): Promise<{ success: boolean; record: ReworkRequestRecord }> {
+}): Promise<{ success: boolean; record?: ReworkRequestRecord; error?: string }> {
   const nowIso = new Date().toISOString();
   const defaultDeadline = params.deadlineAt || new Date(Date.now() + REWORK_WINDOW_MS).toISOString();
   const validCustomerUuid =
@@ -173,14 +173,22 @@ export async function createReworkRequest(params: {
         .select('*')
         .single();
 
-      if (!error && data) {
-        const mapped = data as ReworkRequestRecord;
-        const current = readLocalReworkRequests();
-        writeLocalReworkRequests([mapped, ...current.filter((r) => r.id !== mapped.id)]);
-        return { success: true, record: mapped };
+      if (error || !data) {
+        return {
+          success: false,
+          error: error?.message || 'Failed to submit rework request.',
+        };
       }
+
+      const mapped = data as ReworkRequestRecord;
+      const current = readLocalReworkRequests();
+      writeLocalReworkRequests([mapped, ...current.filter((r) => r.id !== mapped.id)]);
+      return { success: true, record: mapped };
     } catch (err) {
-      console.warn('rework_requests insert fallback:', err);
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Network error submitting rework request.',
+      };
     }
   }
 
@@ -258,19 +266,6 @@ export async function updateReworkRequestStatus(params: {
   const nowIso = new Date().toISOString();
   const isResolved = params.status === 'resolved' || params.status === 'closed';
 
-  const updatedLocal = readLocalReworkRequests().map((r) =>
-    r.id === params.id
-      ? {
-          ...r,
-          status: params.status,
-          admin_notes: params.adminNotes ?? r.admin_notes,
-          resolved_at: isResolved ? nowIso : null,
-          updated_at: nowIso,
-        }
-      : r
-  );
-  writeLocalReworkRequests(updatedLocal);
-
   if (isSupabaseConfigured && supabase && UUID_REGEX.test(params.id)) {
     const { error } = await supabase
       .from('rework_requests')
@@ -299,6 +294,19 @@ export async function updateReworkRequestStatus(params: {
       },
     ]);
   }
+
+  const updatedLocal = readLocalReworkRequests().map((r) =>
+    r.id === params.id
+      ? {
+          ...r,
+          status: params.status,
+          admin_notes: params.adminNotes ?? r.admin_notes,
+          resolved_at: isResolved ? nowIso : null,
+          updated_at: nowIso,
+        }
+      : r
+  );
+  writeLocalReworkRequests(updatedLocal);
 
   return { success: true };
 }

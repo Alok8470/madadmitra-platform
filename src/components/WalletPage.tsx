@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
   Wallet,
   Landmark,
-  ArrowDownRight,
   Clock,
   ShieldCheck,
   PlusCircle,
@@ -47,22 +46,37 @@ function formatReceiptDate(dateStr?: string): string {
   }
 }
 
+interface ReceiptRecord {
+  id: string;
+  service?: ServiceId | string;
+  service_category?: string;
+  created_at?: string;
+  date?: string;
+  platform_fee?: number;
+  fee?: number;
+  amount?: number;
+  totalAmount?: number;
+  isUrgentSOS?: boolean;
+}
+
 export default function WalletPage() {
   const { currentUser, setCurrentUser, setView, bookings, workers, showToast } = useApp();
   const [sikkeBalance, setSikkeBalance] = useState(0);
   const [leadsUsedThisMonth, setLeadsUsedThisMonth] = useState(0);
-  const [showTopupNotice, setShowTopupNotice] = useState(false);
 
-  const safeWorkers = Array.isArray(workers) ? workers : [];
-  const safeBookings = Array.isArray(bookings) ? bookings : [];
-  const matchingWorker = safeWorkers.find(
-    (w) =>
-      (currentUser?.id && w?.user_id === currentUser.id) ||
-      (currentUser?.phone &&
-        w?.phone &&
-        String(w.phone).replace(/\D/g, '').endsWith(String(currentUser.phone).replace(/\D/g, '').slice(-10))) ||
-      (currentUser?.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
-  );
+  const safeWorkers = useMemo(() => (Array.isArray(workers) ? workers : []), [workers]);
+  const safeBookings = useMemo(() => (Array.isArray(bookings) ? bookings : []), [bookings]);
+  const matchingWorker = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'worker') return undefined;
+    const myPhoneDigits = currentUser.phone ? currentUser.phone.replace(/\D/g, '').slice(-10) : '';
+    return safeWorkers.find(
+      (w) =>
+        (currentUser.id && w?.user_id === currentUser.id) ||
+        (myPhoneDigits.length >= 8 &&
+          w?.phone &&
+          String(w.phone).replace(/\D/g, '').endsWith(myPhoneDigits))
+    );
+  }, [safeWorkers, currentUser]);
   const helperKey = matchingWorker?.id || currentUser?.id || '';
 
   useEffect(() => {
@@ -86,7 +100,7 @@ export default function WalletPage() {
   }, [currentUser, helperKey, safeBookings]);
 
   // Receipts State
-  const [receipts, setReceipts] = useState<any[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
   const [receiptsLoading, setReceiptsLoading] = useState(true);
 
   // UPI Management State
@@ -98,11 +112,12 @@ export default function WalletPage() {
   // Load Real Receipts from Supabase & App Context
   useEffect(() => {
     if (!currentUser) return;
+    const activeUser = currentUser;
 
     let isMounted = true;
     async function loadReceipts() {
       setReceiptsLoading(true);
-      const cleanPhone = currentUser?.phone?.replace(/\D/g, '').slice(-10);
+      const cleanPhone = activeUser.phone?.replace(/\D/g, '').slice(-10);
 
       // 1. Query Supabase bookings table
       if (isSupabaseConfigured && supabase) {
@@ -112,15 +127,17 @@ export default function WalletPage() {
             .select('*')
             .order('created_at', { ascending: false });
 
-          if (currentUser.id && !currentUser.id.startsWith('usr_')) {
-            query = query.or(`customer_id.eq.${currentUser.id},customer_phone.ilike.%${cleanPhone}%`);
+          if (activeUser.id && !activeUser.id.startsWith('usr_') && cleanPhone) {
+            query = query.or(`customer_id.eq.${activeUser.id},customer_phone.ilike.%${cleanPhone}%`);
+          } else if (activeUser.id && !activeUser.id.startsWith('usr_')) {
+            query = query.eq('customer_id', activeUser.id);
           } else if (cleanPhone) {
             query = query.ilike('customer_phone', `%${cleanPhone}%`);
           }
 
           const { data, error } = await query;
           if (!error && data && data.length > 0 && isMounted) {
-            setReceipts(data);
+            setReceipts(data as ReceiptRecord[]);
             setReceiptsLoading(false);
             return;
           }
@@ -131,11 +148,11 @@ export default function WalletPage() {
 
       // 2. Fall back to local app context bookings
       if (isMounted) {
-        const userBookings = (bookings || []).filter((b) => {
+        const userBookings = safeBookings.filter((b) => {
           const bPhone = b.customerPhone?.replace(/\D/g, '').slice(-10);
           return (
             (cleanPhone && bPhone === cleanPhone) ||
-            b.customerId === currentUser.id
+            b.customerId === activeUser.id
           );
         });
         setReceipts(userBookings);
@@ -148,7 +165,7 @@ export default function WalletPage() {
     return () => {
       isMounted = false;
     };
-  }, [currentUser, bookings]);
+  }, [currentUser, safeBookings]);
 
   // UPI Validation helper (strict regex: ^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$)
   const validateUpi = (val: string) => isValidHelperUpiId(val);
@@ -161,6 +178,7 @@ export default function WalletPage() {
 
   const handleSaveUpi = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUser) return;
     setUpiError('');
     const clean = inputUpi.trim();
 
@@ -175,21 +193,34 @@ export default function WalletPage() {
     }
 
     setSavingUpi(true);
-    if (currentUser?.role === 'worker') {
-      await saveHelperUpiId(matchingWorker?.id || '', currentUser.id, clean);
-    } else {
-      await saveUserUpiIdToSupabase(currentUser?.id || '', clean);
-    }
-    setSavingUpi(false);
+    try {
+      let ok = false;
+      if (currentUser.role === 'worker') {
+        const res = await saveHelperUpiId(matchingWorker?.id || '', currentUser.id, clean);
+        ok = res.success;
+        if (!res.success) {
+          setUpiError(res.error || 'Could not save UPI ID. Please try again.');
+          return;
+        }
+      } else {
+        ok = await saveUserUpiIdToSupabase(currentUser.id, clean);
+        if (!ok && isSupabaseConfigured) {
+          setUpiError('Could not save UPI ID to database. Please try again.');
+          return;
+        }
+      }
 
-    if (currentUser) {
       const updatedUser = { ...currentUser, upi_id: clean };
       saveSession(updatedUser);
       setCurrentUser(updatedUser);
+      setIsUpiModalOpen(false);
+      showToast('UPI ID saved successfully!', 'success');
+    } catch (err) {
+      console.error('Save UPI error:', err);
+      setUpiError('Failed to save UPI ID. Please try again.');
+    } finally {
+      setSavingUpi(false);
     }
-
-    setIsUpiModalOpen(false);
-    showToast('UPI ID saved successfully!', 'success');
   };
 
   const handleRemoveUpi = async () => {
@@ -197,13 +228,23 @@ export default function WalletPage() {
     if (!confirm('Are you sure you want to remove your saved UPI ID?')) return;
 
     setSavingUpi(true);
-    await saveUserUpiIdToSupabase(currentUser.id, '');
-    setSavingUpi(false);
+    try {
+      const ok = await saveUserUpiIdToSupabase(currentUser.id, '');
+      if (!ok && isSupabaseConfigured) {
+        showToast('Could not remove UPI ID on server. Please try again.', 'error');
+        return;
+      }
 
-    const updatedUser = { ...currentUser, upi_id: '' };
-    saveSession(updatedUser);
-    setCurrentUser(updatedUser);
-    showToast('UPI ID removed', 'info');
+      const updatedUser = { ...currentUser, upi_id: '' };
+      saveSession(updatedUser);
+      setCurrentUser(updatedUser);
+      showToast('UPI ID removed', 'info');
+    } catch (err) {
+      console.error('Remove UPI error:', err);
+      showToast('Failed to remove UPI ID.', 'error');
+    } finally {
+      setSavingUpi(false);
+    }
   };
 
   if (!currentUser) {

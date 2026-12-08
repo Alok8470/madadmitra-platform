@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   X,
   ShieldCheck,
@@ -42,6 +42,21 @@ export default function BookingFeePaymentModal({
   const [paymentConfirmed, setPaymentConfirmed] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setErrorMsg('');
+      setProcessing(false);
+      setCopiedUpi(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -50,14 +65,14 @@ export default function BookingFeePaymentModal({
   )}&am=${platformFee}&cu=INR&tn=${encodeURIComponent(`MadadMitra Booking Fee - ${serviceTitle}`)}`;
 
   const handleCopyUpi = async () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     try {
       await navigator.clipboard.writeText(MERCHANT_UPI_ID);
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2000);
     } catch {
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2000);
+      // Clipboard API unavailable
     }
+    setCopiedUpi(true);
+    copyTimerRef.current = setTimeout(() => setCopiedUpi(false), 2000);
   };
 
   const handleCompletePayment = async () => {
@@ -80,6 +95,7 @@ export default function BookingFeePaymentModal({
     } catch (err) {
       console.error('Online booking fee completion error:', err);
       setErrorMsg('Could not verify payment. Please try again.');
+    } finally {
       setProcessing(false);
     }
   };

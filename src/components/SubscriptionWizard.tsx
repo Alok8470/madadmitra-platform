@@ -15,7 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICE_LABELS } from '../data/mockData';
-import { initiatePayment } from '../services/paymentService';
+import { initiatePayment, isRazorpayLive } from '../services/paymentService';
 import { getPlatformFee } from '../services/pricingService';
 import { getLocalDateString, toTitleCase } from '../utils/formatters';
 import type { Worker } from '../types';
@@ -95,6 +95,15 @@ export default function SubscriptionWizard({ worker, plan, onClose }: Props) {
   };
 
   const handleConfirmSubscription = (gatewayMethod: string) => {
+    if (!isRazorpayLive && !import.meta.env.DEV) {
+      alert(
+        isHi
+          ? 'ऑनलाइन भुगतान गेटवे वर्तमान में उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।'
+          : 'Online payment gateway is currently unavailable. Please try again later.'
+      );
+      return;
+    }
+
     setIsProcessing(true);
     const newContractCode = `MM-SUB-${Math.floor(100000 + Math.random() * 900000)}`;
     setContractId(newContractCode);

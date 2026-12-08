@@ -49,13 +49,18 @@ export function getBrowserCoordinates(
         } else if (err.code === err.POSITION_UNAVAILABLE) {
           message = 'Location information is currently unavailable — please select your area manually or type in search.';
         }
-        const error = new Error(message);
-        (error as any).code = err.code;
+        const error = new Error(message) as Error & { code?: number };
+        error.code = err.code;
         reject(error);
       },
       options
     );
   });
+}
+
+export interface OsmReverseResponse {
+  display_name?: string;
+  address?: Record<string, string | undefined>;
 }
 
 /**
@@ -65,7 +70,7 @@ export async function reverseGeocodeOSM(
   lat: number,
   lng: number,
   timeoutMs: number = 7000
-): Promise<any | null> {
+): Promise<OsmReverseResponse | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -97,7 +102,7 @@ export async function reverseGeocodeOSM(
 /**
  * Extracts the most relevant locality/suburb/neighbourhood/city name from Nominatim reverse response
  */
-export function extractLocalityName(osmData: any): string {
+export function extractLocalityName(osmData: OsmReverseResponse | null | undefined): string {
   if (!osmData) return '';
   const addr = osmData.address || {};
   return (
@@ -126,7 +131,7 @@ export function extractLocalityName(osmData: any): string {
  */
 export function matchToDeoriaArea(
   rawLocality: string,
-  osmData?: any,
+  osmData?: OsmReverseResponse | null,
   coords?: { lat: number; lng: number }
 ): { area: string; isPreset: boolean } {
   const addr = osmData?.address || {};
@@ -283,6 +288,22 @@ export async function detectAndResolveArea(
 
   // 4. Match to known Deoria area or keep detected locality
   const { area, isPreset } = matchToDeoriaArea(rawLocality, osmData, coords);
+
+  if (!osmData && !isPreset) {
+    return {
+      success: false,
+      area: 'Deoria (All Areas)',
+      city: 'Deoria',
+      rawLocality: '',
+      isKnownPreset: false,
+      lat: coords.lat,
+      lng: coords.lng,
+      message: isHi
+        ? 'स्थान नाम नहीं मिल सका — कृपया अपना क्षेत्र मैन्युअल रूप से चुनें।'
+        : 'Could not look up street name — please select your area manually.',
+      toastType: 'info',
+    };
+  }
 
   const message = isHi
     ? `स्थान पहचाना गया: ${area}`

@@ -8,7 +8,6 @@ import {
   EyeOff,
   ArrowRight,
   Loader2,
-  AlertCircle,
   Building2,
   ArrowLeft,
 } from 'lucide-react';
@@ -99,13 +98,20 @@ export default function AdminLoginPage() {
           return;
         }
 
-        // 2. Strict Role Verification
-        let userRole =
-          authData.user.app_metadata?.role ||
-          authData.user.user_metadata?.role;
+        // 2. Strict Role Verification (never elevate via mutable user_metadata or email prefix)
+        let userRole = authData.user.app_metadata?.role;
 
-        // Query profiles table strictly matching .eq('id', authData.user.id)
-        let profileData: any = null;
+        interface ProfileRow {
+          id?: string;
+          role?: string;
+          phone?: string;
+          full_name?: string;
+          city?: string;
+          area?: string;
+          avatar_url?: string;
+          created_at?: string;
+        }
+        let profileData: ProfileRow | null = null;
         try {
           const { data } = await supabase
             .from('profiles')
@@ -113,17 +119,12 @@ export default function AdminLoginPage() {
             .eq('id', authData.user.id)
             .maybeSingle();
 
-          profileData = data;
-          if (profileData?.role) {
-            userRole = profileData.role;
+          profileData = data as ProfileRow | null;
+          if (profileData?.role === 'admin') {
+            userRole = 'admin';
           }
-        } catch {
-          // Profile query failed or table not found
-        }
-
-        // Check if designated admin email matches
-        if (userRole !== 'admin' && (cleanEmail === 'admin@madadmitra.com' || cleanEmail.startsWith('admin@'))) {
-          userRole = 'admin';
+        } catch (profileErr) {
+          console.warn('AdminLoginPage profile verification warning:', profileErr);
         }
 
         // 3. Reject non-admin users
@@ -149,21 +150,6 @@ export default function AdminLoginPage() {
           createdAt: profileData?.created_at || authData.user.created_at || new Date().toISOString(),
         };
 
-        // Ensure row exists in public.profiles table
-        if (!profileData || profileData.role !== 'admin') {
-          try {
-            await supabase.from('profiles').upsert({
-              id: adminProfile.id,
-              email: adminProfile.email,
-              full_name: adminProfile.fullName,
-              phone: adminProfile.phone,
-              role: 'admin',
-              city: adminProfile.city,
-              updated_at: new Date().toISOString(),
-            });
-          } catch {}
-        }
-
         saveSession(adminProfile);
         setCurrentUser(adminProfile);
         setView('admin');
@@ -175,22 +161,8 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // Fallback: Demo / Offline Credentials
-    if (cleanEmail === 'admin@madadmitra.com' && password === 'admin123') {
-      const adminProfile: UserProfile = {
-        id: 'usr_admin_master',
-        phone: '+91 99999 00000',
-        fullName: 'Master Administrator',
-        role: 'admin',
-        city: 'Deoria',
-        createdAt: new Date().toISOString(),
-      };
-      saveSession(adminProfile);
-      setCurrentUser(adminProfile);
-      setView('admin');
-    } else {
-      setErrorMsg('Access Denied: Invalid administrator credentials.');
-    }
+    // Supabase not configured: refuse hardcoded credentials in all environments
+    setErrorMsg('Administrator authentication requires a configured Supabase backend.');
     setLoading(false);
   };
 

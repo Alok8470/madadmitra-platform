@@ -36,23 +36,25 @@ export function AadhaarVerifyExplainer({
         }}
         title={explainerText}
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 py-2 text-xs font-bold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
           dark
-            ? 'text-emerald-100 hover:text-white bg-slate-950/70 border border-emerald-300/40'
-            : 'text-brand-800 hover:text-brand-950 bg-brand-50 border border-brand-200'
+            ? 'text-white/95 hover:text-white bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25'
+            : 'text-brand-800 hover:text-brand-950 bg-brand-50 hover:bg-brand-100 border border-brand-200'
         }`}
       >
-        <HelpCircle className="h-3 w-3 shrink-0" />
+        <HelpCircle className="h-3.5 w-3.5 shrink-0" />
         <span>{isHi ? 'हम कैसे सत्यापित करते हैं' : 'How we verify'}</span>
       </button>
 
       {open && (
         <span
           onClick={(e) => e.stopPropagation()}
-          className="mt-1.5 z-30 block max-w-xs rounded-xl border border-emerald-200 bg-white p-2.5 text-[11px] font-medium text-slate-700 shadow-lg leading-relaxed text-left"
+          className={`sm:absolute sm:left-0 z-40 block w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-emerald-200 bg-white p-3 text-[11px] font-medium text-slate-700 shadow-elevated leading-relaxed text-left animate-scale-in ${
+            dark ? 'mt-2 sm:mt-0 sm:bottom-full sm:mb-2' : 'mt-2 sm:top-full'
+          }`}
         >
-          <span className="font-bold text-emerald-800 flex items-center gap-1 mb-0.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+          <span className="font-bold text-emerald-800 flex items-center gap-1.5 mb-1">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>{isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-Based KYC Checks'}</span>
           </span>
           {explainerText}

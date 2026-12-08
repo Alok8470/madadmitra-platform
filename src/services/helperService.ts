@@ -25,7 +25,8 @@ export function ensureValidUuid(id?: string | null): string {
  * Strict Verification Guarantee:
  * - verified is ONLY true when verification_status === 'verified' AND is_verified === true.
  */
-export function mapHelperRowToWorker(row: any): Worker {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mapHelperRowToWorker(row: Record<string, any>): Worker {
   const isApproved =
     row.verification_status === 'verified' &&
     (row.is_verified === true || row.verified === true);
@@ -175,39 +176,23 @@ export async function createHelperInSupabase(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      // 1. Direct insert into public.helpers
       const { error: helpersErr } = await supabase.from('helpers').insert([rowPayload]);
       if (helpersErr) {
-        console.error('public.helpers insert error:', helpersErr.message);
-        // If row already exists (duplicate key), try upsert
         if (helpersErr.code === '23505') {
-          await supabase.from('helpers').upsert(rowPayload);
+          const { error: upsertErr } = await supabase.from('helpers').upsert(rowPayload);
+          if (upsertErr) {
+            console.error('public.helpers upsert error:', upsertErr.message);
+            return { success: false, error: upsertErr.message };
+          }
+        } else {
+          console.error('public.helpers insert error:', helpersErr.message);
+          return { success: false, error: helpersErr.message };
         }
       }
-
-      // 2. Also sync to public.workers for backward-compatibility
-      const workerPayload = {
-        id,
-        name: rowPayload.full_name,
-        phone: rowPayload.phone,
-        service: srv,
-        service_category: srv,
-        city: 'Deoria',
-        area: primaryArea,
-        primary_area: primaryArea,
-        serviceable_areas: serviceable,
-        price_per_visit: rowPayload.price_per_visit,
-        is_online: rowPayload.is_online,
-        online: rowPayload.is_online,
-        is_verified: isVer,
-        verified: isVer,
-        rating: rowPayload.rating,
-        jobs_count: rowPayload.jobs_count,
-        created_at: rowPayload.created_at,
-      };
-      await supabase.from('workers').upsert(workerPayload);
-    } catch (err: any) {
-      console.warn('Sync to Supabase helper/worker error:', err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create helper in Supabase';
+      console.warn('Sync to Supabase helper error:', msg);
+      return { success: false, error: msg };
     }
   }
 
@@ -226,7 +211,7 @@ export async function updateHelperInSupabase(
     return { success: true };
   }
 
-  const patch: Record<string, any> = {
+  const patch: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
 
@@ -273,45 +258,20 @@ export async function updateHelperInSupabase(
   try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
-    // Update public.helpers table
-    if (isUuid) {
-      await supabase.from('helpers').update(patch).eq('id', id);
-    } else {
-      await supabase.from('helpers').update(patch).eq('phone', id);
-    }
+    const { error: updateErr } = isUuid
+      ? await supabase.from('helpers').update(patch).eq('id', id)
+      : await supabase.from('helpers').update(patch).eq('phone', id);
 
-    // Sync to public.workers table
-    const workerPatch: Record<string, any> = {};
-    if (patch.full_name) workerPatch.name = patch.full_name;
-    if (patch.service_category) {
-      workerPatch.service = patch.service_category;
-      workerPatch.service_category = patch.service_category;
-    }
-    if (patch.primary_area) {
-      workerPatch.area = patch.primary_area;
-      workerPatch.primary_area = patch.primary_area;
-    }
-    if (patch.serviceable_areas) workerPatch.serviceable_areas = patch.serviceable_areas;
-    if (patch.is_online !== undefined) {
-      workerPatch.is_online = patch.is_online;
-      workerPatch.online = patch.is_online;
-    }
-    if (patch.is_verified !== undefined) {
-      workerPatch.is_verified = patch.is_verified;
-      workerPatch.verified = patch.is_verified;
-    }
-    if (Object.keys(workerPatch).length > 0) {
-      if (isUuid) {
-        await supabase.from('workers').update(workerPatch).eq('id', id);
-      } else {
-        await supabase.from('workers').update(workerPatch).eq('phone', id);
-      }
+    if (updateErr) {
+      console.warn('Update helper in Supabase error:', updateErr.message);
+      return { success: false, error: updateErr.message };
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Update failed';
     console.warn('Update helper in Supabase error:', err);
-    return { success: false, error: err?.message };
+    return { success: false, error: msg };
   }
 }
 
@@ -442,9 +402,10 @@ export async function deleteHelperFromSupabase(
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Delete failed';
     console.error('Delete helper error:', err);
-    return { success: false, error: err?.message };
+    return { success: false, error: msg };
   }
 }
 
@@ -457,18 +418,23 @@ export async function checkHelperExistsInSupabase(user: { id?: string; phone?: s
     return true;
   }
 
+  let hadIndeterminateError = false;
+
   try {
-    const isUuid = user.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
+    const isUuid = Boolean(user.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id));
 
     // 1. Try finding by UUID (primary key id or user_id)
-    if (isUuid) {
+    if (isUuid && user.id) {
       const { data, error } = await supabase
         .from('helpers')
         .select('id')
         .or(`id.eq.${user.id},user_id.eq.${user.id}`)
-        .maybeSingle();
+        .limit(1);
 
-      if (!error && data) {
+      if (error) {
+        console.warn('Helper existence check (UUID) transient error:', error.message);
+        hadIndeterminateError = true;
+      } else if (Array.isArray(data) && data.length > 0) {
         return true;
       }
     }
@@ -481,15 +447,23 @@ export async function checkHelperExistsInSupabase(user: { id?: string; phone?: s
           .from('helpers')
           .select('id')
           .ilike('phone', `%${cleanDigits}%`)
-          .maybeSingle();
+          .limit(1);
 
-        if (!error && data) {
+        if (error) {
+          console.warn('Helper existence check (phone) transient error:', error.message);
+          hadIndeterminateError = true;
+        } else if (Array.isArray(data) && data.length > 0) {
           return true;
         }
       }
     }
 
-    // No row found in public.helpers — confirmed removed!
+    // Keep session alive if any lookup failed due to transient network/PostgREST error
+    if (hadIndeterminateError) {
+      return true;
+    }
+
+    // No row found in public.helpers — confirmed removed
     return false;
   } catch (err) {
     console.warn('Helper existence check exception:', err);

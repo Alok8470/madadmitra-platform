@@ -49,7 +49,7 @@ export function getLocalDateString(date: Date = new Date()): string {
  */
 export function parseTimeSlotMinutes(slotLabel: string): number {
   const match = slotLabel.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return 0;
+  if (!match) return -1;
   let hours = Number(match[1]);
   const minutes = Number(match[2]);
   const meridiem = match[3].toUpperCase();
@@ -72,6 +72,7 @@ export function isTimeSlotPassed(
 
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const slotMinutes = parseTimeSlotMinutes(slotLabel);
+  if (slotMinutes < 0) return false;
   return slotMinutes <= nowMinutes + 15;
 }
 
@@ -174,9 +175,12 @@ export function resolveIsTestFlag(
 /**
  * Determines whether a helper should display the honest "New Helper" pill instead of rating/jobs count.
  */
-export function isNewHelper(helper: { jobs?: number; reviewsCount?: number }): boolean {
+export function isNewHelper(helper: { jobs?: number; reviewsCount?: number | null }): boolean {
   const completedJobs = Number(helper.jobs) || 0;
   if (completedJobs === 0) return true;
-  if (helper.reviewsCount !== undefined && Number(helper.reviewsCount) < 3) return true;
+  if (helper.reviewsCount !== undefined && helper.reviewsCount !== null) {
+    const revCount = Number(helper.reviewsCount);
+    if (Number.isFinite(revCount) && revCount < 3) return true;
+  }
   return false;
 }

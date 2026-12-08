@@ -15,10 +15,7 @@ export default function BottomNav() {
   // Hide bottom nav on worker profile view and admin pages
   if (view === 'worker-profile' || view === 'admin' || view === 'admin-login') return null;
 
-  const isAdmin =
-    currentUser?.role === 'admin' ||
-    currentUser?.email?.toLowerCase() === 'admin@madadmitra.com' ||
-    currentUser?.email?.toLowerCase().startsWith('admin@');
+  const isAdmin = currentUser?.role === 'admin';
 
   return (
     <nav className="sm:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] touch-manipulation select-none box-border">
@@ -78,13 +75,9 @@ export default function BottomNav() {
         {isAdmin && (
           <button
             onClick={() => setView('admin')}
-            className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 ${
-              view === 'admin'
-                ? 'text-purple-700 bg-purple-50/80 font-black'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
+            className="flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 text-slate-500 hover:text-slate-800"
           >
-            <ShieldCheck className={`h-5 w-5 ${view === 'admin' ? 'stroke-[2.5]' : ''}`} />
+            <ShieldCheck className="h-5 w-5" />
             <span className="mt-0.5 tracking-tight">Admin</span>
           </button>
         )}

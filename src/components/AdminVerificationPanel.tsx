@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -89,7 +89,7 @@ async function writeKycAuditLog(params: {
   action: 'kyc_doc_viewed' | 'kyc_approved' | 'kyc_rejected';
   previousValue?: string | null;
   newValue?: string | null;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }) {
   if (!isSupabaseConfigured || !supabase) return;
   try {
@@ -366,7 +366,7 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
     try {
       if (isSupabaseConfigured && supabase) {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.id || '');
-        const updatePayload: Record<string, any> = {
+        const updatePayload: Record<string, unknown> = {
           verification_status: 'verified',
           is_verified: true,
           verified_at: nowIso,
@@ -417,7 +417,9 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
               rejection_reason: null,
             })
             .eq('id', record.id as string);
-        } catch {}
+        } catch (legErr) {
+          console.debug('Legacy helper_verifications approve sync skipped:', legErr);
+        }
 
         await writeKycAuditLog({
           adminId: currentUser?.id,
@@ -490,7 +492,9 @@ function VerificationCard({ record, onRefresh, onMockUpdate, onPreview }: Verifi
               rejection_reason: cleanReason,
             })
             .eq('id', record.id as string);
-        } catch {}
+        } catch (legErr) {
+          console.debug('Legacy helper_verifications reject sync skipped:', legErr);
+        }
 
         await writeKycAuditLog({
           adminId: currentUser?.id,
@@ -758,6 +762,16 @@ export default function AdminVerificationPanel({
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [previewModal, setPreviewModal] = useState<{ title: string; url: string } | null>(null);
 
+  const mountedRef = useRef(true);
+  const fetchSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     onPendingCountChange?.(records.filter((r) => r.verification_status === 'pending').length);
   }, [records, onPendingCountChange]);
@@ -767,6 +781,7 @@ export default function AdminVerificationPanel({
       setRecords(MOCK_DATA);
       return;
     }
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setFetchError(null);
     try {
@@ -776,6 +791,8 @@ export default function AdminVerificationPanel({
         .select('*')
         .order('created_at', { ascending: false });
 
+      if (!mountedRef.current || fetchSeqRef.current !== seq) return;
+
       if (error) {
         console.warn('Failed to fetch from helpers table:', error.message);
         setFetchError(error.message);
@@ -783,7 +800,8 @@ export default function AdminVerificationPanel({
       }
 
       if (Array.isArray(data)) {
-        const mappedRecords: HelperVerification[] = data.map((row: any) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const mappedRecords: HelperVerification[] = data.map((row: Record<string, any>) => {
           const verStatus: VerificationStatus = (row.verification_status as VerificationStatus) || 'unsubmitted';
           const hasDocs = Boolean(row.aadhaar_front_path && row.aadhaar_back_path && row.selfie_path);
           return {
@@ -810,9 +828,13 @@ export default function AdminVerificationPanel({
         setRecords(mappedRecords);
       }
     } catch (e: unknown) {
-      setFetchError(e instanceof Error ? e.message : 'Failed to fetch records');
+      if (mountedRef.current && fetchSeqRef.current === seq) {
+        setFetchError(e instanceof Error ? e.message : 'Failed to fetch records');
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && fetchSeqRef.current === seq) {
+        setLoading(false);
+      }
     }
   }, []);
 

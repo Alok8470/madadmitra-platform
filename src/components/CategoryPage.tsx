@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
   Star,
@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker, type ServiceSku } from '../data/mockData';
+import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker } from '../data/mockData';
 import { checkAreaAvailability, isDeoriaLocation } from '../services/availabilityService';
-import { getLocalityDistanceInfo, type DispatchInitiationResult } from '../services/dispatchService';
+import { getLocalityDistanceInfo } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import { getPlatformCatalogConfig } from '../services/catalogConfigService';
 import { isNewHelper, toTitleCase } from '../utils/formatters';
@@ -30,7 +30,7 @@ import MadadSurakshaModal from './MadadSurakshaModal';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
 import NotifyDemandModal from './NotifyDemandModal';
 import RateCardCheckoutModal, { type ConfirmedRateCardDispatch } from './RateCardCheckoutModal';
-import type { AreaAvailabilityResult, ServiceId } from '../types';
+import type { AreaAvailabilityResult, ServiceId, ServiceItemSKU } from '../types';
 
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
@@ -108,7 +108,7 @@ export default function CategoryPage() {
   }, [selectedCategory]);
 
   // Adjust SKU for selected frequency (applicable to Cook & Cleaner)
-  const getAdjustedSku = (sku: ServiceSku, freq: PlanFrequency) => {
+  const getAdjustedSku = useCallback((sku: ServiceItemSKU, freq: PlanFrequency) => {
     if (!isSubscriptionCategory || freq === 'one_time') {
       return {
         ...sku,
@@ -151,7 +151,7 @@ export default function CategoryPage() {
         ? 'पूरे महीने की सदस्यता (25 कार्य दिवस, 35% बचत)। आधार-सत्यापित मददगार और सीधा सपोर्ट।'
         : 'Full month subscription (25 working days, 35% off daily rate) with an Aadhaar-verified helper.',
     };
-  };
+  }, [isSubscriptionCategory, isRepairCategory, isHi]);
 
   // Available Workers
   const filteredWorkers = useMemo(() => {
@@ -252,7 +252,7 @@ export default function CategoryPage() {
       const adjusted = getAdjustedSku(sku, planFrequency);
       return acc + adjusted.displayPrice * qty;
     }, 0);
-  }, [selectedSkus, categorySkus, planFrequency, isSubscriptionCategory]);
+  }, [selectedSkus, categorySkus, planFrequency, getAdjustedSku]);
 
   const partsTotal = useMemo(() => {
     return Object.entries(selectedParts).reduce((acc, [partId, qty]) => {

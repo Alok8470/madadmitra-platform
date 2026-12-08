@@ -36,7 +36,9 @@ export function clearSession(): void {
 
 export interface AuthResponse {
   success: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   session?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user?: any;
   message: string;
   isDemo?: boolean;
@@ -94,23 +96,29 @@ export async function signInWithEmailPassword(
           message: 'Signed in successfully!',
         };
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err?.message || 'Sign in failed. Please try again.',
+        message: err instanceof Error ? err.message : 'Sign in failed. Please try again.',
       };
     }
   }
 
-  // Demo fallback mode when Supabase is unconfigured
+  if (import.meta.env.DEV) {
+    return {
+      success: true,
+      user: {
+        id: `usr_${Date.now()}`,
+        email: cleanEmail,
+      },
+      message: 'Signed in successfully (Dev Demo Mode)',
+      isDemo: true,
+    };
+  }
+
   return {
-    success: true,
-    user: {
-      id: `usr_${Date.now()}`,
-      email: cleanEmail,
-    },
-    message: 'Signed in successfully (Demo Mode)',
-    isDemo: true,
+    success: false,
+    message: 'Authentication service is not configured.',
   };
 }
 
@@ -185,28 +193,34 @@ export async function signUpWithEmailPassword(
           message: 'Account created successfully!',
         };
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err?.message || 'Registration failed. Please try again.',
+        message: err instanceof Error ? err.message : 'Registration failed. Please try again.',
       };
     }
   }
 
-  // Demo fallback mode
-  return {
-    success: true,
-    user: {
-      id: `usr_${Date.now()}`,
-      email: cleanEmail,
-      user_metadata: {
-        full_name: cleanFullName,
-        phone: cleanPhone,
-        role: cleanRole,
+  if (import.meta.env.DEV) {
+    return {
+      success: true,
+      user: {
+        id: `usr_${Date.now()}`,
+        email: cleanEmail,
+        user_metadata: {
+          full_name: cleanFullName,
+          phone: cleanPhone,
+          role: cleanRole,
+        },
       },
-    },
-    message: 'Account created successfully (Demo Mode)',
-    isDemo: true,
+      message: 'Account created successfully (Dev Demo Mode)',
+      isDemo: true,
+    };
+  }
+
+  return {
+    success: false,
+    message: 'Authentication service is not configured.',
   };
 }
 
@@ -245,10 +259,10 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthRespons
         message:
           'Password reset link sent to your email! Please check your inbox and click the link to reset your password.',
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err?.message || 'Error sending password reset email.',
+        message: err instanceof Error ? err.message : 'Error sending password reset email.',
       };
     }
   }
@@ -291,10 +305,10 @@ export async function updateUserPassword(newPassword: string): Promise<AuthRespo
         user: data.user,
         message: 'Password updated successfully! You can now sign in with your new password.',
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err?.message || 'Error updating password.',
+        message: err instanceof Error ? err.message : 'Error updating password.',
       };
     }
   }
@@ -323,7 +337,9 @@ export interface SendEmailOtpResponse {
 
 export interface VerifyEmailOtpResponse {
   success: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   session?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user?: any;
   message: string;
 }
@@ -377,21 +393,28 @@ export async function sendEmailOtp(
         success: false,
         message: error.message || 'Failed to send verification email. Please try again.',
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Supabase signInWithOtp (email) exception:', err);
       return {
         success: false,
-        message: err?.message || 'Failed to send verification email.',
+        message: err instanceof Error ? err.message : 'Failed to send verification email.',
       };
     }
   }
 
-  // Demo fallback mode if Supabase is unconfigured
+  // Demo fallback mode if Supabase is unconfigured (dev only)
+  if (import.meta.env.DEV) {
+    return {
+      success: true,
+      message: 'Demo Verification: Test code generated',
+      mockOtp: '123456',
+      isRealEmail: false,
+    };
+  }
+
   return {
-    success: true,
-    message: 'Demo Verification: Test code 123456 generated',
-    mockOtp: '123456',
-    isRealEmail: false,
+    success: false,
+    message: 'Email OTP service is unavailable.',
   };
 }
 
@@ -404,18 +427,6 @@ export async function verifyEmailOtp(
 ): Promise<VerifyEmailOtpResponse> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanToken = token.trim();
-
-  // Test / Demo OTP passes instantly
-  if (cleanToken === '123456' || cleanToken === '000000') {
-    return {
-      success: true,
-      user: {
-        id: `usr_${Date.now()}`,
-        email: cleanEmail,
-      },
-      message: 'Verified successfully (Demo Mode)',
-    };
-  }
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -440,17 +451,33 @@ export async function verifyEmailOtp(
           message: error.message || 'Invalid or expired OTP code. Please check your email.',
         };
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err?.message || 'Verification failed. Please check your code.',
+        message: err instanceof Error ? err.message : 'Verification failed. Please check your code.',
       };
     }
+    return {
+      success: false,
+      message: 'Verification failed. Please check your code.',
+    };
+  }
+
+  // Dev-only offline demo fallback when Supabase is NOT configured
+  if (import.meta.env.DEV && (cleanToken === '123456' || cleanToken === '000000')) {
+    return {
+      success: true,
+      user: {
+        id: `usr_${Date.now()}`,
+        email: cleanEmail,
+      },
+      message: 'Verified successfully (Dev Demo Mode)',
+    };
   }
 
   return {
     success: false,
-    message: 'Invalid OTP code. Please enter 123456.',
+    message: 'Invalid OTP code.',
   };
 }
 
@@ -537,10 +564,10 @@ export async function saveUserProfileToSupabase(profile: UserProfile): Promise<b
       id: profile.id,
       email: profile.email || null,
       full_name: profile.fullName,
-      phone: profile.phone,
-      role: profile.role,
+      phone: profile.phone?.trim() || null,
+      role: profile.role === 'admin' ? 'customer' : profile.role,
       city: profile.city || 'Deoria',
-      area: profile.area || null,
+      area: profile.area || '',
       avatar_url: profile.avatarUrl || null,
       upi_id: profile.upi_id || null,
       updated_at: new Date().toISOString(),
@@ -580,11 +607,11 @@ export async function updateUserProfileDetails(
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
     if (!isUuid) return false;
 
-    const payload: any = {
+    const payload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
     if (updates.fullName !== undefined) payload.full_name = updates.fullName.trim();
-    if (updates.phone !== undefined) payload.phone = updates.phone.trim();
+    if (updates.phone !== undefined) payload.phone = updates.phone.trim() || null;
     if (updates.city !== undefined) payload.city = updates.city.trim();
     if (updates.area !== undefined) payload.area = updates.area.trim();
     if (updates.avatarUrl !== undefined) payload.avatar_url = updates.avatarUrl;
@@ -604,12 +631,14 @@ export async function updateUserProfileDetails(
           phone: updates.phone?.trim(),
         },
       });
-    } catch {}
+    } catch (metaErr) {
+      console.warn('Auth metadata update note:', metaErr);
+    }
 
     // If user is a helper, sync with public.helpers table
     if (role === 'worker' || (role as string) === 'helper') {
       try {
-        const helperUpdates: any = {
+        const helperUpdates: Record<string, unknown> = {
           updated_at: new Date().toISOString(),
         };
         if (updates.fullName !== undefined) helperUpdates.full_name = updates.fullName.trim();
@@ -624,7 +653,13 @@ export async function updateUserProfileDetails(
               ? ['Deoria (All Areas)']
               : Array.from(new Set([cleanArea, 'Deoria (All Areas)']));
         }
-        await supabase.from('helpers').update(helperUpdates).eq('user_id', userId);
+        const { error: helperSyncErr } = await supabase
+          .from('helpers')
+          .update(helperUpdates)
+          .eq('user_id', userId);
+        if (helperSyncErr) {
+          console.warn('Helper sync note:', helperSyncErr.message);
+        }
       } catch (hErr) {
         console.warn('Helper sync note:', hErr);
       }
@@ -731,23 +766,7 @@ export async function verifyOtp(
   const cleanCity = city || 'Deoria';
   const cleanArea = area || 'Deoria (All Areas)';
 
-  // Test / Demo OTP passes instantly
-  if (cleanOtp === '123456' || cleanOtp === '000000') {
-    const profile: UserProfile = {
-      id: `usr_${Date.now()}`,
-      phone: formattedPhone,
-      fullName: fullName.trim() || (role === 'worker' ? 'Service Partner' : 'Customer'),
-      role: role,
-      city: cleanCity,
-      area: cleanArea,
-      createdAt: new Date().toISOString(),
-    };
-
-    saveSession(profile);
-    return { success: true, profile, message: 'Verified successfully!' };
-  }
-
-  // Real Supabase verification if configured
+  // Real Supabase verification if configured (never bypass with hardcoded OTP when live)
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase.auth.verifyOtp({
@@ -757,27 +776,30 @@ export async function verifyOtp(
       });
 
       if (!error && data?.user) {
+        const safeRole: UserRole = role === 'admin' ? 'customer' : role;
         const profile: UserProfile = {
           id: data.user.id,
           phone: formattedPhone,
           fullName: fullName || 'MadadMitra User',
-          role: role,
+          role: safeRole,
           city: cleanCity,
           area: cleanArea,
           createdAt: new Date().toISOString(),
         };
 
-        // Sync to Supabase public.profiles table
         try {
-          await supabase.from('profiles').upsert({
+          const { error: upsertErr } = await supabase.from('profiles').upsert({
             id: data.user.id,
             phone: formattedPhone,
             full_name: profile.fullName,
-            role: role,
+            role: safeRole,
             city: cleanCity,
             area: cleanArea,
             updated_at: new Date().toISOString(),
           });
+          if (upsertErr) {
+            console.warn('Could not sync user profile to DB:', upsertErr.message);
+          }
         } catch (dbErr) {
           console.warn('Could not sync user profile to DB:', dbErr);
         }
@@ -785,28 +807,31 @@ export async function verifyOtp(
         saveSession(profile);
         return { success: true, profile, message: 'Login successful' };
       }
+      return { success: false, message: error?.message || 'Invalid OTP code.' };
     } catch (err) {
       console.warn('Supabase verifyOtp error:', err);
+      return { success: false, message: 'OTP verification failed. Please try again.' };
     }
   }
 
-  // Fallback demo verification for 6 digit code during trial/demo
-  if (cleanOtp.length === 6) {
+  // Dev-only offline demo fallback when Supabase is NOT configured
+  if (import.meta.env.DEV && cleanOtp.length === 6) {
+    const safeRole: UserRole = role === 'admin' ? 'customer' : role;
     const profile: UserProfile = {
       id: `usr_${Date.now()}`,
       phone: formattedPhone,
-      fullName: fullName.trim() || (role === 'worker' ? 'Service Partner' : 'Customer'),
-      role: role,
+      fullName: fullName.trim() || (safeRole === 'worker' ? 'Service Partner' : 'Customer'),
+      role: safeRole,
       city: cleanCity,
       area: cleanArea,
       createdAt: new Date().toISOString(),
     };
 
     saveSession(profile);
-    return { success: true, profile, message: 'Verified successfully!' };
+    return { success: true, profile, message: 'Verified successfully (Dev Demo Mode)!' };
   }
 
-  return { success: false, message: 'Invalid OTP code. Please enter 123456.' };
+  return { success: false, message: 'Invalid OTP code.' };
 }
 
 /**
@@ -827,7 +852,7 @@ export async function updateUserProfileLocation(
 
   if (isSupabaseConfigured && supabase && user.id && !user.id.startsWith('usr_')) {
     try {
-      await supabase
+      const { error } = await supabase
         .from('profiles')
         .update({
           city: updated.city,
@@ -835,6 +860,9 @@ export async function updateUserProfileLocation(
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id);
+      if (error) {
+        console.warn('Could not update profile location in Supabase:', error.message);
+      }
     } catch (err) {
       console.warn('Could not update profile location in Supabase:', err);
     }

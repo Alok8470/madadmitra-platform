@@ -3,7 +3,6 @@ import {
   ShieldCheck,
   ShieldAlert,
   CheckCircle2,
-  XCircle,
   IndianRupee,
   Users,
   CalendarCheck,
@@ -19,13 +18,8 @@ import {
   Edit,
   Tag,
   Sliders,
-  Sparkles,
-  Zap,
-  Lock,
-  ChevronDown,
   X,
   RefreshCw,
-  ExternalLink,
   Trash2,
   MessageCircle,
   Volume2,
@@ -43,7 +37,6 @@ import {
   PowerOff,
   Coins,
   Bell,
-  ShieldAlert,
   Eye,
   EyeOff,
   FlaskConical,
@@ -75,9 +68,9 @@ import { fetchReworkRequestsForAdmin } from '../services/reworkService';
 import { mapDbBookingRowToBooking } from '../services/bookingService';
 import { getLocalDateString, toTitleCase, normalizeUniqueAreas, maskPhoneNumber } from '../utils/formatters';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { ensureValidUuid } from '../services/helperService';
+import { ensureValidUuid, deleteHelperFromSupabase } from '../services/helperService';
 import { saveSession, getStoredSession } from '../services/authService';
-import type { Booking, Worker, BookingStatus, UserProfile } from '../types';
+import type { Booking, Worker, BookingStatus, ServiceId, UserProfile } from '../types';
 import AdminVerificationPanel from './AdminVerificationPanel';
 import {
   AdminWaitlistDemandView,
@@ -337,7 +330,8 @@ function formatCompactDuration(ms: number): string {
 }
 
 function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
+  const raw = String(value ?? '');
+  const str = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -463,6 +457,7 @@ export default function AdminDashboard() {
         console.warn('Admin bookings sync warning:', bookingsRes.error.message);
       } else if (Array.isArray(bookingsRes.data)) {
         bookingsRes.data.forEach((row) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const mapped = mapDbBookingRowToBooking(row as Record<string, any>);
           if (mapped.status === 'manual_needed') {
             seenManualIdsRef.current.add(mapped.id);
@@ -473,7 +468,7 @@ export default function AdminDashboard() {
 
       if (!topupRes.error && Array.isArray(topupRes.data)) {
         setTokenTopupEntries(
-          topupRes.data.map((r: Record<string, any>) => ({
+          topupRes.data.map((r: Record<string, unknown>) => ({
             delta: Number(r.delta) || 0,
             created_at: String(r.created_at || ''),
           }))
@@ -501,6 +496,7 @@ export default function AdminDashboard() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'bookings' },
         (payload) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const rawRow = (payload.new || null) as Record<string, any> | null;
           if (!rawRow || !rawRow.id) return;
 
@@ -780,7 +776,7 @@ export default function AdminDashboard() {
           .select('id, verification_status');
         if (!error && Array.isArray(data)) {
           setPendingKycCount(
-            data.filter((r: any) => r.verification_status === 'pending').length
+            data.filter((r: { verification_status?: string }) => r.verification_status === 'pending').length
           );
           return;
         }
@@ -788,7 +784,7 @@ export default function AdminDashboard() {
         // fallback below
       }
     }
-    setPendingKycCount(workers.filter((w) => w.verificationStatus === 'pending').length);
+    setPendingKycCount(workers.filter((w) => w.verification_status === 'pending').length);
   }, [workers]);
 
   useEffect(() => {
@@ -963,10 +959,7 @@ export default function AdminDashboard() {
 
           const isAdmin =
             profile?.role === 'admin' ||
-            user.app_metadata?.role === 'admin' ||
-            user.user_metadata?.role === 'admin' ||
-            user.email?.toLowerCase() === 'admin@madadmitra.com' ||
-            user.email?.toLowerCase().startsWith('admin@');
+            user.app_metadata?.role === 'admin';
 
           if (isAdmin) {
             const fullAdmin: UserProfile = {
@@ -1003,21 +996,21 @@ export default function AdminDashboard() {
         } catch (err) {
           console.warn('Admin verification check:', err);
         }
-      }
-
-      // 2. Fallback: Check stored session
-      try {
-        const stored = getStoredSession();
-        if (stored && (stored.role === 'admin' || stored.email?.toLowerCase() === 'admin@madadmitra.com' || stored.email?.toLowerCase().startsWith('admin@'))) {
-          if (isMounted) {
-            setCurrentUser(stored);
-            setIsAuthorized(true);
-            setAuthChecking(false);
+      } else if (import.meta.env.DEV) {
+        // Dev-only offline fallback when Supabase is NOT configured
+        try {
+          const stored = getStoredSession();
+          if (stored && stored.role === 'admin') {
+            if (isMounted) {
+              setCurrentUser(stored);
+              setIsAuthorized(true);
+              setAuthChecking(false);
+            }
+            return;
           }
-          return;
+        } catch (e) {
+          console.debug(e);
         }
-      } catch (e) {
-        console.debug(e);
       }
 
       // If unauthorized, redirect to /admin-login with error toast
@@ -1206,7 +1199,7 @@ export default function AdminDashboard() {
   };
 
   const handleToggleBookingIsTest = async (b: Booking) => {
-    const nextIsTest = !Boolean(b.is_test);
+    const nextIsTest = !b.is_test;
     updateBooking({ ...b, is_test: nextIsTest });
     if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(b.id)) {
       await supabase
@@ -1228,7 +1221,7 @@ export default function AdminDashboard() {
   };
 
   const handleToggleHelperIsTest = async (w: Worker) => {
-    const nextIsTest = !Boolean(w.is_test);
+    const nextIsTest = !w.is_test;
     updateWorker({ ...w, is_test: nextIsTest });
     if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(w.id)) {
       await supabase
@@ -1359,11 +1352,11 @@ export default function AdminDashboard() {
           console.warn('admin_audit_logs manual assignment warning:', auditErr.message);
         }
 
-        // Broadcast to customer and helper channels
+        // Broadcast to customer and helper channels and clean up after send
         const channel = supabase.channel(`booking_updates:${booking.id}`);
-        await channel.subscribe((status) => {
+        channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
-            channel.send({
+            await channel.send({
               type: 'broadcast',
               event: 'booking_assigned',
               payload: {
@@ -1373,6 +1366,7 @@ export default function AdminDashboard() {
                 status: 'assigned',
               },
             });
+            setTimeout(() => supabase?.removeChannel(channel), 500);
           }
         });
       }
@@ -1804,7 +1798,7 @@ export default function AdminDashboard() {
       id: helperId,
       name: newHelper.name.trim(),
       phone: newHelper.phone.trim(),
-      service: newHelper.service as any,
+      service: newHelper.service as ServiceId,
       service_category: newHelper.service,
       primary_area: newHelper.primary_area,
       serviceable_areas: newHelper.serviceable_areas,
@@ -1893,7 +1887,7 @@ export default function AdminDashboard() {
 
     updateWorker({
       ...editingWorker,
-      service: cleanCategory as any,
+      service: cleanCategory as ServiceId,
       service_category: cleanCategory,
       primary_area: cleanPrimaryArea,
       area: cleanPrimaryArea,
@@ -1944,7 +1938,7 @@ export default function AdminDashboard() {
   const handleConfirmSuspendToggle = async () => {
     const w = suspendTargetWorker;
     if (!w) return;
-    const nextSuspended = !Boolean(w.is_suspended);
+    const nextSuspended = !w.is_suspended;
     const reason = nextSuspended ? suspendReasonInput.trim() : '';
     if (nextSuspended && reason.length < 3) {
       showToast('Enter a short reason (min 3 characters) before suspending a helper.', 'error');
@@ -1956,7 +1950,7 @@ export default function AdminDashboard() {
     try {
       if (isSupabaseConfigured && supabase) {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(w.id);
-        const updatePayload: Record<string, any> = {
+        const updatePayload: Record<string, unknown> = {
           is_suspended: nextSuspended,
           suspended_reason: nextSuspended ? reason : null,
           suspended_at: nextSuspended ? nowIso : null,
@@ -2086,7 +2080,7 @@ export default function AdminDashboard() {
     const completedJobs = Math.max(Number(w.jobs || 0), completedByBookings);
     const cancellations = Math.max(Number(w.cancellations_count || 0), cancelledByBookings);
     const timeouts = Math.max(Number(w.timeouts_count || 0), timeoutsByBookings);
-    const reviewsCount = Number(w.reviews_count ?? w.reviewsCount ?? 0);
+    const reviewsCount = Number(w.reviews_count ?? 0);
 
     return {
       completedJobs,
@@ -2164,9 +2158,9 @@ export default function AdminDashboard() {
       setTimeout(() => setAssignmentSuccessMsg(''), 5000);
       setConfirmDeleteAcknowledged(false);
       setDeletingWorker(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to remove helper:', err);
-      setDeleteErrorMsg(err?.message || 'Failed to remove helper record.');
+      setDeleteErrorMsg(err instanceof Error ? err.message : 'Failed to remove helper record.');
       setTimeout(() => setDeleteErrorMsg(''), 6000);
     } finally {
       setIsDeleting(false);
@@ -2911,7 +2905,7 @@ export default function AdminDashboard() {
                     </th>
                     {SERVICES.map((srv) => (
                       <th key={srv.id} className="px-2.5 py-3 text-center whitespace-nowrap">
-                        {srv.shortTitle || srv.title}
+                        {srv.title}
                       </th>
                     ))}
                   </tr>
@@ -3116,7 +3110,7 @@ export default function AdminDashboard() {
               ).map(([fKey, fLabel]) => (
                 <button
                   key={fKey}
-                  onClick={() => setBookingFilter(fKey as any)}
+                  onClick={() => setBookingFilter(fKey as Parameters<typeof setBookingFilter>[0])}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     bookingFilter === fKey
                       ? 'bg-white text-slate-900 shadow-sm'
@@ -3316,9 +3310,21 @@ export default function AdminDashboard() {
                         <div className="flex items-center justify-end gap-1.5">
                           {b.status !== 'completed' && b.status !== 'cancelled' && (
                             <button
-                              onClick={() => {
-                                const updated: Booking = { ...b, status: 'completed' };
+                              onClick={async () => {
+                                const prevBooking = b;
+                                const nowIso = new Date().toISOString();
+                                const updated: Booking = { ...b, status: 'completed', completedAt: nowIso, updatedAt: nowIso };
                                 updateBooking(updated);
+                                if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(b.id)) {
+                                  const { error } = await supabase
+                                    .from('bookings')
+                                    .update({ status: 'completed', completed_at: nowIso, updated_at: nowIso })
+                                    .eq('id', b.id);
+                                  if (error) {
+                                    updateBooking(prevBooking);
+                                    showToast(`Could not mark booking completed: ${error.message}`, 'error');
+                                  }
+                                }
                               }}
                               className="btn py-1 px-2 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg"
                             >
@@ -3327,10 +3333,21 @@ export default function AdminDashboard() {
                           )}
                           {b.status !== 'cancelled' && b.status !== 'completed' && (
                             <button
-                              onClick={() => {
-                                if (confirm(`Cancel booking ${b.id}?`)) {
-                                  const updated: Booking = { ...b, status: 'cancelled' };
-                                  updateBooking(updated);
+                              onClick={async () => {
+                                if (!confirm(`Cancel booking ${b.id}?`)) return;
+                                const prevBooking = b;
+                                const nowIso = new Date().toISOString();
+                                const updated: Booking = { ...b, status: 'cancelled', updatedAt: nowIso };
+                                updateBooking(updated);
+                                if (isSupabaseConfigured && supabase && /^[0-9a-f-]{36}$/i.test(b.id)) {
+                                  const { error } = await supabase
+                                    .from('bookings')
+                                    .update({ status: 'cancelled', updated_at: nowIso })
+                                    .eq('id', b.id);
+                                  if (error) {
+                                    updateBooking(prevBooking);
+                                    showToast(`Could not cancel booking: ${error.message}`, 'error');
+                                  }
                                 }
                               }}
                               className="btn py-1 px-2 text-[10px] font-bold bg-slate-50 text-rose-600 border border-rose-200 hover:bg-rose-50 rounded-lg"
@@ -4115,7 +4132,7 @@ export default function AdminDashboard() {
                   onChange={(e) =>
                     setEditingWorker({
                       ...editingWorker,
-                      service: e.target.value as any,
+                      service: e.target.value as ServiceId,
                       service_category: e.target.value,
                     })
                   }
@@ -4239,7 +4256,7 @@ export default function AdminDashboard() {
             if (!savingCreditAdjust) setLedgerModalWorker(null);
           }}
           title={`Token Ledger & Credits — ${ledgerModalWorker.name}`}
-          size="md"
+          maxWidth="max-w-md"
         >
           <div className="space-y-4">
             <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 flex items-center justify-between">
@@ -4933,7 +4950,7 @@ export default function AdminDashboard() {
             }
           }}
           title={`Assign Verified Helper • ${assignModalBooking.bookingCode || assignModalBooking.id}`}
-          size="md"
+          maxWidth="max-w-md"
         >
           {(() => {
             const eligible = getEligibleHelpersForBooking(assignModalBooking);
@@ -5000,7 +5017,7 @@ export default function AdminDashboard() {
                     </div>
                     <p className="text-emerald-800">
                       Locality: {selectedHelper.primary_area || selectedHelper.area || 'Deoria'} • Completed Jobs:{' '}
-                      {selectedHelper.completedJobs ?? 0}
+                      {selectedHelper.jobs ?? 0}
                     </p>
                   </div>
                 )}

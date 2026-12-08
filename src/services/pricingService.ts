@@ -182,13 +182,20 @@ export async function recordPromoRedemptionInDb(params: {
             error: `${code} has already been used on this account.`,
           };
         }
-        // If table hasn't been migrated yet in dev (42P01 / schema cache), don't crash local testing
         if (error.code !== '42P01' && !msg.includes('promo_redemptions')) {
           console.warn('Supabase promo_redemptions insert error:', error.message);
+          return {
+            success: false,
+            error: error.message || 'Could not record promo code redemption.',
+          };
         }
       }
     } catch (err) {
       console.warn('Promo redemption DB insert exception:', err);
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Promo redemption verification failed.',
+      };
     }
   }
 

@@ -14,7 +14,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { DEORIA_CUSTOMER_AREAS, type ServiceSku } from '../data/mockData';
+import { DEORIA_CUSTOMER_AREAS } from '../data/mockData';
 import {
   getPlatformFee,
   IS_PAYMENT_GATEWAY_LIVE,
@@ -36,11 +36,11 @@ import {
   validateDeoriaLandmark,
 } from '../utils/formatters';
 import BookingFeePaymentModal from './BookingFeePaymentModal';
-import type { Booking, HardwarePartItem, ServiceId, UserProfile, Worker } from '../types';
+import type { Booking, HardwarePartItem, ServiceId, ServiceItemSKU, UserProfile, Worker } from '../types';
 
 export type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
-export interface AdjustedCartSku extends ServiceSku {
+export interface AdjustedCartSku extends ServiceItemSKU {
   displayPrice: number;
   unitSuffix: string;
   displayBadge?: string;
@@ -117,7 +117,7 @@ export default function RateCardCheckoutModal({
   onClearPreferredHelper,
   onDispatchConfirmed,
 }: Props) {
-  const { currentUser, workers, bookings, addBooking, refreshBookings, openAuthModal, showToast } = useApp();
+  const { currentUser, workers, bookings, addBooking, cancelBooking, refreshBookings, openAuthModal, showToast } = useApp();
 
   const todayLocalDate = getLocalDateString();
   const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
@@ -178,7 +178,7 @@ export default function RateCardCheckoutModal({
     return () => {
       active = false;
     };
-  }, [currentUser?.id, currentUser?.area]);
+  }, [currentUser, appliedPromoCode, bookings]);
 
   if (!open) return null;
 
@@ -310,6 +310,7 @@ export default function RateCardCheckoutModal({
         setPromoError(errMsg);
         setSubmitError(errMsg);
         showToast(errMsg, 'error');
+        setShowBookingFeeGate(false);
         return;
       }
     } else if (!IS_PAYMENT_GATEWAY_LIVE) {
@@ -349,12 +350,14 @@ export default function RateCardCheckoutModal({
         bookingId: savedBooking.id,
       });
       if (!redemptionRes.success) {
+        cancelBooking(savedBooking.id);
         setAppliedPromoCode(null);
         setPromoMessage('');
         const errMsg = redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`;
         setPromoError(errMsg);
         setSubmitError(errMsg);
         showToast(errMsg, 'error');
+        setShowBookingFeeGate(false);
         return;
       }
     }

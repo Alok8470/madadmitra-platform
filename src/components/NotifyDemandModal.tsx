@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bell, CheckCircle2, MapPin, Sparkles, Phone, ArrowRight } from 'lucide-react';
+import { Bell, CheckCircle2, MapPin, Sparkles, ArrowRight } from 'lucide-react';
 import Modal from './Modal';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';

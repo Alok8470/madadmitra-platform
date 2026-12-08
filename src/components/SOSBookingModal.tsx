@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Zap, Clock, CheckCircle2, Bell, Sparkles } from 'lucide-react';
 import Modal from './Modal';
 import { useApp } from '../context/AppContext';
@@ -19,6 +19,15 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
   const [step, setStep] = useState<'select' | 'dispatched' | 'notified'>('select');
   const [matchedWorker, setMatchedWorker] = useState<string>('');
   const [notifying, setNotifying] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setSelectedService('cleaner');
+      setStep('select');
+      setMatchedWorker('');
+      setNotifying(false);
+    }
+  }, [open]);
 
   const cleanLocation = city.replace(/\(coming soon\)/i, '').trim();
   const isEmergencyEligible = selectedService === 'cleaner';
@@ -79,15 +88,21 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
 
   const handleNotify = async () => {
     setNotifying(true);
-    await logServiceDemand({
-      phone: currentUser?.phone || null,
-      city: 'Deoria',
-      area: cleanLocation,
-      serviceCategory: selectedService,
-      customerId: currentUser?.id,
-    });
-    setNotifying(false);
-    setStep('notified');
+    try {
+      await logServiceDemand({
+        phone: currentUser?.phone || null,
+        city: 'Deoria',
+        area: cleanLocation,
+        serviceCategory: selectedService,
+        customerId: currentUser?.id,
+      });
+      setStep('notified');
+    } catch (err) {
+      console.warn('SOS waitlist notify failed:', err);
+      showToast('Could not save notification request. Please try again.', 'error');
+    } finally {
+      setNotifying(false);
+    }
   };
 
   const handleViewBookings = () => {

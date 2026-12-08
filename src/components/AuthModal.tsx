@@ -24,6 +24,7 @@ import {
   fetchUserProfileByEmail,
   saveUserProfileToSupabase,
   saveSession,
+  clearSession,
 } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ensureValidUuid, mapHelperRowToWorker } from '../services/helperService';
@@ -63,11 +64,10 @@ export default function AuthModal({
   onLoginSuccess,
   defaultRole = 'customer',
   defaultWorkerMode = 'login',
-  cities,
 }: AuthModalProps) {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { addWorker, city: appLocation, showToast } = useApp();
+  const { addWorker, city: appLocation, showToast, currentUser, setCurrentUser } = useApp();
 
   const initialRole: UserRole = defaultRole === 'admin' ? 'customer' : defaultRole;
   const [role, setRole] = useState<UserRole>(initialRole);
@@ -79,7 +79,7 @@ export default function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Deoria');
+  const [city] = useState('Deoria');
   const [area, setArea] = useState(DEORIA_CUSTOMER_AREAS[0] || 'Raghav Nagar');
 
   // Helper-specific fields
@@ -163,7 +163,9 @@ export default function AuthModal({
             clearSession();
             setCurrentUser(null);
           }
-        } catch {}
+        } catch (err) {
+          console.warn('Pre-login session reset note:', err);
+        }
       }
 
       const res = await withTimeout(
@@ -240,11 +242,13 @@ export default function AuthModal({
       if (existingProfile.role === 'worker' || role === 'worker') {
         try {
           const { data: helperRow } = await withTimeout(
-            supabase
-              .from('helpers')
-              .select('*')
-              .eq('user_id', userId)
-              .maybeSingle(),
+            Promise.resolve(
+              supabase
+                .from('helpers')
+                .select('*')
+                .eq('user_id', userId)
+                .maybeSingle()
+            ),
             4000
           );
 
@@ -264,9 +268,10 @@ export default function AuthModal({
       );
       onLoginSuccess(existingProfile);
       handleModalClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Sign In error:', err);
-      setErrorMsg(err?.message || (isHi ? 'साइन इन करने में त्रुटि हुई' : 'Sign in failed. Please try again.'));
+      const errMsg = err instanceof Error ? err.message : '';
+      setErrorMsg(errMsg || (isHi ? 'साइन इन करने में त्रुटि हुई' : 'Sign in failed. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -383,7 +388,7 @@ export default function AuthModal({
 
         if (isSupabaseConfigured && supabase) {
           try {
-            await withTimeout(supabase.from('helpers').upsert(helperPayload), 4000);
+            await withTimeout(Promise.resolve(supabase.from('helpers').upsert(helperPayload)), 4000);
           } catch (hErr) {
             console.warn('Helper signup database insert note:', hErr);
           }
@@ -426,9 +431,10 @@ export default function AuthModal({
       );
       onLoginSuccess(newProfile);
       handleModalClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Sign Up error:', err);
-      setErrorMsg(err?.message || (isHi ? 'पंजीकरण में त्रुटि हुई' : 'Registration failed. Please try again.'));
+      const errMsg = err instanceof Error ? err.message : '';
+      setErrorMsg(errMsg || (isHi ? 'पंजीकरण में त्रुटि हुई' : 'Registration failed. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -461,10 +467,11 @@ export default function AuthModal({
       } else {
         setErrorMsg(res.message);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Forgot password error:', err);
+      const errMsg = err instanceof Error ? err.message : '';
       setErrorMsg(
-        err?.message || (isHi ? 'रीसेट लिंक भेजने में त्रुटि हुई' : 'Failed to send reset email. Please try again.')
+        errMsg || (isHi ? 'रीसेट लिंक भेजने में त्रुटि हुई' : 'Failed to send reset email. Please try again.')
       );
     } finally {
       setLoading(false);

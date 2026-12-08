@@ -22,8 +22,8 @@ export const UrbanCompanyComparison: React.FC = () => {
       icon: Tag,
       title: isHi ? 'पारदर्शी मूल्य निर्धारण' : 'Pricing Transparency',
       madadmitra: isHi
-        ? '₹119 से तय अग्रिम रेट कार्ड — काम से पहले स्पष्ट दर।'
-        : 'Fixed upfront rate card (from ₹119)',
+        ? 'काम से पहले तय अग्रिम रेट-कार्ड — कोई छिपा शुल्क नहीं।'
+        : 'Fixed upfront rate-card with clear scope',
       versus: isHi
         ? 'बिना तय या बदलते स्थानीय दाम'
         : 'Unquoted or variable local rates',
@@ -33,8 +33,8 @@ export const UrbanCompanyComparison: React.FC = () => {
       icon: CircleDollarSign,
       title: isHi ? 'मददगार की कमाई' : 'Helper Earnings',
       madadmitra: isHi
-        ? 'आपका मददगार सेवा शुल्क का 100% रखता है (0% कमीशन)'
-        : 'Your helper keeps 100% of the service charge (0% commission)',
+        ? 'सेवा शुल्क का 100% हिस्सा सीधे मददगार को जाता है'
+        : 'Full service charge goes directly to your helper',
       versus: isHi
         ? 'अन्य जगहों पर भारी प्लेटफॉर्म कटौती'
         : 'High platform cuts elsewhere',
@@ -44,8 +44,8 @@ export const UrbanCompanyComparison: React.FC = () => {
       icon: Wallet,
       title: isHi ? 'भुगतान व भरोसा' : 'Payment & Trust',
       madadmitra: isHi
-        ? 'बुकिंग शुल्क ₹29 से; काम के बाद सेवा शुल्क सीधे मददगार को दें'
-        : 'Booking fee from ₹29; pay service charge directly after work',
+        ? 'ऑनलाइन छोटा बुकिंग शुल्क; काम के बाद सेवा शुल्क सीधे मददगार को'
+        : 'Confirm with a small online fee; pay service rate after work',
       versus: isHi
         ? 'काम से पहले पूरी राशि का अग्रिम भुगतान'
         : 'Paying full amount upfront',
@@ -75,8 +75,8 @@ export const UrbanCompanyComparison: React.FC = () => {
           </h2>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-600">
             {isHi
-              ? 'ग्राहक के लिए स्पष्ट दरें और मददगार के लिए पूरा सम्मान व 0% कमीशन।'
-              : 'Clear upfront rate cards for households and 0% commission for local helpers.'}
+              ? 'ग्राहक के लिए स्पष्ट दरें और मददगार के लिए पूरा सम्मान व सीधी कमाई।'
+              : 'Clear upfront rate cards for households and fair direct pay for local helpers.'}
           </p>
         </div>
 
@@ -150,7 +150,7 @@ export const UrbanCompanyComparison: React.FC = () => {
               className="btn bg-slate-100 hover:bg-slate-200 text-slate-800 py-2.5 px-4 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Briefcase className="h-3.5 w-3.5 text-brand-600" />
-              <span>{isHi ? 'पार्टनर बनें (0% कमीशन)' : 'Join as a Partner (0% cut)'}</span>
+              <span>{isHi ? 'पार्टनर बनें' : 'Join as a Partner'}</span>
             </button>
           </div>
         </div>

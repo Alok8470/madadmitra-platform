@@ -56,7 +56,7 @@ function resolveProfileArea(user: UserProfile | null): string {
 }
 
 export default function CheckoutWizard({ worker, plan, onClose }: Props) {
-    const { addBooking, updateBooking, refreshBookings, decrementFreeBooking, currentUser, workers, bookings, setView, openAuthModal, showToast } = useApp();
+    const { addBooking, updateBooking, cancelBooking, refreshBookings, decrementFreeBooking, currentUser, workers, bookings, setView, openAuthModal, showToast } = useApp();
 
     // Customization
     const [selectedHours, setSelectedHours] = useState(1);
@@ -113,7 +113,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
             setAppliedPromoCode(null);
             setPromoMessage('');
         }
-    }, [currentUser?.id, currentUser?.area]);
+    }, [currentUser, appliedPromoCode, bookings]);
 
     const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
@@ -219,11 +219,13 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                 bookingId,
             });
             if (!redemptionRes.success) {
+                cancelBooking(bookingId);
                 setAppliedPromoCode(null);
                 setPromoMessage('');
                 const errMsg = redemptionRes.error || `${LAUNCH_PROMO_CODE} has already been used on this account.`;
                 setPromoError(errMsg);
                 showToast(errMsg, 'error');
+                setShowBookingFeeGate(false);
                 setIsPaymentProcessing(false);
                 return;
             }
@@ -441,7 +443,7 @@ export default function CheckoutWizard({ worker, plan, onClose }: Props) {
                                 `• Total Bill: ₹${totalFee}\n` +
                                 `Address: ${fullAddress}`
                             );
-                            window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+                            window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
                         }}
                         className="btn bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 shadow-soft flex-1 active:scale-95 transition-transform"
                     >

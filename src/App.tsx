@@ -106,13 +106,13 @@ function Shell() {
       <div className="w-full max-w-full overflow-x-hidden">
         <Header />
         <main className="w-full max-w-full overflow-x-hidden">
-          <ErrorBoundary onResetToHome={() => setView('home')}>
+          <ErrorBoundary resetKeys={[view]} onResetToHome={() => setView('home')}>
             {view === 'home' && <Homepage />}
 
             <Suspense fallback={<RouteSkeleton />}>
               {view === 'bookings' && <BookingsView />}
               {view === 'worker' && (
-                <ErrorBoundary fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
+                <ErrorBoundary resetKeys={[view]} fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
                   <WorkerDashboard />
                 </ErrorBoundary>
               )}
@@ -121,13 +121,13 @@ function Shell() {
               {view === 'admin-login' && <AdminLoginPage />}
               {view === 'partner-join' && <PartnerJoinPage />}
               {view === 'partner-pass' && (
-                <ErrorBoundary fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
+                <ErrorBoundary resetKeys={[view]} fallbackTitle="Something went wrong on this screen" onResetToHome={() => setView('home')}>
                   <PartnerPassPage />
                 </ErrorBoundary>
               )}
               {view === 'category' && <CategoryPage />}
               {view === 'wallet' && (
-                <ErrorBoundary fallbackTitle="Wallet encountered an error" onResetToHome={() => setView('home')}>
+                <ErrorBoundary resetKeys={[view]} fallbackTitle="Wallet encountered an error" onResetToHome={() => setView('home')}>
                   <WalletPage />
                 </ErrorBoundary>
               )}

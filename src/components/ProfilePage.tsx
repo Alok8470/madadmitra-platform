@@ -35,10 +35,10 @@ import {
   getTokenLedgerSummary,
   isValidHelperUpiId,
   saveHelperUpiId,
-  LEAD_TOKEN_COST_INR,
   SIGNUP_FREE_LEADS,
 } from '../services/tokenLedgerService';
 import AadhaarVerificationCard from './AadhaarVerificationCard';
+import type { ServiceId } from '../types';
 
 export default function ProfilePage() {
   const {
@@ -55,14 +55,14 @@ export default function ProfilePage() {
   const { language } = useLanguage();
   const isHi = language === 'hi';
 
-  const safeWorkers = Array.isArray(workers) ? workers : [];
-  const matchedHelper = currentUser
-    ? safeWorkers.find(
-        (w) =>
-          (currentUser.id && w?.user_id === currentUser.id) ||
-          (currentUser.fullName && w?.name && w.name.toLowerCase() === currentUser.fullName.toLowerCase())
-      )
-    : undefined;
+  const safeWorkers = useMemo(() => (Array.isArray(workers) ? workers : []), [workers]);
+  const matchedHelper = useMemo(
+    () =>
+      currentUser
+        ? safeWorkers.find((w) => currentUser.id && w?.user_id === currentUser.id)
+        : undefined,
+    [safeWorkers, currentUser]
+  );
   const [hasDbHelperRecord, setHasDbHelperRecord] = useState(false);
   const isHelperMode =
     currentUser?.role === 'worker' ||
@@ -89,10 +89,10 @@ export default function ProfilePage() {
   // Form states initialized from currentUser
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(parseClean10Phone(currentUser?.phone));
-  const [city, setCity] = useState(currentUser?.city || 'Deoria');
+  const [, setCity] = useState(currentUser?.city || 'Deoria');
   const [area, setArea] = useState(parseCleanArea(currentUser?.area || matchedHelper?.area));
   const [helperService, setHelperService] = useState<string>(
-    currentUser?.service || matchedHelper?.service || 'maid'
+    currentUser?.service || matchedHelper?.service || 'cleaner'
   );
   const [upiId, setUpiId] = useState<string>(currentUser?.upi_id || matchedHelper?.upi_id || '');
   const [kycStatus, setKycStatus] = useState<string>(
@@ -104,7 +104,7 @@ export default function ProfilePage() {
   const [helperOnline, setHelperOnline] = useState<boolean>(matchedHelper?.online ?? true);
   const [tokenBalance, setTokenBalance] = useState<number>(0);
   const [showKycForm, setShowKycForm] = useState<boolean>(false);
-  const [onboardingService, setOnboardingService] = useState<string>('maid');
+  const [onboardingService, setOnboardingService] = useState<string>('cleaner');
   const [isActivatingHelper, setIsActivatingHelper] = useState<boolean>(false);
 
   // Loading states
@@ -113,9 +113,24 @@ export default function ProfilePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState(false);
 
+  // Resync local form state if currentUser?.id switches without remounting
+  useEffect(() => {
+    setHasDbHelperRecord(false);
+    setFullName(currentUser?.fullName || '');
+    setPhone(parseClean10Phone(currentUser?.phone));
+    setCity(currentUser?.city || 'Deoria');
+    setArea(parseCleanArea(currentUser?.area || matchedHelper?.area));
+    setHelperService(currentUser?.service || matchedHelper?.service || 'cleaner');
+    setUpiId(currentUser?.upi_id || matchedHelper?.upi_id || '');
+    setKycStatus(matchedHelper?.verification_status || currentUser?.kyc?.status || 'unsubmitted');
+    setAadhaarLast4(matchedHelper?.aadhaar_last4 || currentUser?.kyc?.aadhaarLastFour || '');
+    setHelperOnline(matchedHelper?.online ?? true);
+  }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Actively fetch real saved profile from Supabase on mount
   useEffect(() => {
-    if (!currentUser?.id) return;
+    const activeUserId = currentUser?.id;
+    if (!activeUserId) return;
     let isMounted = true;
 
     async function loadFreshProfile() {
@@ -124,7 +139,7 @@ export default function ProfilePage() {
           const { data, error } = await supabase
             .from('profiles')
             .select('*')
-            .eq('id', currentUser.id)
+            .eq('id', activeUserId)
             .maybeSingle();
 
           if (data && !error && isMounted) {
@@ -136,13 +151,13 @@ export default function ProfilePage() {
             setArea(cleanLoc);
             if (data.upi_id) setUpiId(data.upi_id);
 
-            let helperRowData: any = null;
+            let helperRowData: Record<string, unknown> | null = null;
             const { data: hRow } = await supabase
               .from('helpers')
               .select('*')
-              .eq('user_id', currentUser.id)
+              .eq('user_id', activeUserId)
               .maybeSingle();
-            helperRowData = hRow;
+            helperRowData = hRow as Record<string, unknown> | null;
             if (hRow && isMounted) {
               setHasDbHelperRecord(true);
               if (hRow.service_category) setHelperService(hRow.service_category);
@@ -161,16 +176,16 @@ export default function ProfilePage() {
                 fullName: data.full_name || prev.fullName,
                 phone: data.phone || prev.phone,
                 city: data.city || prev.city,
-                area: helperRowData?.primary_area || data.area || prev.area,
+                area: (helperRowData?.primary_area as string | undefined) || data.area || prev.area,
                 avatarUrl: data.avatar_url || prev.avatarUrl,
-                upi_id: helperRowData?.upi_id || data.upi_id || prev.upi_id,
-                service: helperRowData?.service_category || prev.service,
+                upi_id: (helperRowData?.upi_id as string | undefined) || data.upi_id || prev.upi_id,
+                service: ((helperRowData?.service_category as ServiceId | undefined) || prev.service),
                 kyc: helperRowData
                   ? {
-                      aadhaarLastFour: helperRowData.aadhaar_last4 || prev.kyc?.aadhaarLastFour || '',
+                      aadhaarLastFour: (helperRowData.aadhaar_last4 as string | undefined) || prev.kyc?.aadhaarLastFour || '',
                       status:
-                        helperRowData.verification_status ||
-                        (helperRowData.is_verified ? 'verified' : 'unverified'),
+                        ((helperRowData.verification_status as 'unverified' | 'pending' | 'verified' | 'rejected') ||
+                        (helperRowData.is_verified ? 'verified' : 'unverified')),
                     }
                   : prev.kyc,
               };
@@ -188,17 +203,18 @@ export default function ProfilePage() {
     return () => {
       isMounted = false;
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, setCurrentUser]);
 
   // Keep helper online status and ledger-backed token balance synced inside unified Profile
   useEffect(() => {
-    if (!currentUser?.id || !isHelperMode) return;
+    const activeUserId = currentUser?.id;
+    if (!activeUserId || !isHelperMode) return;
     let active = true;
-    const helperKey = matchedHelper?.id || currentUser.id;
+    const helperKey = matchedHelper?.id || activeUserId;
     if (matchedHelper && typeof matchedHelper.online === 'boolean') {
       setHelperOnline(matchedHelper.online);
     }
-    getTokenLedgerSummary(helperKey, currentUser.id)
+    getTokenLedgerSummary(helperKey, activeUserId)
       .then((summary) => {
         if (active) setTokenBalance(Number(summary?.balance ?? 0));
       })
@@ -208,7 +224,7 @@ export default function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [currentUser?.id, isHelperMode, matchedHelper?.id, matchedHelper?.online]);
+  }, [currentUser?.id, isHelperMode, matchedHelper]);
 
   // Compute initials
   const userInitial = useMemo(() => {
@@ -324,9 +340,9 @@ export default function ProfilePage() {
         isHi ? 'प्रोफ़ाइल फोटो सफलतापूर्वक अपडेट हुई!' : 'Profile photo updated successfully!',
         'success'
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error updating avatar:', err);
-      showToast(err?.message || 'Failed to update profile photo', 'error');
+      showToast(err instanceof Error ? err.message : 'Failed to update profile photo', 'error');
     } finally {
       setIsUploadingPhoto(false);
       if (fileInputRef.current) {
@@ -382,7 +398,7 @@ export default function ProfilePage() {
           phone: savedPhone,
           city: 'Deoria',
           area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
-          ...(isHelperMode ? { service: helperService, upi_id: cleanUpi } : {}),
+          ...(isHelperMode ? { service: helperService as ServiceId, upi_id: cleanUpi } : {}),
         },
         currentUser.role
       );
@@ -394,7 +410,7 @@ export default function ProfilePage() {
             ...matchedHelper,
             name: cleanName,
             phone: savedPhone,
-            service: helperService as any,
+            service: helperService as ServiceId,
             service_category: helperService,
             area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
             primary_area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
@@ -410,7 +426,7 @@ export default function ProfilePage() {
         phone: savedPhone,
         city: 'Deoria',
         area: cleanArea || DEORIA_CUSTOMER_AREAS[0],
-        ...(isHelperMode ? { service: helperService, upi_id: cleanUpi } : {}),
+        ...(isHelperMode ? { service: helperService as ServiceId, upi_id: cleanUpi } : {}),
       };
       setCurrentUser(updatedUser);
       saveSession(updatedUser);
@@ -421,9 +437,9 @@ export default function ProfilePage() {
         'success'
       );
       setTimeout(() => setFormSuccess(false), 3500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error saving profile:', err);
-      setFormError(err?.message || 'Failed to update profile. Please try again.');
+      setFormError(err instanceof Error ? err.message : 'Failed to update profile. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -476,7 +492,7 @@ export default function ProfilePage() {
         name: fullName.trim() || currentUser.fullName || 'Service Partner',
         phone: resolvedPhone,
         upi_id: upiId.trim() || undefined,
-        service: onboardingService as any,
+        service: onboardingService as ServiceId,
         service_category: onboardingService,
         city: 'Deoria',
         area: resolvedArea,
@@ -500,7 +516,7 @@ export default function ProfilePage() {
       const updatedUser = {
         ...currentUser,
         role: 'worker' as const,
-        service: onboardingService,
+        service: onboardingService as ServiceId,
         area: resolvedArea,
         city: 'Deoria',
       };
@@ -510,8 +526,8 @@ export default function ProfilePage() {
       setHasDbHelperRecord(true);
       setShowKycForm(true);
       showToast('Helper workspace activated! Complete your Aadhaar KYC below.', 'success');
-    } catch (err: any) {
-      showToast(err?.message || 'Could not activate helper profile', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Could not activate helper profile', 'error');
     } finally {
       setIsActivatingHelper(false);
     }

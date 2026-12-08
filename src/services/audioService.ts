@@ -27,8 +27,10 @@ export function getStudioAudioPath(serviceCategory?: string): string {
   return '/audio/job-alert-female.mp3';
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+
 /**
- * Plays a pleasant notification chime using Web Audio API.
+ * Plays a pleasant notification chime using Web Audio API (reusing a single AudioContext).
  */
 export function playDispatchChime(): void {
   try {
@@ -36,7 +38,10 @@ export function playDispatchChime(): void {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    const ctx = sharedAudioCtx;
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
@@ -106,8 +111,14 @@ export function playStudioFemaleVoice(options: {
       const fallbackAudio = new Audio('/audio/job-alert-female.mp3');
       currentActiveAudio = fallbackAudio;
       fallbackAudio.onplay = () => { if (options.onStart) options.onStart(); };
-      fallbackAudio.onended = () => { if (options.onEnd) options.onEnd(); };
-      fallbackAudio.onerror = () => { if (options.onEnd) options.onEnd(); };
+      fallbackAudio.onended = () => {
+        if (currentActiveAudio === fallbackAudio) currentActiveAudio = null;
+        if (options.onEnd) options.onEnd();
+      };
+      fallbackAudio.onerror = () => {
+        if (currentActiveAudio === fallbackAudio) currentActiveAudio = null;
+        if (options.onEnd) options.onEnd();
+      };
       fallbackAudio.play().catch(() => {
         if (options.onEnd) options.onEnd();
       });
