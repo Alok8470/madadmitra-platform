@@ -12,7 +12,7 @@ import {
   ChevronUp,
   Wrench,
   Store,
-  Zap,
+  ArrowRight,
   Sparkles,
   Bell,
   Lock,
@@ -691,7 +691,7 @@ export default function CategoryPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-28 sm:pb-32">
             {categorySkus.map((sku) => {
               const adjustedSku = getAdjustedSku(sku, planFrequency);
               const qty = selectedSkus[sku.id] || 0;
@@ -1007,7 +1007,7 @@ export default function CategoryPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-28 sm:pb-32">
             {categoryParts.map((part) => {
               const qty = selectedParts[part.id] || 0;
               return (
@@ -1089,7 +1089,7 @@ export default function CategoryPage() {
       )}
 
       {/* CATEGORY FAQs SECTION */}
-      <section className="mt-10 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
+      <section className="mt-2 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
         <div className="flex items-center gap-2 mb-4">
           <HelpCircle className="h-4 w-4 text-brand-600 shrink-0" />
           <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-950">
@@ -1128,31 +1128,36 @@ export default function CategoryPage() {
         </div>
       </section>
 
-      {/* STICKY BOTTOM FLOATING CART TRAY */}
+      {/* STICKY BOTTOM FLOATING BOOKING SUMMARY BAR */}
       {totalCartCount > 0 && isBookingLiveInSelectedArea && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
           <div className="max-w-2xl mx-auto pointer-events-auto">
-            <div className="rounded-2xl bg-slate-950 text-white p-3 sm:p-4 shadow-elevated border-2 border-emerald-400 flex items-center justify-between gap-2.5 sm:gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">
-                    {totalCartCount} {totalCartCount === 1 ? 'Item' : 'Items'} • Pay ₹{cartPlatformFee} Now
-                  </span>
+            <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-elevated p-3 sm:p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <div className="hidden xs:grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 border border-brand-200/80">
+                  <CheckCircle2 className="h-5 w-5" />
                 </div>
-                <p className="text-[11px] text-slate-200 mt-0.5 leading-snug">
-                  {isHi
-                    ? `कुल अनुमानित ₹${grandTotal} • ₹${serviceCartSubtotal} काम के बाद`
-                    : `Est. total ₹${grandTotal} • ₹${serviceCartSubtotal} to helper after work`}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">
+                    {isHi
+                      ? `${totalCartCount} ${totalCartCount === 1 ? 'सेवा' : 'सेवाएं'} • ₹${serviceCartSubtotal} काम के बाद मददगार को`
+                      : `${totalCartCount} ${totalCartCount === 1 ? 'Task' : 'Tasks'} • ₹${serviceCartSubtotal} to helper after work`}
+                  </p>
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-600 mt-0.5 leading-snug">
+                    {isHi
+                      ? `₹${cartPlatformFee} बुकिंग शुल्क (ऑनलाइन)`
+                      : `₹${cartPlatformFee} booking fee`}
+                  </p>
+                </div>
               </div>
 
               <button
+                type="button"
                 onClick={() => setShowCartCheckout(true)}
-                className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 px-3.5 sm:px-5 text-xs rounded-xl shadow-soft flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px] whitespace-nowrap"
+                className="btn-primary py-2.5 px-4 sm:px-5 text-xs sm:text-sm font-bold rounded-xl shadow-soft inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px] whitespace-nowrap cursor-pointer"
               >
-                <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-slate-950 shrink-0" />
-                <span>{isHi ? 'आगे बढ़ें' : 'Dispatch Now'}</span>
+                <span>{isHi ? 'बुकिंग आगे बढ़ाएं' : 'Continue to Book'}</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
             </div>
           </div>
