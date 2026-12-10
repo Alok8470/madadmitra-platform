@@ -240,29 +240,29 @@ export default function Homepage() {
         icon: ShieldCheck,
         title: isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-verified helpers',
         subtitle: isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-based local KYC',
-        color: 'text-emerald-700',
-        bg: 'bg-emerald-50 border border-emerald-200/70',
+        color: 'text-teal-700',
+        bg: 'bg-teal-50 border border-teal-200/80',
       },
       {
         icon: Tag,
         title: isHi ? 'तय रेट-कार्ड' : 'Fixed rate-card',
         subtitle: isHi ? 'काम से पहले स्पष्ट दाम' : 'Upfront task pricing',
         color: 'text-brand-700',
-        bg: 'bg-brand-50 border border-brand-200/70',
+        bg: 'bg-brand-50 border border-brand-200/80',
       },
       {
         icon: Lock,
         title: isHi ? 'OTP सुरक्षा' : 'OTP security',
         subtitle: isHi ? 'स्टार्ट व एंड विज़िट कोड' : 'Start & end visit codes',
-        color: 'text-sky-700',
-        bg: 'bg-sky-50 border border-sky-200/70',
+        color: 'text-teal-700',
+        bg: 'bg-teal-50 border border-teal-200/80',
       },
       {
         icon: Headphones,
         title: isHi ? '48-घंटे सहायता' : '48-hour support',
         subtitle: isHi ? 'री-वर्क व हेल्प डेस्क' : 'Re-work help desk',
-        color: 'text-amber-700',
-        bg: 'bg-amber-50 border border-amber-200/70',
+        color: 'text-accent-700',
+        bg: 'bg-accent-50 border border-accent-200/80',
       },
     ];
   }, [isHi]);
@@ -290,32 +290,32 @@ export default function Homepage() {
       ];
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden bg-slate-50 pb-6">
+    <div className="w-full max-w-full overflow-x-hidden bg-[#F7F6F1] pb-6">
 
-      {/* ════════════════════════ HERO ════════════════════════ */}
-      <section className="relative w-full max-w-full bg-gradient-to-br from-brand-900 via-blue-900 to-indigo-950 text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+      {/* ════════════════════════ HERO (Deep Navy-to-Teal Gradient + Logo Palette) ════════════════════════ */}
+      <section className="relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D566B] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
         {/* Crisp dot-grid texture */}
         <div
-          className="absolute inset-0 opacity-[0.11] pointer-events-none"
+          className="absolute inset-0 opacity-[0.09] pointer-events-none"
           style={{
             backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',
             backgroundSize: '22px 22px',
           }}
         />
-        {/* Subtle ambient radial glow */}
-        <div className="absolute right-0 top-0 h-72 w-72 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 bottom-0 h-64 w-64 rounded-full bg-indigo-400/15 blur-3xl pointer-events-none" />
+        {/* Subtle ambient radial accents matching logo teal & warm amber */}
+        <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-[#2C6E7F]/30 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#E59A2B]/15 blur-3xl pointer-events-none" />
 
         <div className="relative mx-auto max-w-6xl px-4 pt-7 pb-10 sm:pt-11 sm:pb-14 w-full min-w-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
 
-            {/* ── LEFT COLUMN: copy + streamlined search + frosted chips + CTA ── */}
+            {/* ── LEFT COLUMN: crisp white copy + search + frosted chips + CTA ── */}
             <div className="lg:col-span-7 min-w-0">
               {/* Live Location & Helper Status Pill */}
               <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white max-w-full min-w-0 mb-5 shadow-xs">
                 <span
                   className={`h-2 w-2 rounded-full shrink-0 ${
-                    areaAvailability.isAvailable ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
+                    areaAvailability.isAvailable ? 'bg-teal-300 animate-pulse' : 'bg-[#E59A2B]'
                   }`}
                 />
                 <span className="truncate min-w-0">{availText}</span>
@@ -325,14 +325,14 @@ export default function Homepage() {
               <h1 className="font-display text-[1.9rem] sm:text-4xl lg:text-[3.05rem] font-extrabold leading-[1.09] tracking-tight text-white text-balance">
                 {isHi ? 'घर के लिए भरोसेमंद\nमददगार खोजें' : 'Find Trusted Helpers\nfor Your Home'}
               </h1>
-              <p className="mt-3 text-sm sm:text-base text-blue-100 leading-relaxed max-w-xl font-normal">
+              <p className="mt-3 text-sm sm:text-base text-slate-100 leading-relaxed max-w-xl font-normal">
                 {isHi
                   ? '₹119 से सेवाएं शुरू • ₹29+ बुकिंग शुल्क ऑनलाइन • 0% कमीशन के साथ सीधे आधार-सत्यापित मददगार को भुगतान।'
                   : 'Services starting from ₹119 • ₹29+ booking fee online • 0% commission for helpers — pay your verified helper directly after work.'}
               </p>
 
-              {/* Streamlined Single Search Bar */}
-              <div className="mt-6 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-white/30 w-full max-w-xl min-w-0">
+              {/* Streamlined Single White Search Bar */}
+              <div className="mt-6 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-white/25 w-full max-w-xl min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="relative flex-1 min-w-0">
                     <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
@@ -342,13 +342,13 @@ export default function Homepage() {
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                       aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
                       placeholder={isHi ? 'रसोइया, सफाईकर्मी, इलेक्ट्रीशियन खोजें...' : 'Search for cook, maid, electrician...'}
-                      className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30 transition min-w-0"
+                      className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#2C6E7F]/30 transition min-w-0"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleSearch}
-                    className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white px-4 sm:px-5 py-3 min-h-[44px] text-sm font-bold shadow-md transition-all cursor-pointer"
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2C6E7F] hover:bg-[#235968] active:scale-95 text-white px-4 sm:px-5 py-3 min-h-[44px] text-sm font-bold shadow-md transition-all cursor-pointer"
                   >
                     <Search className="h-4 w-4 shrink-0" />
                     <span>{isHi ? 'खोजें' : 'Search'}</span>
@@ -368,19 +368,19 @@ export default function Homepage() {
                       onClick={() => openCategoryOrWaitlist(chip.filterKey)}
                       className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full active:scale-95 text-xs font-bold transition-all cursor-pointer ${
                         isPrimaryHighlight
-                          ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md'
+                          ? 'bg-[#E59A2B] hover:bg-[#EDA942] text-[#0B2545] shadow-md'
                           : isChipLive
                           ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-sm'
-                          : 'bg-white/10 hover:bg-white/20 text-blue-50 border border-white/20 backdrop-blur-sm'
+                          : 'bg-white/10 hover:bg-white/20 text-slate-100 border border-white/20 backdrop-blur-sm'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                           isPrimaryHighlight
-                            ? 'bg-emerald-700'
+                            ? 'bg-[#0B2545]'
                             : isChipLive
-                            ? 'bg-emerald-400'
-                            : 'bg-amber-300'
+                            ? 'bg-teal-300'
+                            : 'bg-[#E59A2B]'
                         }`}
                       />
                       <span>{chip.text}</span>
@@ -394,27 +394,27 @@ export default function Homepage() {
                 <button
                   type="button"
                   onClick={() => setShowSosModal(true)}
-                  className="inline-flex items-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black px-5 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#E59A2B] hover:bg-[#EDA942] active:scale-95 text-[#0B2545] font-black px-5 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] cursor-pointer"
                 >
-                  <Zap className="h-4 w-4 fill-slate-950 shrink-0" />
+                  <Zap className="h-4 w-4 fill-[#0B2545] shrink-0" />
                   <span className="leading-tight">{isHi ? '🚨 प्राथमिकता डिस्पैच (+₹30)' : 'Priority Dispatch (+₹30)'}</span>
                 </button>
 
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-teal-300 shrink-0" />
                   <span>{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
                 </span>
 
                 <AadhaarVerifyExplainer isHi={isHi} dark />
 
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
-                  <Clock className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+                  <Clock className="h-3.5 w-3.5 text-[#E59A2B] shrink-0" />
                   <span>{isHi ? 'तेज़ स्थानीय सहायता' : 'Fast local response'}</span>
                 </span>
 
                 {showAggregateRating && computedAvgRating && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
-                    <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                    <Star className="h-3.5 w-3.5 text-[#E59A2B] fill-[#E59A2B] shrink-0" />
                     <span>{computedAvgRating}★</span>
                   </span>
                 )}
@@ -423,8 +423,8 @@ export default function Homepage() {
 
             {/* ── RIGHT COLUMN: Balanced Showcase Card (Zero Overlapping Elements) ── */}
             <div className="hidden lg:flex lg:col-span-5 items-center justify-center">
-              <div className="w-full max-w-md rounded-3xl bg-white/10 backdrop-blur-md border border-white/25 p-3 shadow-2xl space-y-3">
-                <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-brand-950">
+              <div className="w-full max-w-md rounded-3xl bg-white border border-white/25 p-3 shadow-2xl space-y-3">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#EAE8DF]">
                   <img
                     src="/hero-helper.jpg"
                     alt={
@@ -440,13 +440,13 @@ export default function Homepage() {
                   />
                 </div>
 
-                <div className="rounded-2xl bg-white p-4 shadow-md flex items-center justify-between gap-3 text-slate-900">
+                <div className="rounded-2xl bg-[#FAF9F5] border border-[#EAE7DD] p-4 flex items-center justify-between gap-3 text-slate-900">
                   <div className="min-w-0">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#2C6E7F]">
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>{isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-Verified Helpers'}</span>
                     </div>
-                    <p className="text-sm font-black text-slate-950 mt-1 leading-tight">
+                    <p className="text-sm font-black text-[#0B2545] mt-1 leading-tight">
                       {isHi ? '₹119 से सेवाएं • ₹29+ बुकिंग शुल्क' : 'Services from ₹119 • ₹29+ booking fee'}
                     </p>
                     <p className="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">
@@ -455,22 +455,14 @@ export default function Homepage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => openCategoryOrWaitlist('cleaner')}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2.5 min-h-[44px] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
-                      dynamicLiveCategoryIds.has('cleaner')
-                        ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                        : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
-                    }`}
+                    onClick={() => {
+                      setFilter('cleaner');
+                      if (setSelectedCategory) setSelectedCategory('cleaner');
+                      setView('category');
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#E59A2B] hover:bg-[#EDA942] text-[#0B2545] px-4 py-2.5 min-h-[44px] text-xs font-extrabold shadow-soft transition-all active:scale-95 cursor-pointer whitespace-nowrap"
                   >
-                    <span>
-                      {dynamicLiveCategoryIds.has('cleaner')
-                        ? isHi
-                          ? 'बुक करें →'
-                          : 'Book Now →'
-                        : isHi
-                        ? 'सूचित करें'
-                        : 'Notify Me'}
-                    </span>
+                    <span>{isHi ? 'बुक करें →' : 'Book Now →'}</span>
                   </button>
                 </div>
               </div>
@@ -484,11 +476,11 @@ export default function Homepage() {
       <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0">
         <div className="rounded-2xl bg-white border border-brand-200/90 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 border border-brand-200/80">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700 border border-accent-200/80">
               <Tag className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-brand-700">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-700">
                 <Sparkles className="h-3 w-3 shrink-0" />
                 <span>{isHi ? 'लॉन्च ऑफ़र' : 'Launch Offer'}</span>
               </div>
@@ -571,11 +563,11 @@ export default function Homepage() {
 
             <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
-                  <span className={`h-2 w-2 rounded-full ${areaAvailability.isAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-teal-700">
+                  <span className={`h-2 w-2 rounded-full ${areaAvailability.isAvailable ? 'bg-teal-600 animate-pulse' : 'bg-accent-500'}`} />
                   {isHi ? `सेवाएं • ${cleanLocation}` : `Home Services • ${cleanLocation}`}
                 </span>
-                <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-brand-700 leading-tight">
                   {isHi ? 'अपनी ज़रूरत की सेवा चुनें' : 'Choose a Service Category'}
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -615,14 +607,14 @@ export default function Homepage() {
                     key={s.id}
                     type="button"
                     onClick={() => openCategoryOrWaitlist(s.id)}
-                    className={`group h-full p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                    className={`group h-full p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                       s.isLive
                         ? isActive
-                          ? 'border-emerald-600 ring-2 ring-emerald-200 bg-emerald-50/70 shadow-card'
-                          : 'border-emerald-300/90 bg-white ring-1 ring-emerald-500/15 hover:border-emerald-500 hover:bg-emerald-50/20 shadow-xs hover:shadow-card'
+                          ? 'border-teal-600 ring-2 ring-teal-200 bg-teal-50/70 shadow-card'
+                          : 'border-teal-300/90 bg-white ring-1 ring-teal-500/15 hover:border-teal-500 hover:bg-teal-50/25 shadow-xs hover:shadow-card'
                         : isActive
-                        ? 'border-amber-500 ring-2 ring-amber-200 bg-amber-50/70 shadow-card'
-                        : 'border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/25 shadow-2xs hover:shadow-sm'
+                        ? 'border-accent-500 ring-2 ring-accent-200 bg-accent-50/70 shadow-card'
+                        : 'border-[#E6E3DA] bg-white hover:border-accent-300 hover:bg-accent-50/30 shadow-2xs hover:shadow-sm'
                     }`}
                   >
                     <div>
@@ -631,20 +623,20 @@ export default function Homepage() {
                           <Icon className="h-5 w-5" />
                         </div>
                         {s.isLive ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
                             <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
                             {isHi ? 'लाइव' : 'Live now'}
                           </span>
                         ) : (
-                          <span className="badge bg-amber-100 text-amber-900 border border-amber-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
+                          <span className="badge bg-accent-100 text-accent-800 border border-accent-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
                             {isHi ? 'जल्द आ रहा है' : 'Coming soon'}
                           </span>
                         )}
                       </div>
 
                       <h3
-                        className={`mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 leading-snug break-words transition-colors ${
-                          s.isLive ? 'group-hover:text-emerald-800' : 'group-hover:text-amber-900'
+                        className={`mt-3 font-display text-sm sm:text-base font-extrabold text-brand-700 leading-snug break-words transition-colors ${
+                          s.isLive ? 'group-hover:text-teal-700' : 'group-hover:text-accent-700'
                         }`}
                       >
                         {s.title}
@@ -654,7 +646,7 @@ export default function Homepage() {
                       </p>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-[#EFECE3] flex items-center justify-between gap-2">
                       {s.isLive ? (
                         <>
                           <div>
@@ -667,11 +659,11 @@ export default function Homepage() {
                                 ? 'शुरुआती दर'
                                 : 'From'}
                             </span>
-                            <span className="font-extrabold text-slate-950 text-sm">
+                            <span className="font-extrabold text-brand-700 text-sm">
                               {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
                             </span>
                           </div>
-                          <span className="text-xs font-extrabold text-emerald-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                          <span className="text-xs font-extrabold text-teal-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                             {isHi ? 'बुक करें →' : 'Book Now →'}
                           </span>
                         </>
@@ -685,7 +677,7 @@ export default function Homepage() {
                               {isHi ? `₹${s.startingPrice} से` : `From ₹${s.startingPrice}`}
                             </span>
                           </div>
-                          <span className="text-[11px] sm:text-xs font-bold text-amber-800 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                          <span className="text-[11px] sm:text-xs font-bold text-accent-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                             <Bell className="h-3.5 w-3.5 shrink-0" />
                             <span>{isHi ? 'सूचित करें' : 'Notify Me'}</span>
                           </span>
@@ -742,17 +734,16 @@ export default function Homepage() {
       {/* ════════════════ COMING SOON LOCATION BANNER (WHEN NO ACTIVE HELPERS IN SELECTED AREA) ════════════════ */}
       {!areaAvailability.isAvailable && (
         <section className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
-          <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
+          <div className="rounded-3xl border border-accent-300 bg-gradient-to-r from-accent-50 via-[#FAF8F2] to-teal-50/60 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
             <div className="flex items-start gap-4">
-              <div className="grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl bg-amber-500 text-white text-2xl shadow-soft">
-                🚀
+              <div className="grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl bg-accent-400 text-brand-950 shadow-soft">
+                <Sparkles className="h-6 w-6" />
               </div>
               <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950 mb-1">
-                  <Sparkles className="h-3 w-3 text-amber-700" />
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
                   <span>Coming Soon in {cleanLocation}</span>
                 </div>
-                <h2 className="font-display font-black text-slate-950 text-base sm:text-xl">
+                <h2 className="font-display font-black text-brand-700 text-base sm:text-xl">
                   {isHi
                     ? `${cleanLocation} में मददमित्र सेवा जल्द शुरू हो रही है!`
                     : `MadadMitra is Launching Soon in ${cleanLocation}!`}
@@ -801,10 +792,10 @@ export default function Homepage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { icon: BadgeCheck, color: 'text-brand-600', bg: 'bg-brand-50', title: isHi ? 'सहमति-आधारित KYC' : 'Consent-Based KYC', desc: isHi ? 'हर मददगार ऑनलाइन आने से पहले आधार सत्यापित होता है' : 'Every helper is Aadhaar-verified before onboarding' },
-            { icon: CheckCircle2, color: 'text-sky-600',  bg: 'bg-sky-50',   title: isHi ? 'काम के बाद भुगतान' : 'Pay Helper After Work', desc: isHi ? 'काम पूरा होने पर सीधे नकद या मददगार के UPI से भुगतान करें' : 'Confirm online; settle service charges directly via Cash or UPI' },
-            { icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50', title: isHi ? '48-घंटे री-वर्क गारंटी' : '48-Hour Re-work Support', desc: isHi ? '48 घंटे के भीतर समस्या पर बिना अतिरिक्त शुल्क री-वर्क सहायता' : 'Re-work coordination if an issue recurs within 48 hrs' },
-            { icon: Lock,        color: 'text-amber-600', bg: 'bg-amber-50', title: isHi ? 'OTP और संपर्क सुरक्षा' : 'OTP & Privacy Protection', desc: isHi ? 'मददगार के स्वीकार करने तक नंबर सुरक्षित और स्टार्ट/एंड OTP' : 'Masked phone until acceptance plus Start & End visit OTPs' },
+            { icon: BadgeCheck, color: 'text-teal-700', bg: 'bg-teal-50 border border-teal-200/70', title: isHi ? 'सहमति-आधारित KYC' : 'Consent-Based KYC', desc: isHi ? 'हर मददगार ऑनलाइन आने से पहले आधार सत्यापित होता है' : 'Every helper is Aadhaar-verified before onboarding' },
+            { icon: CheckCircle2, color: 'text-brand-700',  bg: 'bg-brand-50 border border-brand-200/70',   title: isHi ? 'काम के बाद भुगतान' : 'Pay Helper After Work', desc: isHi ? 'काम पूरा होने पर सीधे नकद या मददगार के UPI से भुगतान करें' : 'Confirm online; settle service charges directly via Cash or UPI' },
+            { icon: ShieldCheck, color: 'text-teal-700', bg: 'bg-teal-50 border border-teal-200/70', title: isHi ? '48-घंटे री-वर्क गारंटी' : '48-Hour Re-work Support', desc: isHi ? '48 घंटे के भीतर समस्या पर बिना अतिरिक्त शुल्क री-वर्क सहायता' : 'Re-work coordination if an issue recurs within 48 hrs' },
+            { icon: Lock,        color: 'text-accent-700', bg: 'bg-accent-50 border border-accent-200/70', title: isHi ? 'OTP और संपर्क सुरक्षा' : 'OTP & Privacy Protection', desc: isHi ? 'मददगार के स्वीकार करने तक नंबर सुरक्षित और स्टार्ट/एंड OTP' : 'Masked phone until acceptance plus Start & End visit OTPs' },
           ].map((g) => {
             const Icon = g.icon;
             return (
@@ -887,16 +878,16 @@ export default function Homepage() {
 
       {/* ════════════════ ACTIVE & EXPANDING NEIGHBOURHOODS BANNER ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-4 w-full min-w-0">
-        <div className="rounded-3xl border border-brand-200/80 bg-gradient-to-br from-brand-50 via-white to-emerald-50/60 p-5 sm:p-8 shadow-sm">
+        <div className="rounded-3xl border border-teal-200/80 bg-gradient-to-br from-[#FAF7EE] via-white to-teal-50/70 p-5 sm:p-8 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 text-brand-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
-                <MapPin className="h-3 w-3 text-brand-600" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
+                <MapPin className="h-3 w-3 text-teal-600" />
                 {isHi
                   ? `सक्रिय और विस्तारशील क्षेत्र • ${cleanLocation}`
                   : `Active & Expanding Across Cities • ${cleanLocation}`}
               </span>
-              <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900 mt-2.5 leading-snug">
+              <h2 className="font-display text-xl sm:text-2xl font-black text-brand-700 mt-2.5 leading-snug">
                 {isHi
                   ? 'आपके शहर और कॉलोनी में भरोसेमंद घरेलू सेवाएं'
                   : 'Trusted Home Services in Your Neighbourhood'}
@@ -963,10 +954,10 @@ export default function Homepage() {
 
       {/* ════════════════ JOIN AS A PARTNER (MULTI-CITY HELPERS CTA) ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 p-6 sm:p-9 text-white shadow-elevated border border-slate-800">
+        <div className="rounded-3xl bg-gradient-to-br from-brand-800 via-brand-700 to-teal-800 p-6 sm:p-9 text-white shadow-elevated border border-brand-900/40">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-400/20 border border-teal-300/35 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-teal-100">
                 <Briefcase className="h-3.5 w-3.5" />
                 {isHi ? 'पार्टनर प्रोग्राम' : 'Partner Program'}
               </span>
@@ -975,12 +966,12 @@ export default function Homepage() {
                   ? 'मेड, कुक, क्लीनर और होम हेल्पर्स — 100% कमाई खुद रखें'
                   : 'Maids, Cooks, Cleaners & Home Helpers — Keep 100% of Your Earnings'}
               </h2>
-              <p className="mt-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-slate-100 leading-relaxed">
                 {isHi
                   ? 'मददमित्र पर कोई कमीशन कटौती नहीं है। किसी भी शहर या कॉलोनी से जुड़ें और अपने मोबाइल पर सीधे परिवारों से स्थानीय काम पाएं।'
                   : 'Register from any city or locality with zero commission cuts and get verified household jobs directly to your phone.'}
               </p>
-              <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-slate-200">
+              <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-slate-100">
                 <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ 0% Labor Commission</span>
                 <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Direct Cash / UPI Payout</span>
                 <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Any City &amp; Locality Onboarding</span>
@@ -991,7 +982,7 @@ export default function Homepage() {
               <button
                 type="button"
                 onClick={() => setView('partner-join')}
-                className="btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 px-6 min-h-[44px] text-xs sm:text-sm rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+                className="btn bg-accent-400 hover:bg-accent-300 text-brand-950 font-black py-3.5 px-6 min-h-[44px] text-xs sm:text-sm rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
               >
                 <Briefcase className="h-4 w-4 shrink-0" />
                 <span>{isHi ? 'पार्टनर के रूप में जुड़ें →' : 'Join as a Partner →'}</span>

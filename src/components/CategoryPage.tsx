@@ -445,17 +445,17 @@ export default function CategoryPage() {
               onClick={() => handleSwitchCategory(s.id)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
                 selected
-                  ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-brand-700 text-white border-brand-700 shadow-xs'
+                  : 'bg-white text-brand-700 border-[#E5E2D8] hover:bg-[#FAF9F5]'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                   selected
-                    ? 'bg-white'
+                    ? 'bg-accent-300'
                     : isCatLive
-                    ? 'bg-emerald-500'
-                    : 'bg-amber-400'
+                    ? 'bg-teal-600'
+                    : 'bg-accent-400'
                 }`}
               />
               <span>{s.title}</span>
@@ -476,13 +476,13 @@ export default function CategoryPage() {
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold border ${
                 isBookingLiveInSelectedArea
-                  ? 'bg-emerald-600/90 text-white border-emerald-300/60'
-                  : 'bg-amber-400 text-slate-950 border-amber-200'
+                  ? 'bg-teal-600/90 text-white border-teal-300/60'
+                  : 'bg-accent-400 text-brand-950 border-accent-200'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isBookingLiveInSelectedArea ? 'bg-white animate-pulse' : 'bg-slate-950'
+                  isBookingLiveInSelectedArea ? 'bg-white animate-pulse' : 'bg-brand-950'
                 }`}
               />
               {isBookingLiveInSelectedArea
@@ -512,17 +512,16 @@ export default function CategoryPage() {
 
       {/* COMING SOON AREA GATE BANNER */}
       {!checkingArea && !isBookingLiveInSelectedArea && (
-        <div className="mb-6 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-fade-in">
+        <div className="mb-6 rounded-2xl border border-accent-300 bg-accent-50/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs animate-fade-in">
           <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl bg-amber-500 text-white text-xl shadow-xs">
-              🚀
+            <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl bg-accent-400 text-brand-950 shadow-xs">
+              <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950 mb-1">
-                <Sparkles className="h-3 w-3 text-amber-700" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
                 <span>Coming Soon in {cleanArea}</span>
               </div>
-              <h2 className="font-display font-black text-slate-950 text-sm sm:text-base">
+              <h2 className="font-display font-black text-brand-700 text-sm sm:text-base">
                 {isHi
                   ? `${cleanArea} में ${categoryData.title} सेवा जल्द शुरू हो रही है!`
                   : `Verified ${categoryData.title}s are Launching Soon in ${cleanArea}!`}
@@ -1132,7 +1131,7 @@ export default function CategoryPage() {
       {totalCartCount > 0 && isBookingLiveInSelectedArea && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 pointer-events-none animate-slide-up">
           <div className="max-w-2xl mx-auto pointer-events-auto">
-            <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-elevated p-3 sm:p-4 flex items-center justify-between gap-3">
+            <div className="rounded-2xl bg-white/95 backdrop-blur border border-slate-200 text-slate-900 shadow-elevated p-3 sm:p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <div className="hidden xs:grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 border border-brand-200/80">
                   <CheckCircle2 className="h-5 w-5" />
@@ -1156,7 +1155,7 @@ export default function CategoryPage() {
                 onClick={() => setShowCartCheckout(true)}
                 className="btn-primary py-2.5 px-4 sm:px-5 text-xs sm:text-sm font-bold rounded-xl shadow-soft inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform min-h-[44px] whitespace-nowrap cursor-pointer"
               >
-                <span>{isHi ? 'बुकिंग आगे बढ़ाएं' : 'Continue to Book'}</span>
+                <span>{isHi ? 'बुक करें' : 'Book Now'}</span>
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
             </div>

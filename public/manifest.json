@@ -3,15 +3,21 @@
   "name": "MadadMitra",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/madadmitra-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/madadmitra-icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/",
   "background_color": "#ffffff",
-  "theme_color": "#1d4ed8",
+  "theme_color": "#0c2d57",
   "display": "standalone",
   "orientation": "portrait",
   "description": "Book Aadhaar-verified maids, cooks, cleaners, electricians, plumbers & carpenters with fixed rate-cards, OTP security, and 48-hour support."

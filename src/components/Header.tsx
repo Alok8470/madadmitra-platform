@@ -181,8 +181,8 @@ export default function Header() {
       onClick={onClick}
       className={`relative ${breakpoint === 'md' ? 'hidden md:inline-flex' : 'hidden lg:inline-flex'} btn px-3 lg:px-3.5 py-2 min-h-[44px] text-xs lg:text-sm whitespace-nowrap shrink-0 transition-all duration-150 ${
         active
-          ? 'bg-brand-50 text-brand-700 border border-brand-200 shadow-soft'
-          : 'bg-white text-slate-700 border border-slate-200/90 hover:bg-slate-50 hover:border-slate-300'
+          ? 'bg-teal-50 text-teal-800 border border-teal-200 shadow-soft'
+          : 'bg-white text-brand-700 border border-[#E5E2D8] hover:bg-[#F7F6F1] hover:border-[#D5D1C5]'
       }`}
     >
       {icon}
@@ -246,7 +246,7 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
+    <header className="sticky top-0 inset-x-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-xl border-b border-[#E5E2D8] shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto max-w-6xl px-2.5 sm:px-5 lg:px-6 w-full box-border">
         <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-4 min-w-0">
           {/* Logo */}
@@ -256,18 +256,18 @@ export default function Header() {
             className="flex items-center gap-2 shrink-0 text-left group focus-visible:outline-none cursor-pointer"
           >
             <img
-              src="/favicon.svg"
+              src="/madadmitra-logo.png"
               alt="MadadMitra"
-              width={36}
-              height={36}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl shadow-soft group-hover:scale-105 transition-transform shrink-0"
+              width={40}
+              height={40}
+              className="h-9 w-9 sm:h-10 sm:w-10 object-contain group-hover:scale-105 transition-transform shrink-0"
             />
             <div className="leading-tight">
-              <div className="font-display text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900">
-                Madad<span className="text-brand-600">Mitra</span>
+              <div className="font-display text-sm sm:text-base lg:text-lg font-black tracking-tight text-brand-700">
+                Madad<span className="text-accent-600">Mitra</span>
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 hidden md:block">
-                {language === 'hi' ? 'भरोसेमंद मददगार' : 'Trusted Helpers'}
+              <div className="text-[10px] font-bold uppercase tracking-wider text-brand-700/80 hidden md:block">
+                {language === 'hi' ? 'आपका मददगार हाथ' : 'Your Helping Hand'}
               </div>
             </div>
           </button>
@@ -279,13 +279,13 @@ export default function Header() {
               type="button"
               onClick={toggleLanguage}
               title="Toggle हिंदी / EN"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-3 py-2 min-h-[44px] text-xs font-extrabold text-slate-800 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-3 py-2 min-h-[44px] text-xs font-extrabold text-brand-700 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
-              <Languages className="h-3.5 w-3.5 text-brand-700 shrink-0" />
+              <Languages className="h-3.5 w-3.5 text-teal-600 shrink-0" />
               <span>
-                <span className={language === 'hi' ? 'text-brand-700' : 'text-slate-700'}>हिंदी</span>
-                <span className="text-slate-500 mx-0.5">/</span>
-                <span className={language === 'en' ? 'text-brand-700' : 'text-slate-700'}>EN</span>
+                <span className={language === 'hi' ? 'text-teal-700' : 'text-slate-600'}>हिंदी</span>
+                <span className="text-slate-400 mx-0.5">/</span>
+                <span className={language === 'en' ? 'text-teal-700' : 'text-slate-600'}>EN</span>
               </span>
             </button>
 
@@ -295,9 +295,9 @@ export default function Header() {
                 type="button"
                 onClick={() => setCityOpen((o) => !o)}
                 aria-label="Select city or locality"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-slate-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[170px] lg:max-w-[195px] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-brand-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[170px] lg:max-w-[195px] cursor-pointer"
               >
-                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-700 shrink-0" />
+                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-accent-600 shrink-0" />
                 {city === 'Deoria (All Areas)' ? (
                   <>
                     <span className="sm:hidden truncate">Deoria</span>
@@ -666,7 +666,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => openAuth('customer')}
-                  className="hidden sm:inline-flex btn-primary px-4 py-2 min-h-[44px] text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="hidden sm:inline-flex btn-navy px-4 py-2 min-h-[44px] text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <LogIn className="h-3.5 w-3.5 shrink-0" />
                   <span>{t.loginSignUp}</span>
@@ -678,7 +678,7 @@ export default function Header() {
                   onClick={() => setUserMenuOpen((o) => !o)}
                   aria-label={language === 'hi' ? 'अकाउंट और भाषा मेनू' : 'Account and language menu'}
                   aria-expanded={userMenuOpen}
-                  className="inline-flex sm:hidden items-center gap-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-2 min-h-[44px] text-[11px] font-bold shadow-soft active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+                  className="inline-flex sm:hidden items-center gap-1 rounded-xl bg-brand-700 hover:bg-brand-800 text-white px-2.5 py-2 min-h-[44px] text-[11px] font-bold shadow-soft active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <User className="h-3.5 w-3.5 shrink-0" />
                   <span>{language === 'hi' ? 'अकाउंट' : 'Account'}</span>

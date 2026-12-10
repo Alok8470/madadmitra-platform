@@ -10,7 +10,7 @@ export const SERVICES: Service[] = [
     description: 'Fresh North & South Indian meals, customized rotis, breakfast & tiffins',
     icon: ChefHat,
     startingPrice: 250,
-    accent: 'from-orange-500 to-amber-600',
+    accent: 'from-accent-500 to-accent-600',
     popularItems: ['Daily Roti & Sabzi', 'Dal Tadka & Rice', 'Breakfast Tiffins', 'Party Prep'],
   },
   {
@@ -19,7 +19,7 @@ export const SERVICES: Service[] = [
     description: 'Daily sweeping, mopping, dusting, utensil wash & kitchen degreasing',
     icon: Sparkles,
     startingPrice: 119,
-    accent: 'from-sky-500 to-blue-600',
+    accent: 'from-teal-600 to-brand-700',
     popularItems: ['Floor Scrubbing', 'Kitchen Slab Clean', 'Dusting & Cobweb', 'Bartan Wash'],
   },
   {
@@ -28,7 +28,7 @@ export const SERVICES: Service[] = [
     description: 'Wiring, MCB switches, ceiling fan, geyser & appliance fitting',
     icon: Zap,
     startingPrice: 150,
-    accent: 'from-amber-400 to-yellow-600',
+    accent: 'from-accent-400 to-accent-600',
     popularItems: ['Short Circuit Fix', 'Fan Installation', 'Inverter Wiring', 'Light Fittings'],
   },
   {
@@ -37,7 +37,7 @@ export const SERVICES: Service[] = [
     description: 'Tap leak repair, overhead tank clean, pipe blockages & bathroom fitting',
     icon: Wrench,
     startingPrice: 180,
-    accent: 'from-blue-500 to-indigo-600',
+    accent: 'from-brand-600 to-brand-800',
     popularItems: ['Tap Leakage', 'Blockage Clear', 'Motor Pump Repair', 'Toilet Fitting'],
   },
   {
@@ -46,7 +46,7 @@ export const SERVICES: Service[] = [
     description: 'Door lock fitting, hinge repair, furniture assembly & wooden polishing',
     icon: Hammer,
     startingPrice: 180,
-    accent: 'from-amber-700 to-yellow-800',
+    accent: 'from-accent-600 to-accent-700',
     popularItems: ['Door Alignment', 'Lock Fitting', 'Chair/Table Fix', 'Custom Shelf'],
   },
   {
@@ -55,7 +55,7 @@ export const SERVICES: Service[] = [
     description: 'Interior wall paint, damp proofing, whitewashing & wood polish',
     icon: Paintbrush,
     startingPrice: 200,
-    accent: 'from-rose-500 to-red-600',
+    accent: 'from-teal-500 to-teal-700',
     popularItems: ['Single Room Paint', 'Seepage Patch', 'Exterior Touchup', 'Enamel Paint'],
   },
   {
@@ -65,7 +65,7 @@ export const SERVICES: Service[] = [
     icon: Users,
     startingPrice: 400,
     combo: true,
-    accent: 'from-emerald-500 to-teal-600',
+    accent: 'from-teal-600 to-teal-800',
     popularItems: ['Morning Tea & Breakfast', 'House Mopping', 'Vessel Cleaning', 'Evening Tea'],
   },
   {
@@ -75,7 +75,7 @@ export const SERVICES: Service[] = [
     icon: UserPlus,
     startingPrice: 650,
     combo: true,
-    accent: 'from-violet-500 to-purple-600',
+    accent: 'from-brand-700 to-teal-700',
     popularItems: ['1 Cook + 1 Maid', 'Express 1-Hr Complete', 'Family Gathering Prep'],
   },
 ];

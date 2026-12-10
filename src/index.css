@@ -40,7 +40,8 @@ html, body {
     padding: 0;
     box-sizing: border-box;
     position: relative;
-    @apply bg-slate-50 text-slate-900 font-sans antialiased;
+    background-color: #f7f6f1;
+    @apply text-slate-900 font-sans antialiased;
     text-rendering: optimizeLegibility;
   }
   #root {
@@ -63,19 +64,25 @@ html, body {
     @apply inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-soft px-5 py-3 hover:shadow-card;
+    @apply btn bg-teal-600 text-white hover:bg-teal-700 shadow-soft px-5 py-3 hover:shadow-card focus-visible:ring-teal-500;
+  }
+  .btn-navy {
+    @apply btn bg-brand-700 text-white hover:bg-brand-800 shadow-soft px-5 py-3 hover:shadow-card;
   }
   .btn-accent {
-    @apply btn bg-accent-400 text-slate-950 font-bold hover:bg-accent-300 shadow-soft px-5 py-3 hover:shadow-card;
+    @apply btn bg-accent-400 text-brand-950 font-bold hover:bg-accent-300 shadow-soft px-5 py-3 hover:shadow-card;
+  }
+  .btn-teal {
+    @apply btn bg-teal-600 text-white hover:bg-teal-700 shadow-soft px-5 py-3 hover:shadow-card;
   }
   .btn-ghost {
-    @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 px-4 py-2.5;
+    @apply btn bg-white text-brand-700 border border-[#E5E2D8] hover:bg-[#FAF9F5] hover:border-[#D5D1C5] px-4 py-2.5;
   }
   .btn-outline {
     @apply btn bg-transparent text-brand-700 border border-brand-200 hover:bg-brand-50 px-4 py-2.5;
   }
   .card {
-    @apply bg-white rounded-2xl border border-slate-200/80 shadow-card transition-shadow duration-200;
+    @apply bg-white rounded-2xl border border-[#E6E3DA] shadow-card transition-shadow duration-200;
   }
   .card-hover {
     @apply card hover:shadow-elevated hover:border-slate-300 transition-all duration-200;
@@ -122,6 +129,6 @@ html, body {
   }
   /* Service card icon glow */
   .icon-glow {
-    box-shadow: 0 8px 24px -4px var(--glow-color, rgba(59,130,246,0.35));
+    box-shadow: 0 8px 24px -4px var(--glow-color, rgba(19, 60, 110, 0.28));
   }
 }

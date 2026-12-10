@@ -72,7 +72,7 @@ function Shell() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0 overflow-x-hidden w-full max-w-full">
+    <div className="min-h-screen bg-[#F7F6F1] flex flex-col justify-between pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0 overflow-x-hidden w-full max-w-full">
       {/* Floating Global Toast Alert */}
       {globalToast && (
         <div
@@ -160,14 +160,14 @@ function Shell() {
       </div>
 
       {view !== 'admin' && view !== 'admin-login' && (
-        <footer className="border-t border-slate-200 bg-white mt-12 mb-6 sm:mb-0 w-full max-w-full overflow-hidden">
+        <footer className="border-t border-[#E5E2D8] bg-[#FAF9F5] mt-12 mb-6 sm:mb-0 w-full max-w-full overflow-hidden">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 space-y-5">
             {/* Visible Deoria Customer & Partner Support Block */}
             <SupportContactCard compact />
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-center sm:text-left">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#E6E3DA] text-center sm:text-left">
               <div className="space-y-0.5">
-                <p className="font-display text-sm font-bold text-slate-900">MadadMitra • Deoria</p>
+                <p className="font-display text-sm font-bold text-brand-700">Madad<span className="text-accent-600">Mitra</span> • Deoria</p>
                 <p className="text-[11px] text-slate-600">
                   Operated by Dugdheshwar Kushwaha / Sawn Bakers • Deoria (Maa Sharda Puri Nagar, Bhatwaliya, Deoria, UP - 274001)
                 </p>

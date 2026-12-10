@@ -49,12 +49,12 @@ export function AadhaarVerifyExplainer({
       {open && (
         <span
           onClick={(e) => e.stopPropagation()}
-          className={`sm:absolute sm:left-0 z-40 block w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-emerald-200 bg-white p-3 text-[11px] font-medium text-slate-700 shadow-elevated leading-relaxed text-left animate-scale-in ${
+          className={`sm:absolute sm:left-0 z-40 block w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-teal-200 bg-white p-3 text-[11px] font-medium text-slate-700 shadow-elevated leading-relaxed text-left animate-scale-in ${
             dark ? 'mt-2 sm:mt-0 sm:bottom-full sm:mb-2' : 'mt-2 sm:top-full'
           }`}
         >
-          <span className="font-bold text-emerald-800 flex items-center gap-1.5 mb-1">
-            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span className="font-bold text-teal-800 flex items-center gap-1.5 mb-1">
+            <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" />
             <span>{isHi ? 'सहमति-आधारित KYC जांच' : 'Consent-Based KYC Checks'}</span>
           </span>
           {explainerText}

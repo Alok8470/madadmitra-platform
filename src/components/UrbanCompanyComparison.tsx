@@ -70,7 +70,7 @@ export const UrbanCompanyComparison: React.FC = () => {
             <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
             <span>{isHi ? 'सरल और पारदर्शी मॉडल' : 'Simple & Transparent'}</span>
           </span>
-          <h2 className="font-display text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
+          <h2 className="font-display text-xl sm:text-3xl font-black text-brand-700 tracking-tight leading-tight">
             {isHi ? 'मदद मित्र कैसे अलग काम करता है' : 'How MadadMitra Works Differently'}
           </h2>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-600">
@@ -100,15 +100,15 @@ export const UrbanCompanyComparison: React.FC = () => {
                 </div>
 
                 {/* MadadMitra Value */}
-                <div className="md:col-span-5 rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 flex items-start gap-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white mt-0.5">
+                <div className="md:col-span-5 rounded-xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-start gap-2">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-600 text-white mt-0.5">
                     <Check className="h-3 w-3 stroke-[3]" />
                   </span>
                   <div className="min-w-0">
-                    <span className="block text-[10px] font-black uppercase tracking-wider text-emerald-700">
+                    <span className="block text-[10px] font-black uppercase tracking-wider text-teal-700">
                       MadadMitra
                     </span>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">
+                    <p className="text-xs sm:text-sm font-bold text-brand-700 leading-snug break-words">
                       {row.madadmitra}
                     </p>
                   </div>

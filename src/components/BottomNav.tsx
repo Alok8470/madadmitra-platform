@@ -18,14 +18,14 @@ export default function BottomNav() {
   const isAdmin = currentUser?.role === 'admin';
 
   return (
-    <nav className="sm:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] touch-manipulation select-none box-border">
+    <nav className="sm:hidden fixed bottom-0 inset-x-0 z-50 bg-[#FAF9F5]/95 backdrop-blur-lg border-t border-[#E5E2D8] px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] touch-manipulation select-none box-border">
       <div className="flex items-center justify-around text-[10px] font-bold w-full max-w-md mx-auto">
         {/* Home */}
         <button
           onClick={() => setView('home')}
           className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 ${
             view === 'home' || view === 'category'
-              ? 'text-brand-700 bg-brand-50/80 font-black'
+              ? 'text-teal-700 bg-teal-50/90 font-black'
               : 'text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -38,7 +38,7 @@ export default function BottomNav() {
           onClick={() => setView('bookings')}
           className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 relative ${
             view === 'bookings'
-              ? 'text-brand-700 bg-brand-50/80 font-black'
+              ? 'text-teal-700 bg-teal-50/90 font-black'
               : 'text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -64,7 +64,7 @@ export default function BottomNav() {
           }}
           className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 min-h-[48px] rounded-xl transition-all active:scale-90 ${
             view === 'profile' || view === 'worker' || view === 'wallet'
-              ? 'text-brand-700 bg-brand-50/80 font-black'
+              ? 'text-teal-700 bg-teal-50/90 font-black'
               : 'text-slate-500 hover:text-slate-800'
           }`}
         >
