@@ -292,8 +292,8 @@ export default function Homepage() {
   return (
     <div className="w-full max-w-full overflow-x-hidden bg-[#F7F6F1] pb-6">
 
-      {/* ════════════════════════ HERO (Deep Navy-to-Teal Gradient + Logo Palette) ════════════════════════ */}
-      <section className="relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D566B] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+      {/* ════════════════════════ HERO (Deep Navy-to-Slate Gradient + Warm Amber Logo Palette) ════════════════════════ */}
+      <section className="relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
         {/* Crisp dot-grid texture */}
         <div
           className="absolute inset-0 opacity-[0.09] pointer-events-none"
@@ -302,9 +302,9 @@ export default function Homepage() {
             backgroundSize: '22px 22px',
           }}
         />
-        {/* Subtle ambient radial accents matching logo teal & warm amber */}
-        <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-[#2C6E7F]/30 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#E59A2B]/15 blur-3xl pointer-events-none" />
+        {/* Subtle ambient radial accents matching logo slate-blue & warm amber */}
+        <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-[#355C84]/35 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#F59B2B]/15 blur-3xl pointer-events-none" />
 
         <div className="relative mx-auto max-w-6xl px-4 pt-7 pb-10 sm:pt-11 sm:pb-14 w-full min-w-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
@@ -342,13 +342,13 @@ export default function Homepage() {
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                       aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
                       placeholder={isHi ? 'रसोइया, सफाईकर्मी, इलेक्ट्रीशियन खोजें...' : 'Search for cook, maid, electrician...'}
-                      className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#2C6E7F]/30 transition min-w-0"
+                      className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#24496D]/30 transition min-w-0"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleSearch}
-                    className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2C6E7F] hover:bg-[#235968] active:scale-95 text-white px-4 sm:px-5 py-3 min-h-[44px] text-sm font-bold shadow-md transition-all cursor-pointer"
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#24496D] hover:bg-[#1B3957] active:scale-95 text-white px-4 sm:px-5 py-3 min-h-[44px] text-sm font-bold shadow-md transition-all cursor-pointer"
                   >
                     <Search className="h-4 w-4 shrink-0" />
                     <span>{isHi ? 'खोजें' : 'Search'}</span>
@@ -442,7 +442,7 @@ export default function Homepage() {
 
                 <div className="rounded-2xl bg-[#FAF9F5] border border-[#EAE7DD] p-4 flex items-center justify-between gap-3 text-slate-900">
                   <div className="min-w-0">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#2C6E7F]">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#24496D]">
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>{isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-Verified Helpers'}</span>
                     </div>
@@ -878,11 +878,11 @@ export default function Homepage() {
 
       {/* ════════════════ ACTIVE & EXPANDING NEIGHBOURHOODS BANNER ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-4 w-full min-w-0">
-        <div className="rounded-3xl border border-teal-200/80 bg-gradient-to-br from-[#FAF7EE] via-white to-teal-50/70 p-5 sm:p-8 shadow-sm">
+        <div className="rounded-3xl border border-[#E5E1D6] bg-gradient-to-br from-white via-[#FAF8F2] to-accent-50/50 p-5 sm:p-8 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
-                <MapPin className="h-3 w-3 text-teal-600" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
+                <MapPin className="h-3 w-3 text-accent-600" />
                 {isHi
                   ? `सक्रिय और विस्तारशील क्षेत्र • ${cleanLocation}`
                   : `Active & Expanding Across Cities • ${cleanLocation}`}
@@ -954,10 +954,10 @@ export default function Homepage() {
 
       {/* ════════════════ JOIN AS A PARTNER (MULTI-CITY HELPERS CTA) ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="rounded-3xl bg-gradient-to-br from-brand-800 via-brand-700 to-teal-800 p-6 sm:p-9 text-white shadow-elevated border border-brand-900/40">
+        <div className="rounded-3xl bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] p-6 sm:p-9 text-white shadow-elevated border border-brand-900/40">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-400/20 border border-teal-300/35 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-teal-100">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59B2B]/20 border border-[#F59B2B]/40 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FFD18A]">
                 <Briefcase className="h-3.5 w-3.5" />
                 {isHi ? 'पार्टनर प्रोग्राम' : 'Partner Program'}
               </span>

@@ -144,8 +144,24 @@ for (const route of ROUTE_SNAPSHOTS) {
 
   const sharedFooterContext = `MadadMitra operates transparently across Deoria, Uttar Pradesh (Raghav Nagar, Civil Lines, Bhatwaliya, Kasia Road, Subhash Chowk, Malviya Road, CC Road, Garulpar, Uma Nagar, Station Road, Saket Nagar, Deoria Khas, Ramnath Deoria, and New Colony) under the registered entity Dugdheshwar Kushwaha / Sawn Bakers, Maa Sharda Puri Nagar, Bhatwaliya, Deoria, UP - 274001. Every booking supports consent-based Aadhaar KYC verification, fixed upfront rate cards from ₹119, tiered booking fees from ₹29, two-step Start/End OTP security, 48-hour re-work assistance, and 0% commission direct Cash or UPI payment to helpers. Contact the Deoria Help Desk daily from 8:00 AM to 8:00 PM IST at +91 7905418332 or support@madadmitra.work.`;
 
-  const staticMain = `
-      <main style="max-width: 760px; margin: 2rem auto; padding: 1.5rem; font-family: system-ui, -apple-system, sans-serif; color: #0f172a; line-height: 1.65;">
+  const bootShell = `
+      <div class="mm-boot-shell" aria-hidden="true">
+        <div class="mm-boot-header">
+          <div class="mm-boot-header-inner">
+            <span class="mm-boot-brand">
+              <img src="/madadmitra-logo.png" alt="" width="36" height="36" style="width:36px;height:36px;object-fit:contain;" />
+              <span>Madad<span style="color:#c76d0f;">Mitra</span></span>
+            </span>
+          </div>
+        </div>
+        <div class="mm-boot-body" style="margin-top:2rem;">
+          <div class="mm-boot-card" style="height:160px;margin-bottom:1rem;"></div>
+          <div class="mm-boot-card" style="height:110px;"></div>
+        </div>
+      </div>`;
+
+  const staticMain = `${bootShell}
+      <main class="mm-seo-fallback" style="max-width: 760px; margin: 2rem auto; padding: 1.5rem; font-family: system-ui, -apple-system, sans-serif; color: #0f172a; line-height: 1.65;">
         <h1>${escapeHtml(route.h1)}</h1>
         <h2>${escapeHtml(route.h2)}</h2>
         ${route.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n        ')}
@@ -161,7 +177,10 @@ for (const route of ROUTE_SNAPSHOTS) {
         </p>
       </main>`;
 
-  html = html.replace(/<div id="root">[\s\S]*?<\/div>/, `<div id="root">${staticMain}\n    </div>`);
+  html = html.replace(
+    /<!--MM_ROOT_START-->[\s\S]*?<!--MM_ROOT_END-->/,
+    `<!--MM_ROOT_START-->${staticMain}<!--MM_ROOT_END-->`
+  );
 
   fs.writeFileSync(path.join(distDir, route.file), html, 'utf8');
 }

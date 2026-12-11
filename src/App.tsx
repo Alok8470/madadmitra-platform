@@ -29,13 +29,13 @@ import { SupportContactCard } from './components/AadhaarVerifyExplainer';
 function RouteSkeleton() {
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10 space-y-6 animate-pulse">
-      <div className="h-44 rounded-3xl bg-slate-200/80" />
+      <div className="h-44 rounded-3xl bg-[#E9E6DC]" />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="h-28 rounded-2xl bg-slate-200/80" />
-        <div className="h-28 rounded-2xl bg-slate-200/80" />
-        <div className="h-28 rounded-2xl bg-slate-200/80" />
+        <div className="h-28 rounded-2xl bg-[#E9E6DC]" />
+        <div className="h-28 rounded-2xl bg-[#E9E6DC]" />
+        <div className="h-28 rounded-2xl bg-[#E9E6DC]" />
       </div>
-      <div className="h-64 rounded-2xl bg-slate-200/80" />
+      <div className="h-64 rounded-2xl bg-[#E9E6DC]" />
     </div>
   );
 }
