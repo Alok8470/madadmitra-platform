@@ -72,7 +72,7 @@ function Shell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F1] flex flex-col justify-between pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0 overflow-x-hidden w-full max-w-full">
+    <div className="min-h-screen bg-[#F7F6F1] flex flex-col justify-between pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0 overflow-x-hidden w-full max-w-full">
       {/* Floating Global Toast Alert */}
       {globalToast && (
         <div

@@ -161,10 +161,6 @@ export default function Header() {
     return 'User';
   }, [currentUser]);
 
-  const userFirstName = useMemo(() => {
-    return userDisplayName.split(' ')[0] || userDisplayName;
-  }, [userDisplayName]);
-
   const userInitial = useMemo(() => {
     return userDisplayName.charAt(0).toUpperCase() || 'U';
   }, [userDisplayName]);
@@ -274,12 +270,12 @@ export default function Header() {
 
           {/* Right cluster */}
           <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink">
-            {/* Language Switcher Pill (Desktop/Tablet top bar; moved to menu on mobile) */}
+            {/* Language Switcher Pill (Desktop top bar; moved to menu on mobile < 768px) */}
             <button
               type="button"
               onClick={toggleLanguage}
               title="Toggle हिंदी / EN"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-3 py-2 min-h-[44px] text-xs font-extrabold text-brand-700 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-3 py-2 min-h-[44px] text-xs font-extrabold text-brand-700 transition-all active:scale-95 shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
             >
               <Languages className="h-3.5 w-3.5 text-teal-600 shrink-0" />
               <span>
@@ -295,13 +291,13 @@ export default function Header() {
                 type="button"
                 onClick={() => setCityOpen((o) => !o)}
                 aria-label="Select city or locality"
-                className="inline-flex items-center gap-1 rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-2.5 sm:px-3 py-2 min-h-[44px] text-[11px] sm:text-xs font-semibold text-brand-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[125px] xs:max-w-[145px] sm:max-w-[170px] lg:max-w-[195px] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full md:rounded-xl border border-[#E5E2D8] bg-white hover:bg-[#F7F6F1] px-2.5 md:px-3 py-1.5 md:py-2 min-h-[40px] md:min-h-[44px] text-[11px] md:text-xs font-semibold text-brand-700 transition-all active:scale-95 shadow-xs min-w-0 max-w-[135px] sm:max-w-[165px] lg:max-w-[195px] cursor-pointer"
               >
-                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-accent-600 shrink-0" />
+                <MapPin className="h-3 w-3 md:h-3.5 md:w-3.5 text-accent-600 shrink-0" />
                 {city === 'Deoria (All Areas)' ? (
                   <>
-                    <span className="sm:hidden truncate">Deoria</span>
-                    <span className="hidden sm:inline truncate">Deoria (All Areas)</span>
+                    <span className="md:hidden truncate">Deoria</span>
+                    <span className="hidden md:inline truncate">Deoria (All Areas)</span>
                   </>
                 ) : (
                   <span className="truncate">{city.replace(' (Coming Soon)', '')}</span>
@@ -501,25 +497,26 @@ export default function Header() {
             {currentUser ? (
               <div ref={userRef} className="relative shrink-0">
                 <button
+                  type="button"
                   onClick={() => setUserMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2.5 sm:px-3 py-1.5 min-h-[44px] text-[11px] sm:text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs cursor-pointer"
+                  aria-label={userDisplayName}
+                  className="inline-flex items-center justify-center md:justify-start gap-1.5 h-10 w-10 md:h-auto md:w-auto rounded-full md:rounded-xl border border-brand-200 bg-brand-50 p-0 md:px-3 md:py-1.5 md:min-h-[44px] text-xs font-bold text-brand-700 hover:bg-brand-100 transition-colors shrink-0 active:scale-95 shadow-xs cursor-pointer"
                 >
                   {currentUser.avatarUrl ? (
                     <img
                       src={currentUser.avatarUrl}
                       alt={userDisplayName}
-                      className="h-5 w-5 sm:h-6 sm:w-6 rounded-full object-cover border border-brand-300 shrink-0"
+                      className="h-7 w-7 md:h-6 md:w-6 rounded-full object-cover border border-brand-300 shrink-0"
                     />
                   ) : (
-                    <span className="h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-brand-200 text-brand-800 font-bold flex items-center justify-center text-[10px] sm:text-xs shrink-0">
+                    <span className="h-7 w-7 md:h-6 md:w-6 rounded-full bg-brand-200 text-brand-800 font-bold flex items-center justify-center text-xs shrink-0">
                       {userInitial}
                     </span>
                   )}
-                  <span className="max-w-[75px] xs:max-w-[95px] sm:max-w-[150px] truncate">
-                    <span className="sm:hidden">{userFirstName}</span>
-                    <span className="hidden sm:inline">{userDisplayName}</span>
+                  <span className="hidden md:inline max-w-[150px] truncate">
+                    {userDisplayName}
                   </span>
-                  <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-brand-500" />
+                  <ChevronDown className="hidden md:block h-3 w-3 shrink-0 text-brand-500" />
                 </button>
 
                 {userMenuOpen && (
@@ -662,35 +659,29 @@ export default function Header() {
               </div>
             ) : (
               <div ref={userRef} className="relative shrink-0">
-                {/* Desktop / Tablet Direct Login Button */}
+                {/* Desktop Direct Login Button */}
                 <button
                   type="button"
                   onClick={() => openAuth('customer')}
-                  className="hidden sm:inline-flex btn-navy px-4 py-2 min-h-[44px] text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="hidden md:inline-flex btn-navy px-4 py-2 min-h-[44px] text-xs font-bold shadow-soft rounded-xl active:scale-95 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <LogIn className="h-3.5 w-3.5 shrink-0" />
                   <span>{t.loginSignUp}</span>
                 </button>
 
-                {/* Mobile Compact Account / Menu Action */}
+                {/* Mobile Compact Circular Profile / Menu Action (< 768px) */}
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen((o) => !o)}
                   aria-label={language === 'hi' ? 'अकाउंट और भाषा मेनू' : 'Account and language menu'}
                   aria-expanded={userMenuOpen}
-                  className="inline-flex sm:hidden items-center gap-1 rounded-xl bg-brand-700 hover:bg-brand-800 text-white px-2.5 py-2 min-h-[44px] text-[11px] font-bold shadow-soft active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+                  className="inline-flex md:hidden items-center justify-center h-10 w-10 rounded-full bg-brand-700 hover:bg-brand-800 text-white shadow-soft active:scale-95 shrink-0 cursor-pointer"
                 >
-                  <User className="h-3.5 w-3.5 shrink-0" />
-                  <span>{language === 'hi' ? 'अकाउंट' : 'Account'}</span>
-                  <ChevronDown
-                    className={`h-3 w-3 shrink-0 transition-transform duration-200 ${
-                      userMenuOpen ? 'rotate-180' : ''
-                    }`}
-                  />
+                  <User className="h-[18px] w-[18px] shrink-0" />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="sm:hidden absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-elevated animate-scale-in origin-top-right z-50 space-y-1">
+                  <div className="md:hidden absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-elevated animate-scale-in origin-top-right z-50 space-y-1">
                     <button
                       type="button"
                       onClick={() => {

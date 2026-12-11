@@ -18,6 +18,7 @@ import {
   Briefcase,
   Lock,
   Headphones,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -292,8 +293,71 @@ export default function Homepage() {
   return (
     <div className="w-full max-w-full overflow-x-hidden bg-[#F7F6F1] pb-6">
 
-      {/* ════════════════════════ HERO (Deep Navy-to-Slate Gradient + Warm Amber Logo Palette) ════════════════════════ */}
-      <section className="relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+      {/* ════════════════════════ MOBILE APP-FIRST TOP STRIP & SEARCH (< 768px) ════════════════════════ */}
+      <section className="md:hidden relative w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white px-3.5 pt-2.5 pb-3.5 rounded-b-3xl shadow-sm overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-[0.08] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',
+            backgroundSize: '18px 18px',
+          }}
+        />
+        <div className="relative space-y-2.5 min-w-0">
+          {/* Compact availability strip + Priority quick badge */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-white min-w-0 truncate">
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  areaAvailability.isAvailable ? 'bg-teal-300 animate-pulse' : 'bg-[#E59A2B]'
+                }`}
+              />
+              <span className="truncate">{availText}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSosModal(true)}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#E59A2B] hover:bg-[#EDA942] active:scale-95 text-[#0B2545] px-2.5 py-1 text-[10px] font-extrabold shadow-xs cursor-pointer whitespace-nowrap"
+            >
+              <Zap className="h-3 w-3 shrink-0" />
+              <span>{isHi ? 'प्रायोरिटी' : 'Priority'}</span>
+            </button>
+          </div>
+
+          {/* Clean full-width rounded search bar (no bulky button inside so placeholder never truncates) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearch();
+            }}
+            className="relative flex items-center rounded-xl bg-white shadow-md ring-1 ring-white/20"
+          >
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
+              placeholder={isHi ? 'मेड, सफाई, कुक खोजें...' : 'Search for maid, cleaning, cook...'}
+              className="w-full rounded-xl bg-transparent py-2.5 pl-10 pr-9 text-[13px] font-medium text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#E59A2B]/50 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={isHi ? 'खोज साफ़ करें' : 'Clear search'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </form>
+        </div>
+      </section>
+
+      {/* ════════════════════════ DESKTOP HERO (>= 768px, Deep Navy-to-Slate Gradient) ════════════════════════ */}
+      <section className="hidden md:block relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
         {/* Crisp dot-grid texture */}
         <div
           className="absolute inset-0 opacity-[0.09] pointer-events-none"
@@ -472,264 +536,358 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ SINGLE LAUNCH OFFER CARD (MADADDO) ════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0">
-        <div className="rounded-2xl bg-white border border-brand-200/90 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700 border border-accent-200/80">
-              <Tag className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-700">
-                <Sparkles className="h-3 w-3 shrink-0" />
-                <span>{isHi ? 'लॉन्च ऑफ़र' : 'Launch Offer'}</span>
+      <div className="flex flex-col">
+        {/* ════════════════ SINGLE LAUNCH OFFER CARD (MADADDO) ════════════════ */}
+        <section className="order-1 mx-auto max-w-6xl px-3.5 md:px-4 mt-2.5 md:mt-5 w-full min-w-0">
+          {/* Mobile Compact Single-Card Promo Banner (< 768px) */}
+          <div className="flex md:hidden items-center justify-between gap-2.5 rounded-xl bg-white border border-brand-200/90 shadow-2xs px-3 py-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-50 text-accent-700 border border-accent-200/80">
+                <Tag className="h-3.5 w-3.5" />
               </div>
-              <h2 className="font-display text-sm sm:text-base font-extrabold text-slate-950 mt-1 leading-snug">
-                {isHi
-                  ? 'पहली बुकिंग पर ₹0 बुकिंग शुल्क — कोड MADADDO'
-                  : '₹0 Booking Fee on Your First Booking'}
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                {isHi
-                  ? 'चेकआउट के समय प्रोमो कोड MADADDO लागू करें (प्रति अकाउंट एक बार)।'
-                  : 'Apply promo code MADADDO at checkout to waive the booking fee on your first booking (once per account).'}
+              <p className="text-[11px] font-bold text-slate-900 leading-snug">
+                {isHi ? (
+                  <>
+                    पहली बुकिंग पर ₹0 शुल्क • कोड:{' '}
+                    <span className="font-mono font-black text-brand-700">MADADDO</span>
+                  </>
+                ) : (
+                  <>
+                    ₹0 Booking Fee on First Booking • Code:{' '}
+                    <span className="font-mono font-black text-brand-700">MADADDO</span>
+                  </>
+                )}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 font-mono text-xs font-black tracking-wider text-slate-800 select-all">
-              MADADDO
-            </span>
             <button
               type="button"
               onClick={handleApplyLaunchPromo}
-              className="btn-primary px-4 py-2.5 min-h-[44px] text-xs font-bold rounded-xl shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+              className="shrink-0 rounded-lg bg-brand-700 hover:bg-brand-800 active:scale-95 text-white px-2.5 py-1.5 text-[11px] font-bold shadow-2xs cursor-pointer whitespace-nowrap"
             >
-              <span>{isHi ? 'MADADDO लागू करें' : 'Apply MADADDO'}</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              {isHi ? 'लागू करें' : 'Apply'}
             </button>
           </div>
-        </div>
-      </section>
 
-      {/* ════════════════ TRUST STATS STRIP ════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 mt-5 w-full min-w-0">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-          {trustStats.map((s) => {
-            const Icon = s.icon;
-            return (
-              <div
-                key={s.title}
-                className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-3.5 sm:p-4 flex items-center gap-3 text-left transition-shadow hover:shadow-sm"
-              >
-                <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${s.bg}`}>
-                  <Icon className={`h-5 w-5 ${s.color}`} />
-                </div>
-                <div className="min-w-0">
-                  <span className="font-display font-extrabold text-xs sm:text-sm text-slate-900 leading-snug block">
-                    {s.title}
-                  </span>
-                  <span className="text-[11px] font-medium text-slate-600 mt-0.5 leading-snug block">
-                    {s.subtitle}
-                  </span>
-                </div>
+          {/* Desktop Launch Offer Card (>= 768px) */}
+          <div className="hidden md:flex rounded-2xl bg-white border border-brand-200/90 shadow-xs p-5 flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700 border border-accent-200/80">
+                <Tag className="h-5 w-5" />
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ════════════════ UNIFORM SERVICES CATALOG GRID ════════════════ */}
-      {(() => {
-        const visibleServices = SERVICES.filter(
-          (s) => (catalogConfig.statuses[s.id] || 'coming_soon') !== 'hidden'
-        )
-          .map((s) => ({
-            ...s,
-            startingPrice: Number(catalogConfig.prices[s.id] ?? s.startingPrice),
-            isLive: dynamicLiveCategoryIds.has(s.id),
-          }))
-          .sort((a, b) => {
-            if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
-            if (a.id === 'cleaner') return -1;
-            if (b.id === 'cleaner') return 1;
-            return 0;
-          });
-
-        return (
-          <section id="services" className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
-            <div id="results" className="scroll-mt-20" />
-
-            <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
-              <div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-teal-700">
-                  <span className={`h-2 w-2 rounded-full ${areaAvailability.isAvailable ? 'bg-teal-600 animate-pulse' : 'bg-accent-500'}`} />
-                  {isHi ? `सेवाएं • ${cleanLocation}` : `Home Services • ${cleanLocation}`}
-                </span>
-                <h2 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold text-brand-700 leading-tight">
-                  {isHi ? 'अपनी ज़रूरत की सेवा चुनें' : 'Choose a Service Category'}
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-700">
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <span>{isHi ? 'लॉन्च ऑफ़र' : 'Launch Offer'}</span>
+                </div>
+                <h2 className="font-display text-base font-extrabold text-slate-950 mt-1 leading-snug">
+                  {isHi
+                    ? 'पहली बुकिंग पर ₹0 बुकिंग शुल्क — कोड MADADDO'
+                    : '₹0 Booking Fee on Your First Booking'}
                 </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  {checkingArea
-                    ? isHi
-                      ? `${cleanLocation} में उपलब्ध मददगार जांच रहे हैं...`
-                      : `Checking verified helper availability in ${cleanLocation}...`
-                    : areaAvailability.isAvailable
-                    ? isHi
-                      ? `${cleanLocation} में लाइव सेवाएं बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।`
-                      : `Book active services in ${cleanLocation} or tap Coming Soon categories for launch alerts.`
-                    : isHi
-                    ? `${cleanLocation} में जल्द सेवा शुरू हो रही है — किसी भी सेवा पर टैप करके लॉन्च अलर्ट पाएं।`
-                    : `Onboarding verified helpers in ${cleanLocation} — tap any category below to join the waitlist.`}
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  {isHi
+                    ? 'चेकआउट के समय प्रोमो कोड MADADDO लागू करें (प्रति अकाउंट एक बार)।'
+                    : 'Apply promo code MADADDO at checkout to waive the booking fee on your first booking (once per account).'}
                 </p>
               </div>
-              {filter !== 'all' && (
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setFilter('all')}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-700 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
-                  >
-                    Clear filter
-                  </button>
-                </div>
-              )}
             </div>
 
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full">
-              {visibleServices.map((s) => {
-                const Icon = s.icon;
-                const isActive = filter === s.id || selectedCategory === s.id;
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 font-mono text-xs font-black tracking-wider text-slate-800 select-all">
+                MADADDO
+              </span>
+              <button
+                type="button"
+                onClick={handleApplyLaunchPromo}
+                className="btn-primary px-4 py-2.5 min-h-[44px] text-xs font-bold rounded-xl shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+              >
+                <span>{isHi ? 'MADADDO लागू करें' : 'Apply MADADDO'}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </div>
+          </div>
+        </section>
 
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => openCategoryOrWaitlist(s.id)}
-                    className={`group h-full p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                      s.isLive
-                        ? isActive
-                          ? 'border-teal-600 ring-2 ring-teal-200 bg-teal-50/70 shadow-card'
-                          : 'border-teal-300/90 bg-white ring-1 ring-teal-500/15 hover:border-teal-500 hover:bg-teal-50/25 shadow-xs hover:shadow-card'
-                        : isActive
-                        ? 'border-accent-500 ring-2 ring-accent-200 bg-accent-50/70 shadow-card'
-                        : 'border-[#E6E3DA] bg-white hover:border-accent-300 hover:bg-accent-50/30 shadow-2xs hover:shadow-sm'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
+        {/* ════════════════ TRUST STATS STRIP ════════════════ */}
+        <section className="order-3 md:order-2 mx-auto max-w-6xl px-3.5 md:px-4 mt-4 md:mt-5 w-full min-w-0">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {trustStats.map((s) => {
+              const Icon = s.icon;
+              return (
+                <div
+                  key={s.title}
+                  className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-3.5 sm:p-4 flex items-center gap-3 text-left transition-shadow hover:shadow-sm"
+                >
+                  <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${s.bg}`}>
+                    <Icon className={`h-5 w-5 ${s.color}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-display font-extrabold text-xs sm:text-sm text-slate-900 leading-snug block">
+                      {s.title}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-600 mt-0.5 leading-snug block">
+                      {s.subtitle}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ════════════════ UNIFORM SERVICES CATALOG GRID ════════════════ */}
+        {(() => {
+          const visibleServices = SERVICES.filter(
+            (s) => (catalogConfig.statuses[s.id] || 'coming_soon') !== 'hidden'
+          )
+            .map((s) => ({
+              ...s,
+              startingPrice: Number(catalogConfig.prices[s.id] ?? s.startingPrice),
+              isLive: dynamicLiveCategoryIds.has(s.id),
+            }))
+            .sort((a, b) => {
+              if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+              if (a.id === 'cleaner') return -1;
+              if (b.id === 'cleaner') return 1;
+              return 0;
+            });
+
+          return (
+            <section id="services" className="order-2 md:order-3 mx-auto max-w-6xl px-3.5 md:px-4 mt-3 md:mt-7 w-full min-w-0">
+              <div id="results" className="scroll-mt-20" />
+
+              <div className="flex flex-wrap items-end justify-between gap-2 mb-2.5 md:mb-4">
+                <div>
+                  <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-teal-700">
+                    <span className={`h-2 w-2 rounded-full ${areaAvailability.isAvailable ? 'bg-teal-600 animate-pulse' : 'bg-accent-500'}`} />
+                    {isHi ? `सेवाएं • ${cleanLocation}` : `Home Services • ${cleanLocation}`}
+                  </span>
+                  <h2 className="md:mt-0.5 font-display text-base md:text-2xl font-extrabold text-brand-700 leading-tight">
+                    {isHi ? 'अपनी ज़रूरत की सेवा चुनें' : 'Choose a Service Category'}
+                    <span className="md:hidden ml-1.5 text-[11px] font-bold text-teal-700">
+                      • {cleanLocation}
+                    </span>
+                  </h2>
+                  <p className="hidden md:block text-xs text-slate-600 mt-0.5">
+                    {checkingArea
+                      ? isHi
+                        ? `${cleanLocation} में उपलब्ध मददगार जांच रहे हैं...`
+                        : `Checking verified helper availability in ${cleanLocation}...`
+                      : areaAvailability.isAvailable
+                      ? isHi
+                        ? `${cleanLocation} में लाइव सेवाएं बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।`
+                        : `Book active services in ${cleanLocation} or tap Coming Soon categories for launch alerts.`
+                      : isHi
+                      ? `${cleanLocation} में जल्द सेवा शुरू हो रही है — किसी भी सेवा पर टैप करके लॉन्च अलर्ट पाएं।`
+                      : `Onboarding verified helpers in ${cleanLocation} — tap any category below to join the waitlist.`}
+                  </p>
+                </div>
+                {filter !== 'all' && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setFilter('all')}
+                      className="text-xs font-bold text-rose-600 hover:text-rose-700 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                    >
+                      Clear filter
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-2.5 md:gap-4 w-full">
+                {visibleServices.map((s) => {
+                  const Icon = s.icon;
+                  const isActive = filter === s.id || selectedCategory === s.id;
+
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => openCategoryOrWaitlist(s.id)}
+                      className={`group h-full p-2.5 md:p-5 text-center md:text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                        s.isLive
+                          ? isActive
+                            ? 'border-teal-600 ring-2 ring-teal-200 bg-teal-50/70 shadow-card'
+                            : 'border-teal-300/90 bg-white ring-1 ring-teal-500/15 hover:border-teal-500 hover:bg-teal-50/25 shadow-xs hover:shadow-card'
+                          : isActive
+                          ? 'border-accent-500 ring-2 ring-accent-200 bg-accent-50/70 shadow-card'
+                          : 'border-[#E6E3DA] bg-white hover:border-accent-300 hover:bg-accent-50/30 shadow-2xs hover:shadow-sm'
+                      }`}
+                    >
+                      {/* Mobile App-First 3-Column Tile (< 768px) */}
+                      <div className="flex md:hidden flex-col items-center justify-between h-full w-full text-center">
+                        <div className="w-full flex justify-end mb-1">
+                          {s.isLive ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[9px] px-1.5 py-0.5 font-black uppercase tracking-wider">
+                              <span className="h-1 w-1 rounded-full bg-white animate-pulse" />
+                              {isHi ? 'लाइव' : 'LIVE'}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-accent-100 text-accent-800 border border-accent-200 text-[9px] px-1.5 py-0.5 font-extrabold uppercase tracking-wider">
+                              {isHi ? 'जल्द' : 'SOON'}
+                            </span>
+                          )}
+                        </div>
                         <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
                           <Icon className="h-5 w-5" />
                         </div>
-                        {s.isLive ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
-                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                            {isHi ? 'लाइव' : 'Live now'}
-                          </span>
-                        ) : (
-                          <span className="badge bg-accent-100 text-accent-800 border border-accent-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
-                            {isHi ? 'जल्द आ रहा है' : 'Coming soon'}
-                          </span>
-                        )}
+                        <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-brand-700 leading-tight line-clamp-2">
+                          {s.title}
+                        </h3>
+                        <span className={`mt-1 text-[10px] font-bold ${s.isLive ? 'text-teal-700' : 'text-accent-700'}`}>
+                          {s.isLive
+                            ? s.id === 'cleaner'
+                              ? '₹119–₹299'
+                              : `₹${s.startingPrice}+`
+                            : isHi
+                            ? 'सूचित करें'
+                            : 'Notify Me'}
+                        </span>
                       </div>
 
-                      <h3
-                        className={`mt-3 font-display text-sm sm:text-base font-extrabold text-brand-700 leading-snug break-words transition-colors ${
-                          s.isLive ? 'group-hover:text-teal-700' : 'group-hover:text-accent-700'
-                        }`}
-                      >
-                        {s.title}
-                      </h3>
-                      <p className="mt-1 text-[11px] sm:text-xs text-slate-600 line-clamp-2 min-h-[2.25rem] leading-relaxed">
-                        {s.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-[#EFECE3] flex items-center justify-between gap-2">
-                      {s.isLive ? (
-                        <>
-                          <div>
-                            <span className="text-[10px] uppercase font-bold text-slate-600 block">
-                              {s.id === 'cleaner'
-                                ? isHi
-                                  ? 'रेट-कार्ड टास्क'
-                                  : 'Rate-card tasks'
-                                : isHi
-                                ? 'शुरुआती दर'
-                                : 'From'}
-                            </span>
-                            <span className="font-extrabold text-brand-700 text-sm">
-                              {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
-                            </span>
+                      {/* Desktop Detailed Card (>= 768px) */}
+                      <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                              <Icon className="h-5 w-5" />
+                            </div>
+                            {s.isLive ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
+                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                                {isHi ? 'लाइव' : 'Live now'}
+                              </span>
+                            ) : (
+                              <span className="badge bg-accent-100 text-accent-800 border border-accent-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
+                                {isHi ? 'जल्द आ रहा है' : 'Coming soon'}
+                              </span>
+                            )}
                           </div>
-                          <span className="text-xs font-extrabold text-teal-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                            {isHi ? 'बुक करें →' : 'Book Now →'}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <div>
-                            <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                              {isHi ? 'आगामी सेवा' : 'Launching soon'}
-                            </span>
-                            <span className="font-bold text-slate-700 text-xs">
-                              {isHi ? `₹${s.startingPrice} से` : `From ₹${s.startingPrice}`}
-                            </span>
-                          </div>
-                          <span className="text-[11px] sm:text-xs font-bold text-accent-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                            <Bell className="h-3.5 w-3.5 shrink-0" />
-                            <span>{isHi ? 'सूचित करें' : 'Notify Me'}</span>
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
 
-              {/* Optional Waitlist Card only when needed to balance 4-column grid */}
-              {visibleServices.length % 4 !== 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotifyTargetService(null);
-                    setNotifyModalOpen(true);
-                  }}
-                  className="group p-4 sm:p-5 text-left flex flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
+                          <h3
+                            className={`mt-3 font-display text-base font-extrabold text-brand-700 leading-snug break-words transition-colors ${
+                              s.isLive ? 'group-hover:text-teal-700' : 'group-hover:text-accent-700'
+                            }`}
+                          >
+                            {s.title}
+                          </h3>
+                          <p className="mt-1 text-xs text-slate-600 line-clamp-2 min-h-[2.25rem] leading-relaxed">
+                            {s.description}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-[#EFECE3] flex items-center justify-between gap-2">
+                          {s.isLive ? (
+                            <>
+                              <div>
+                                <span className="text-[10px] uppercase font-bold text-slate-600 block">
+                                  {s.id === 'cleaner'
+                                    ? isHi
+                                      ? 'रेट-कार्ड टास्क'
+                                      : 'Rate-card tasks'
+                                    : isHi
+                                    ? 'शुरुआती दर'
+                                    : 'From'}
+                                </span>
+                                <span className="font-extrabold text-brand-700 text-sm">
+                                  {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
+                                </span>
+                              </div>
+                              <span className="text-xs font-extrabold text-teal-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                                {isHi ? 'बुक करें →' : 'Book Now →'}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <div>
+                                <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                                  {isHi ? 'आगामी सेवा' : 'Launching soon'}
+                                </span>
+                                <span className="font-bold text-slate-700 text-xs">
+                                  {isHi ? `₹${s.startingPrice} से` : `From ₹${s.startingPrice}`}
+                                </span>
+                              </div>
+                              <span className="text-xs font-bold text-accent-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                                <Bell className="h-3.5 w-3.5 shrink-0" />
+                                <span>{isHi ? 'सूचित करें' : 'Notify Me'}</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {/* Optional Waitlist Card to balance desktop 4-col (or mobile 3-col if unaligned) */}
+                {(visibleServices.length % 4 !== 0 || visibleServices.length % 3 !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifyTargetService(null);
+                      setNotifyModalOpen(true);
+                    }}
+                    className={`group p-2.5 md:p-5 text-center md:text-left ${
+                      visibleServices.length % 3 !== 0 ? 'flex' : 'hidden'
+                    } ${
+                      visibleServices.length % 4 !== 0 ? 'md:flex' : 'md:hidden'
+                    } flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer`}
+                  >
+                    {/* Mobile Compact Waitlist Tile (< 768px) */}
+                    <div className="flex md:hidden flex-col items-center justify-between h-full w-full text-center">
+                      <div className="w-full flex justify-end mb-1">
+                        <span className="rounded-full bg-brand-100 text-brand-800 border border-brand-200 text-[9px] px-1.5 py-0.5 font-extrabold uppercase tracking-wider">
+                          {isHi ? 'मांग' : 'ASK'}
+                        </span>
+                      </div>
                       <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
                         <Bell className="h-5 w-5" />
                       </div>
-                      <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[9px] sm:text-[10px] px-2 font-bold whitespace-nowrap">
-                        Waitlist
+                      <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">
+                        {isHi ? 'अन्य सेवा' : 'Other Service'}
+                      </h3>
+                      <span className="mt-1 text-[10px] font-bold text-brand-700">
+                        {isHi ? 'अनुरोध करें' : 'Request'}
                       </span>
                     </div>
-                    <h3 className="mt-3 font-display text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
-                      {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
-                    </h3>
-                    <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                      {isHi
-                        ? `${cleanLocation} में अपनी ज़रूरत बताएं — हम प्राथमिकता से नई सेवाएं शुरू करेंगे।`
-                        : `Tell us which category you want next in ${cleanLocation}.`}
-                    </p>
-                  </div>
-                  <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-700">
-                      {isHi ? 'शहर प्राथमिकता सूची' : `${cleanLocation} waitlist`}
-                    </span>
-                    <span className="text-[11px] sm:text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                      Request Now →
-                    </span>
-                  </div>
-                </button>
-              )}
-            </div>
-          </section>
-        );
-      })()}
+
+                    {/* Desktop Waitlist Card (>= 768px) */}
+                    <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
+                            <Bell className="h-5 w-5" />
+                          </div>
+                          <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[10px] px-2 font-bold whitespace-nowrap">
+                            Waitlist
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-display text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
+                          {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                          {isHi
+                            ? `${cleanLocation} में अपनी ज़रूरत बताएं — हम प्राथमिकता से नई सेवाएं शुरू करेंगे।`
+                            : `Tell us which category you want next in ${cleanLocation}.`}
+                        </p>
+                      </div>
+                      <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-slate-700">
+                          {isHi ? 'शहर प्राथमिकता सूची' : `${cleanLocation} waitlist`}
+                        </span>
+                        <span className="text-xs font-bold text-brand-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                          Request Now →
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })()}
+      </div>
 
       {/* ════════════════ COMING SOON LOCATION BANNER (WHEN NO ACTIVE HELPERS IN SELECTED AREA) ════════════════ */}
       {!areaAvailability.isAvailable && (
