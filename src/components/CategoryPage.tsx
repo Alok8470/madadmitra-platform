@@ -466,7 +466,7 @@ export default function CategoryPage() {
 
       {/* Premium Hero Banner */}
       <div
-        className={`rounded-3xl bg-gradient-to-br ${categoryData.accent} p-5 sm:p-10 text-white shadow-elevated relative overflow-hidden mb-6 w-full max-w-full`}
+        className={`rounded-3xl bg-gradient-to-br ${categoryData.accent} p-5 sm:p-10 text-white shadow-elevated relative overflow-hidden mb-6 w-full max-w-full flex items-center justify-between gap-6`}
       >
         <div className="absolute right-0 top-0 opacity-15 pointer-events-none overflow-hidden">
           <Icon className="w-36 h-36 sm:w-56 sm:h-56 transform translate-x-4 -translate-y-4" />
@@ -508,6 +508,20 @@ export default function CategoryPage() {
               : `${categoryData.description} Fixed rate-card tasks starting from ${activeCategoryId === 'cleaner' ? '₹119–₹299' : `₹${categoryData.startingPrice}`} • ₹29+ booking fee • 0% commission for helpers.`}
           </p>
         </div>
+
+        {categoryData.iconImage && (
+          <div className="relative z-10 hidden sm:grid h-24 w-24 md:h-28 md:w-28 place-items-center rounded-3xl bg-[#EEF2F7] border-2 border-white/60 shadow-2xl overflow-hidden shrink-0">
+            <img
+              src={categoryData.iconImage}
+              alt={categoryData.title}
+              width={181}
+              height={194}
+              loading="eager"
+              decoding="async"
+              className="h-full w-full object-contain"
+            />
+          </div>
+        )}
       </div>
 
       {/* COMING SOON AREA GATE BANNER */}

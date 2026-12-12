@@ -18,6 +18,7 @@ export interface Service {
   titleHi?: string;
   description: string;
   icon: LucideIcon;
+  iconImage?: string;
   combo?: boolean;
   startingPrice: number;
   accent: string;

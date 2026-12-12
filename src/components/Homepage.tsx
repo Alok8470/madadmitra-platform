@@ -729,9 +729,23 @@ export default function Homepage() {
                             </span>
                           )}
                         </div>
-                        <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
-                          <Icon className="h-5 w-5" />
-                        </div>
+                        {s.iconImage ? (
+                          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#EEF2F7] border border-slate-200/80 shadow-xs overflow-hidden shrink-0 group-hover:scale-105 transition-transform">
+                            <img
+                              src={s.iconImage}
+                              alt={s.title}
+                              width={181}
+                              height={194}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <div className={`grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                        )}
                         <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-brand-700 leading-tight line-clamp-2">
                           {s.title}
                         </h3>
@@ -750,9 +764,23 @@ export default function Homepage() {
                       <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
                         <div>
                           <div className="flex items-start justify-between gap-2">
-                            <div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
-                              <Icon className="h-5 w-5" />
-                            </div>
+                            {s.iconImage ? (
+                              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#EEF2F7] border border-slate-200/80 shadow-xs overflow-hidden shrink-0 group-hover:scale-105 transition-transform">
+                                <img
+                                  src={s.iconImage}
+                                  alt={s.title}
+                                  width={181}
+                                  height={194}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <div className={`grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-3 shrink-0`}>
+                                <Icon className="h-6 w-6" />
+                              </div>
+                            )}
                             {s.isLive ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
                                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
@@ -841,8 +869,8 @@ export default function Homepage() {
                           {isHi ? 'मांग' : 'ASK'}
                         </span>
                       </div>
-                      <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
-                        <Bell className="h-5 w-5" />
+                      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
+                        <Bell className="h-6 w-6" />
                       </div>
                       <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">
                         {isHi ? 'अन्य सेवा' : 'Other Service'}
@@ -856,8 +884,8 @@ export default function Homepage() {
                     <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
-                            <Bell className="h-5 w-5" />
+                          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-3 shrink-0">
+                            <Bell className="h-6 w-6" />
                           </div>
                           <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[10px] px-2 font-bold whitespace-nowrap">
                             Waitlist
