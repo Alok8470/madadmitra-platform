@@ -164,7 +164,7 @@ export default function Homepage() {
         return;
       }
       if (/(cook|chef|roti|meal|food|tiffin|breakfast|rasoi)/.test(q)) {
-        openCategoryOrWaitlist('cook');
+        openCategoryOrWaitlist('all-rounder');
         return;
       }
       if (/(electric|fan|switch|mcb|geyser|wiring|light)/.test(q)) {
@@ -281,20 +281,18 @@ export default function Homepage() {
         { text: 'फ्लोर स्क्रबिंग (झाड़ू-पोछा)', filterKey: 'cleaner' },
         { text: 'बर्तन धुलाई', filterKey: 'cleaner' },
         { text: 'रसोई सफाई', filterKey: 'cleaner' },
-        { text: 'रसोइया (जल्द आ रहा है)', filterKey: 'cook' },
       ]
     : [
         { text: 'Floor Scrubbing', filterKey: 'cleaner' },
         { text: 'Utensil Wash', filterKey: 'cleaner' },
         { text: 'Kitchen Clean', filterKey: 'cleaner' },
-        { text: 'Home Cook (Notify)', filterKey: 'cook' },
       ];
 
   return (
     <div className="w-full max-w-full overflow-x-hidden bg-[#F7F6F1] pb-24 md:pb-6">
 
-      {/* ════════════════════════ MOBILE APP-FIRST SEARCH BAR (< 768px) ════════════════════════ */}
-      <section className="md:hidden relative w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D4E6E] text-white px-4 pt-5 pb-7 rounded-b-[1.75rem] shadow-md overflow-hidden">
+      {/* ════════════════════════ MOBILE APP-FIRST HERO & AD SPACE (< 768px) ════════════════════════ */}
+      <section className="md:hidden relative w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D4E6E] text-white px-4 pt-5 pb-6 rounded-b-[2rem] shadow-md overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.08] pointer-events-none"
           style={{
@@ -302,8 +300,9 @@ export default function Homepage() {
             backgroundSize: '18px 18px',
           }}
         />
+        <div className="absolute -right-10 -bottom-10 h-40 w-40 rounded-full bg-[#E59A2B]/15 blur-2xl pointer-events-none" />
         <div className="relative min-w-0">
-          {/* Clean full-width rounded search bar with spacious navy framing */}
+          {/* Clean full-width rounded search bar with comfortable top breathing room */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -318,7 +317,7 @@ export default function Homepage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
-              placeholder={isHi ? 'मेड, सफाई, कुक खोजें...' : 'Search for maid, cleaning, cook...'}
+              placeholder={isHi ? 'मेड, सफाई, इलेक्ट्रीशियन खोजें...' : 'Search for maid, cleaning, electrician...'}
               className="w-full rounded-2xl bg-transparent py-3 pl-11 pr-9 text-[13.5px] font-medium text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#E59A2B]/50 [&::-webkit-search-cancel-button]:hidden"
             />
             {query.trim().length > 0 && (
@@ -332,11 +331,18 @@ export default function Homepage() {
               </button>
             )}
           </form>
+
+          {/* Dedicated spacious area beneath search input for promotional / featured ads */}
+          <div
+            id="mobile-hero-ad-slot"
+            aria-label="Featured space below search"
+            className="mt-3.5 min-h-[92px] w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3"
+          />
         </div>
       </section>
 
       {/* ════════════════════════ DESKTOP HERO (>= 768px, Deep Navy-to-Slate Gradient) ════════════════════════ */}
-      <section className="hidden md:block relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+      <section className="hidden md:block relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D4E6E] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
         {/* Crisp dot-grid texture */}
         <div
           className="absolute inset-0 opacity-[0.09] pointer-events-none"
@@ -349,7 +355,7 @@ export default function Homepage() {
         <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-[#355C84]/35 blur-3xl pointer-events-none" />
         <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#F59B2B]/15 blur-3xl pointer-events-none" />
 
-        <div className="relative mx-auto max-w-6xl px-4 pt-7 pb-10 sm:pt-11 sm:pb-14 w-full min-w-0">
+        <div className="relative mx-auto max-w-6xl px-4 pt-8 pb-12 sm:pt-11 sm:pb-16 w-full min-w-0">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
 
             {/* ── LEFT COLUMN: crisp white copy + search + frosted chips + CTA ── */}
@@ -384,7 +390,7 @@ export default function Homepage() {
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                       aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
-                      placeholder={isHi ? 'रसोइया, सफाईकर्मी, इलेक्ट्रीशियन खोजें...' : 'Search for cook, maid, electrician...'}
+                      placeholder={isHi ? 'सफाईकर्मी, इलेक्ट्रीशियन, प्लंबर खोजें...' : 'Search for maid, electrician, plumber...'}
                       className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#24496D]/30 transition min-w-0"
                     />
                   </div>
@@ -603,7 +609,7 @@ export default function Homepage() {
             });
 
           return (
-            <section id="services" className="order-2 md:order-3 mx-auto max-w-6xl px-3.5 md:px-4 mt-4 md:mt-7 w-full min-w-0">
+            <section id="services" className="order-2 md:order-3 mx-auto max-w-6xl px-3.5 md:px-4 mt-3.5 md:mt-6 w-full min-w-0">
               <div id="results" className="scroll-mt-20" />
 
               {filter !== 'all' && (
@@ -654,7 +660,7 @@ export default function Homepage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-3 md:grid-cols-4 gap-2 md:gap-4 w-full">
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-2 md:gap-3 w-full">
                 {visibleServices.map((s) => {
                   const Icon = s.icon;
                   const isActive = filter === s.id || selectedCategory === s.id;
@@ -664,7 +670,7 @@ export default function Homepage() {
                       key={s.id}
                       type="button"
                       onClick={() => openCategoryOrWaitlist(s.id)}
-                      className={`group h-full p-2 md:p-5 text-center md:text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                      className={`group h-full p-1.5 md:p-3.5 text-center md:text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] w-full rounded-xl md:rounded-2xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                         s.isLive
                           ? isActive
                             ? 'border-teal-600 ring-2 ring-teal-200 bg-teal-50/70 shadow-card'
@@ -674,10 +680,10 @@ export default function Homepage() {
                           : 'border-[#E6E3DA] bg-white hover:border-accent-300 hover:bg-accent-50/30 shadow-2xs hover:shadow-sm'
                       }`}
                     >
-                      {/* Mobile App-First 3-Column Tile (< 768px): pure 3D icon + title cleanly blended on card surface */}
+                      {/* Mobile Compact 3-Column Tile (< 768px) */}
                       <div className="flex md:hidden flex-col items-center justify-center h-full w-full text-center py-0.5 bg-transparent">
                         {s.iconImage ? (
-                          <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 bg-transparent">
+                          <div className="grid h-12 w-12 place-items-center p-0.5 shrink-0 bg-transparent">
                             <img
                               src={s.iconImage}
                               alt={s.title}
@@ -689,21 +695,21 @@ export default function Homepage() {
                             />
                           </div>
                         ) : (
-                          <div className={`grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
-                            <Icon className="h-5 w-5" />
+                          <div className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2 shrink-0`}>
+                            <Icon className="h-4 w-4" />
                           </div>
                         )}
-                        <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-brand-700 leading-tight line-clamp-2">
+                        <h3 className="mt-1 font-display text-[10.5px] font-extrabold text-brand-700 leading-tight line-clamp-2">
                           {s.title}
                         </h3>
                       </div>
 
-                      {/* Desktop Detailed Card (>= 768px) */}
+                      {/* Desktop Compact Detailed Card (>= 768px) */}
                       <div className="hidden md:flex flex-col justify-between h-full w-full text-left bg-transparent">
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             {s.iconImage ? (
-                              <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 bg-transparent">
+                              <div className="grid h-12 w-12 place-items-center p-0.5 shrink-0 bg-transparent">
                                 <img
                                   src={s.iconImage}
                                   alt={s.title}
@@ -715,12 +721,12 @@ export default function Homepage() {
                                 />
                               </div>
                             ) : (
-                              <div className={`grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-3 shrink-0`}>
-                                <Icon className="h-6 w-6" />
+                              <div className={`grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                                <Icon className="h-5 w-5" />
                               </div>
                             )}
                             {s.isLive ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2.5 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
                                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
                                 {isHi ? 'लाइव' : 'Live now'}
                               </span>
@@ -732,18 +738,18 @@ export default function Homepage() {
                           </div>
 
                           <h3
-                            className={`mt-3 font-display text-base font-extrabold text-brand-700 leading-snug break-words transition-colors ${
+                            className={`mt-2 font-display text-sm font-extrabold text-brand-700 leading-snug break-words transition-colors ${
                               s.isLive ? 'group-hover:text-teal-700' : 'group-hover:text-accent-700'
                             }`}
                           >
                             {s.title}
                           </h3>
-                          <p className="mt-1 text-xs text-slate-600 line-clamp-2 min-h-[2.25rem] leading-relaxed">
+                          <p className="mt-0.5 text-[11px] text-slate-600 line-clamp-2 min-h-[2rem] leading-snug">
                             {s.description}
                           </p>
                         </div>
 
-                        <div className="mt-3 pt-2.5 border-t border-[#EFECE3] flex items-center justify-between gap-2">
+                        <div className="mt-2.5 pt-2 border-t border-[#EFECE3] flex items-center justify-between gap-2">
                           {s.isLive ? (
                             <>
                               <div>
@@ -756,7 +762,7 @@ export default function Homepage() {
                                     ? 'शुरुआती दर'
                                     : 'From'}
                                 </span>
-                                <span className="font-extrabold text-brand-700 text-sm">
+                                <span className="font-extrabold text-brand-700 text-xs">
                                   {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
                                 </span>
                               </div>
@@ -794,43 +800,43 @@ export default function Homepage() {
                       setNotifyTargetService(null);
                       setNotifyModalOpen(true);
                     }}
-                    className={`group p-2 md:p-5 text-center md:text-left ${
+                    className={`group p-1.5 md:p-3.5 text-center md:text-left ${
                       visibleServices.length % 3 !== 0 ? 'flex' : 'hidden'
                     } ${
                       visibleServices.length % 4 !== 0 ? 'md:flex' : 'md:hidden'
-                    } flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer`}
+                    } flex-col justify-between transition-all duration-200 active:scale-[0.97] w-full rounded-xl md:rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/30 hover:border-brand-400 hover:bg-brand-50/60 cursor-pointer`}
                   >
                     {/* Mobile Compact Waitlist Tile (< 768px) */}
                     <div className="flex md:hidden flex-col items-center justify-center h-full w-full text-center py-0.5">
-                      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
-                        <Bell className="h-6 w-6" />
+                      <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-600 text-white shadow-soft p-2 shrink-0">
+                        <Bell className="h-5 w-5" />
                       </div>
-                      <h3 className="mt-1.5 font-display text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">
+                      <h3 className="mt-1 font-display text-[10.5px] font-extrabold text-slate-900 leading-tight line-clamp-2">
                         {isHi ? 'अन्य सेवा' : 'Other Service'}
                       </h3>
                     </div>
 
-                    {/* Desktop Waitlist Card (>= 768px) */}
+                    {/* Desktop Compact Waitlist Card (>= 768px) */}
                     <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-600 text-white shadow-soft p-3 shrink-0">
-                            <Bell className="h-6 w-6" />
+                          <div className="grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-white shadow-soft p-2.5 shrink-0">
+                            <Bell className="h-5 w-5" />
                           </div>
                           <span className="badge bg-brand-100 text-brand-800 border border-brand-200 text-[10px] px-2 font-bold whitespace-nowrap">
                             Waitlist
                           </span>
                         </div>
-                        <h3 className="mt-3 font-display text-base font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
+                        <h3 className="mt-2 font-display text-sm font-extrabold text-slate-900 group-hover:text-brand-800 leading-snug break-words">
                           {isHi ? 'कोई अन्य सेवा चाहिए?' : 'Need Another Home Service?'}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                        <p className="mt-0.5 text-[11px] text-slate-600 leading-snug">
                           {isHi
                             ? `${cleanLocation} में अपनी ज़रूरत बताएं — हम प्राथमिकता से नई सेवाएं शुरू करेंगे।`
                             : `Tell us which category you want next in ${cleanLocation}.`}
                         </p>
                       </div>
-                      <div className="mt-3 pt-2.5 border-t border-brand-100 flex items-center justify-between gap-2">
+                      <div className="mt-2.5 pt-2 border-t border-brand-100 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold text-slate-700">
                           {isHi ? 'शहर प्राथमिकता सूची' : `${cleanLocation} waitlist`}
                         </span>

@@ -11,7 +11,7 @@ interface SOSBookingModalProps {
   onClose: () => void;
 }
 
-const UPCOMING_SOS_CATEGORIES: ServiceId[] = ['cook', 'electrician', 'plumber'];
+const UPCOMING_SOS_CATEGORIES: ServiceId[] = ['electrician', 'plumber'];
 
 export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps) {
   const { workers, city, addBooking, setView, setSelectedCategory, currentUser, openAuthModal, showToast } = useApp();

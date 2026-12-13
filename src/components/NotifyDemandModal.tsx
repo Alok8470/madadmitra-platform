@@ -134,8 +134,7 @@ export default function NotifyDemandModal({
                   onChange={(e) => setSelectedService(e.target.value)}
                   className="input text-xs bg-white w-full"
                 >
-                  <option value="all">{isHi ? 'सभी सेवाएं (कुक, मेड, इलेक्ट्रीशियन...)' : 'All Services (Cook, Maid, Electrician...)'}</option>
-                  <option value="cook">{SERVICE_LABELS.cook}</option>
+                  <option value="all">{isHi ? 'सभी सेवाएं (मेड, इलेक्ट्रीशियन, प्लंबर...)' : 'All Services (Maid, Electrician, Plumber...)'}</option>
                   <option value="cleaner">{SERVICE_LABELS.cleaner}</option>
                   <option value="electrician">{SERVICE_LABELS.electrician}</option>
                   <option value="plumber">{SERVICE_LABELS.plumber}</option>

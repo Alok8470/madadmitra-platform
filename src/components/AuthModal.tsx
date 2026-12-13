@@ -83,7 +83,7 @@ export default function AuthModal({
   const [area, setArea] = useState(DEORIA_CUSTOMER_AREAS[0] || 'Raghav Nagar');
 
   // Helper-specific fields
-  const [service, setService] = useState<ServiceId>('cook');
+  const [service, setService] = useState<ServiceId>('cleaner');
   const [rate, setRate] = useState<number>(250);
   const [experienceYears, setExperienceYears] = useState<number>(3);
 
@@ -826,7 +826,6 @@ export default function AuthModal({
                       onChange={(e) => setService(e.target.value as ServiceId)}
                       className="input mt-1 text-xs bg-white"
                     >
-                      <option value="cook">Home Cook (रसोइया)</option>
                       <option value="cleaner">Cleaner (सफाईकर्मी)</option>
                       <option value="electrician">Electrician (बिजली)</option>
                       <option value="plumber">Plumber (प्लंबर)</option>

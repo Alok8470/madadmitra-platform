@@ -1,19 +1,9 @@
-import { ChefHat, Sparkles, Zap, Wrench, Users, UserPlus, Hammer, Paintbrush } from 'lucide-react';
+import { Sparkles, Zap, Wrench, Users, UserPlus, Hammer, Paintbrush } from 'lucide-react';
 import type { ServiceId, Service, Worker, Booking, Testimonial } from '../types';
 
 export { type ServiceId, type Service, type Worker, type Booking, type Testimonial };
 
 export const SERVICES: Service[] = [
-  {
-    id: 'cook',
-    title: 'Home Cook',
-    description: 'Fresh North & South Indian meals, customized rotis, breakfast & tiffins',
-    icon: ChefHat,
-    iconImage: '/icons/3d/cook.png',
-    startingPrice: 250,
-    accent: 'from-accent-500 to-accent-600',
-    popularItems: ['Daily Roti & Sabzi', 'Dal Tadka & Rice', 'Breakfast Tiffins', 'Party Prep'],
-  },
   {
     id: 'cleaner',
     title: 'House Maid & Cleaning',

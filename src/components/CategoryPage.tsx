@@ -115,7 +115,7 @@ export default function CategoryPage() {
   const cleanArea = city.replace(/\(coming soon\)/i, '').trim();
 
   const categoryData = useMemo(
-    () => SERVICES.find((s) => s.id === activeCategoryId) || SERVICES[1] || SERVICES[0],
+    () => SERVICES.find((s) => s.id === activeCategoryId) || SERVICES.find((s) => s.id === 'cleaner') || SERVICES[0],
     [activeCategoryId]
   );
 
