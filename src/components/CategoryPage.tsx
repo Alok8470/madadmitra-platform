@@ -510,7 +510,7 @@ export default function CategoryPage() {
         </div>
 
         {categoryData.iconImage && (
-          <div className="relative z-10 hidden sm:grid h-24 w-24 md:h-28 md:w-28 place-items-center rounded-3xl bg-[#EEF2F7] border-2 border-white/60 shadow-2xl overflow-hidden shrink-0">
+          <div className="relative z-10 hidden sm:grid h-24 w-24 md:h-28 md:w-28 place-items-center rounded-3xl bg-white/95 border-2 border-white/60 shadow-2xl p-2 overflow-hidden shrink-0">
             <img
               src={categoryData.iconImage}
               alt={categoryData.title}
@@ -518,7 +518,7 @@ export default function CategoryPage() {
               height={194}
               loading="eager"
               decoding="async"
-              className="h-full w-full object-contain"
+              className="h-full w-full object-contain mix-blend-multiply"
             />
           </div>
         )}
