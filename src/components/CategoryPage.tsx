@@ -518,7 +518,7 @@ export default function CategoryPage() {
               height={194}
               loading="eager"
               decoding="async"
-              className="h-full w-full object-contain mix-blend-multiply"
+              className="h-full w-full object-contain mix-blend-multiply icon-3d-blend bg-transparent"
             />
           </div>
         )}

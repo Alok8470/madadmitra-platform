@@ -129,4 +129,9 @@ html, body {
   .icon-glow {
     box-shadow: 0 8px 24px -4px var(--glow-color, rgba(19, 60, 110, 0.28));
   }
+  /* Seamless 3D service illustration blend on light card surfaces */
+  .icon-3d-blend {
+    mix-blend-mode: multiply;
+    background-color: transparent;
+  }
 }

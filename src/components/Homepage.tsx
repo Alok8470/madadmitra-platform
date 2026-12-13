@@ -294,7 +294,7 @@ export default function Homepage() {
     <div className="w-full max-w-full overflow-x-hidden bg-[#F7F6F1] pb-24 md:pb-6">
 
       {/* ════════════════════════ MOBILE APP-FIRST SEARCH BAR (< 768px) ════════════════════════ */}
-      <section className="md:hidden relative w-full bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] text-white px-3.5 py-3 rounded-b-3xl shadow-sm overflow-hidden">
+      <section className="md:hidden relative w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D4E6E] text-white px-4 pt-5 pb-7 rounded-b-[1.75rem] shadow-md overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.08] pointer-events-none"
           style={{
@@ -303,15 +303,15 @@ export default function Homepage() {
           }}
         />
         <div className="relative min-w-0">
-          {/* Clean full-width rounded search bar */}
+          {/* Clean full-width rounded search bar with spacious navy framing */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSearch();
             }}
-            className="relative flex items-center rounded-xl bg-white shadow-md ring-1 ring-white/20"
+            className="relative flex items-center rounded-2xl bg-white shadow-lg ring-1 ring-white/25"
           >
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               enterKeyHint="search"
@@ -319,7 +319,7 @@ export default function Homepage() {
               onChange={(e) => setQuery(e.target.value)}
               aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
               placeholder={isHi ? 'मेड, सफाई, कुक खोजें...' : 'Search for maid, cleaning, cook...'}
-              className="w-full rounded-xl bg-transparent py-2.5 pl-10 pr-9 text-[13px] font-medium text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#E59A2B]/50 [&::-webkit-search-cancel-button]:hidden"
+              className="w-full rounded-2xl bg-transparent py-3 pl-11 pr-9 text-[13.5px] font-medium text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#E59A2B]/50 [&::-webkit-search-cancel-button]:hidden"
             />
             {query.trim().length > 0 && (
               <button
@@ -603,7 +603,7 @@ export default function Homepage() {
             });
 
           return (
-            <section id="services" className="order-2 md:order-3 mx-auto max-w-6xl px-3.5 md:px-4 mt-3 md:mt-7 w-full min-w-0">
+            <section id="services" className="order-2 md:order-3 mx-auto max-w-6xl px-3.5 md:px-4 mt-4 md:mt-7 w-full min-w-0">
               <div id="results" className="scroll-mt-20" />
 
               {filter !== 'all' && (
@@ -675,9 +675,9 @@ export default function Homepage() {
                       }`}
                     >
                       {/* Mobile App-First 3-Column Tile (< 768px): pure 3D icon + title cleanly blended on card surface */}
-                      <div className="flex md:hidden flex-col items-center justify-center h-full w-full text-center py-0.5">
+                      <div className="flex md:hidden flex-col items-center justify-center h-full w-full text-center py-0.5 bg-transparent">
                         {s.iconImage ? (
-                          <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 group-hover:scale-105 transition-transform">
+                          <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 bg-transparent">
                             <img
                               src={s.iconImage}
                               alt={s.title}
@@ -685,7 +685,7 @@ export default function Homepage() {
                               height={194}
                               loading="lazy"
                               decoding="async"
-                              className="h-full w-full object-contain mix-blend-multiply"
+                              className="h-full w-full object-contain mix-blend-multiply icon-3d-blend bg-transparent group-hover:scale-105 transition-transform"
                             />
                           </div>
                         ) : (
@@ -699,11 +699,11 @@ export default function Homepage() {
                       </div>
 
                       {/* Desktop Detailed Card (>= 768px) */}
-                      <div className="hidden md:flex flex-col justify-between h-full w-full text-left">
+                      <div className="hidden md:flex flex-col justify-between h-full w-full text-left bg-transparent">
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             {s.iconImage ? (
-                              <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 group-hover:scale-105 transition-transform">
+                              <div className="grid h-16 w-16 place-items-center p-0.5 shrink-0 bg-transparent">
                                 <img
                                   src={s.iconImage}
                                   alt={s.title}
@@ -711,7 +711,7 @@ export default function Homepage() {
                                   height={194}
                                   loading="lazy"
                                   decoding="async"
-                                  className="h-full w-full object-contain mix-blend-multiply"
+                                  className="h-full w-full object-contain mix-blend-multiply icon-3d-blend bg-transparent group-hover:scale-105 transition-transform"
                                 />
                               </div>
                             ) : (
