@@ -6,7 +6,7 @@ export { type ServiceId, type Service, type Worker, type Booking, type Testimoni
 export const SERVICES: Service[] = [
   {
     id: 'cook',
-    title: 'Home Cook (Chef)',
+    title: 'Home Cook',
     description: 'Fresh North & South Indian meals, customized rotis, breakfast & tiffins',
     icon: ChefHat,
     iconImage: '/icons/3d/cook.png',
@@ -161,7 +161,7 @@ export const WORKERS: Worker[] = [];
 export const INITIAL_BOOKINGS: Booking[] = [];
 
 export const SERVICE_LABELS: Record<ServiceId, string> = {
-  cook: 'Cook (Chef)',
+  cook: 'Home Cook',
   cleaner: 'House Maid & Cleaner',
   electrician: 'Electrician',
   plumber: 'Plumber',

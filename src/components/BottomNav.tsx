@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Home, CalendarCheck, User, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -6,6 +7,63 @@ export default function BottomNav() {
   const { view, setView, bookings, currentUser, openAuthModal } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
+
+  const [visible, setVisible] = useState(true);
+  const lastScrollY = useRef(0);
+  const ticking = useRef(false);
+
+  // Always show bottom nav when switching views
+  useEffect(() => {
+    setVisible(true);
+    lastScrollY.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
+  }, [view]);
+
+  // Smooth scroll-direction auto-hide with jitter deadzone & modal safety
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    lastScrollY.current = Math.max(0, window.scrollY);
+
+    const handleScroll = () => {
+      if (ticking.current) return;
+      ticking.current = true;
+
+      window.requestAnimationFrame(() => {
+        const currentY = Math.max(0, window.scrollY);
+        const doc = document.documentElement;
+        const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
+
+        // Keep visible if modals/drawers are open, page barely scrolls, or near the top
+        const hasOpenModal =
+          document.body.style.overflow === 'hidden' ||
+          Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+
+        if (hasOpenModal || maxScroll <= 80 || currentY <= 48) {
+          setVisible(true);
+          lastScrollY.current = currentY;
+          ticking.current = false;
+          return;
+        }
+
+        const delta = currentY - lastScrollY.current;
+        const DEADZONE = 10;
+
+        if (Math.abs(delta) >= DEADZONE) {
+          if (delta > 0 && currentY > 64) {
+            setVisible(false);
+          } else if (delta < 0) {
+            setVisible(true);
+          }
+          lastScrollY.current = currentY;
+        }
+
+        ticking.current = false;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const safeBookings = Array.isArray(bookings) ? bookings : [];
   const upcomingCount = safeBookings.filter(
@@ -18,7 +76,12 @@ export default function BottomNav() {
   const isAdmin = currentUser?.role === 'admin';
 
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#FAF9F5]/95 backdrop-blur-lg border-t border-[#E5E2D8] px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] touch-manipulation select-none box-border">
+    <nav
+      aria-label="Mobile navigation"
+      className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#FAF9F5]/95 backdrop-blur-lg border-t border-[#E5E2D8] px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] touch-manipulation select-none box-border transition-[transform,opacity] duration-500 ease-in-out will-change-transform ${
+        visible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'
+      }`}
+    >
       <div className="flex items-center justify-around text-[10px] font-bold w-full max-w-md mx-auto">
         {/* Home */}
         <button
