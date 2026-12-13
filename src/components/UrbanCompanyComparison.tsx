@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   Tag,
   Wallet,
+  Minus,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -20,6 +21,7 @@ export const UrbanCompanyComparison: React.FC = () => {
     {
       id: 'transparency',
       icon: Tag,
+      iconTone: 'bg-[#0B2545]/10 text-[#0B2545] border-[#0B2545]/15',
       title: isHi ? 'पारदर्शी मूल्य निर्धारण' : 'Pricing Transparency',
       madadmitra: isHi
         ? 'काम से पहले तय अग्रिम रेट-कार्ड — कोई छिपा शुल्क नहीं।'
@@ -31,6 +33,7 @@ export const UrbanCompanyComparison: React.FC = () => {
     {
       id: 'earnings',
       icon: CircleDollarSign,
+      iconTone: 'bg-[#E59A2B]/15 text-[#9E530C] border-[#E59A2B]/30',
       title: isHi ? 'मददगार की कमाई' : 'Helper Earnings',
       madadmitra: isHi
         ? 'सेवा शुल्क का 100% हिस्सा सीधे मददगार को जाता है'
@@ -42,6 +45,7 @@ export const UrbanCompanyComparison: React.FC = () => {
     {
       id: 'payment-trust',
       icon: Wallet,
+      iconTone: 'bg-[#2C6E7F]/12 text-[#1D566B] border-[#2C6E7F]/25',
       title: isHi ? 'भुगतान व भरोसा' : 'Payment & Trust',
       madadmitra: isHi
         ? 'ऑनलाइन छोटा बुकिंग शुल्क; काम के बाद सेवा शुल्क सीधे मददगार को'
@@ -91,37 +95,42 @@ export const UrbanCompanyComparison: React.FC = () => {
               >
                 {/* Row Title */}
                 <div className="md:col-span-3 flex items-center gap-2.5">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 border border-brand-100">
-                    <Icon className="h-4 w-4" />
+                  <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${row.iconTone}`}>
+                    <Icon className="h-[18px] w-[18px]" />
                   </div>
-                  <h3 className="font-display font-extrabold text-slate-900 text-sm break-words">
+                  <h3 className="font-display font-extrabold text-[#0B2545] text-sm break-words">
                     {row.title}
                   </h3>
                 </div>
 
                 {/* MadadMitra Value */}
-                <div className="md:col-span-5 rounded-xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-start gap-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-600 text-white mt-0.5">
+                <div className="md:col-span-5 rounded-xl bg-[#2C6E7F]/[0.06] border border-[#2C6E7F]/25 px-3.5 py-2.5 flex items-start gap-2.5">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#2C6E7F] text-white mt-0.5 shadow-2xs">
                     <Check className="h-3 w-3 stroke-[3]" />
                   </span>
                   <div className="min-w-0">
-                    <span className="block text-[10px] font-black uppercase tracking-wider text-teal-700">
+                    <span className="block text-[10px] font-black uppercase tracking-wider text-[#2C6E7F]">
                       MadadMitra
                     </span>
-                    <p className="text-xs sm:text-sm font-bold text-brand-700 leading-snug break-words">
+                    <p className="text-xs sm:text-sm font-bold text-[#0B2545] leading-snug break-words">
                       {row.madadmitra}
                     </p>
                   </div>
                 </div>
 
                 {/* vs Typical Alternative */}
-                <div className="md:col-span-4 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    {isHi ? 'बनाम अन्य विकल्प' : 'vs. Usual Alternatives'}
+                <div className="md:col-span-4 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex items-start gap-2.5">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-200/90 text-slate-600 mt-0.5">
+                    <Minus className="h-3 w-3 stroke-[2.5]" />
                   </span>
-                  <p className="text-xs text-slate-700 font-medium leading-snug mt-0.5 break-words">
-                    {row.versus}
-                  </p>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                      {isHi ? 'बनाम अन्य विकल्प' : 'vs. Usual Alternatives'}
+                    </span>
+                    <p className="text-xs text-slate-700 font-medium leading-snug mt-0.5 break-words">
+                      {row.versus}
+                    </p>
+                  </div>
                 </div>
               </div>
             );

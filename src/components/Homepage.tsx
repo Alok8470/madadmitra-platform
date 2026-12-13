@@ -19,6 +19,9 @@ import {
   Lock,
   Headphones,
   X,
+  Wallet,
+  KeyRound,
+  IndianRupee,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -938,14 +941,15 @@ export default function Homepage() {
         </div>
       </section>
 
-      {/* ════════════════ HOW IT WORKS (3 STEPS) ════════════════ */}
+      {/* ════════════════ HOW IT WORKS (3 VISUAL STEPS) ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-8 shadow-sm">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 shadow-sm">
           <div className="text-center max-w-2xl mx-auto mb-6">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-brand-700 mb-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B2545]/5 border border-[#0B2545]/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#0B2545] mb-2">
+              <Sparkles className="h-3 w-3 text-[#E59A2B]" />
               {isHi ? 'आसान 3 चरण' : 'Simple 3-Step Booking'}
             </span>
-            <h2 className="font-display text-xl sm:text-2xl font-black text-slate-900">
+            <h2 className="font-display text-xl sm:text-2xl font-black text-[#0B2545]">
               {isHi ? 'मदद मित्र कैसे काम करता है' : 'How It Works'}
             </h2>
           </div>
@@ -953,44 +957,64 @@ export default function Homepage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               {
-                step: '1',
+                step: '01',
+                icon: MapPin,
+                pillBg: 'bg-[#0B2545] text-white',
+                iconWrap: 'bg-[#0B2545]/10 text-[#0B2545]',
+                topAccent: 'border-t-[#0B2545]',
                 title: isHi ? 'सेवा, शहर/कॉलोनी व लैंडमार्क चुनें' : 'Choose service, locality & landmark',
                 desc: isHi
                   ? 'ज़रूरी काम चुनें, अपना शहर या कॉलोनी चुनें और पास का लैंडमार्क दर्ज करें ताकि नज़दीकी मददगार दूरी देख सकें।'
                   : 'Pick your task from the fixed rate card, choose your city or locality, and add a landmark so nearby helpers see distance.',
               },
               {
-                step: '2',
+                step: '02',
+                icon: Wallet,
+                pillBg: 'bg-[#E59A2B] text-[#0B2545]',
+                iconWrap: 'bg-[#E59A2B]/15 text-[#9E530C]',
+                topAccent: 'border-t-[#E59A2B]',
                 title: isHi ? 'स्लॉट कन्फर्म करें; काम के बाद भुगतान' : 'Confirm slot online; pay helper after work',
                 desc: isHi
                   ? 'विज़िट पक्की करने के लिए छोटा टियर बुकिंग शुल्क (MADADDO से पहली बुकिंग पर ₹0) ऑनलाइन दें; काम पूरा होने पर सेवा शुल्क सीधे मददगार को दें।'
                   : 'Pay a small tiered booking fee online (from ₹29, or ₹0 with MADADDO) to lock your visit; pay 100% of the service charge directly to your helper after completion.',
               },
               {
-                step: '3',
+                step: '03',
+                icon: KeyRound,
+                pillBg: 'bg-[#2C6E7F] text-white',
+                iconWrap: 'bg-[#2C6E7F]/12 text-[#2C6E7F]',
+                topAccent: 'border-t-[#2C6E7F]',
                 title: isHi ? 'मददगार स्वीकार करता है और विवरण अनलॉक होते हैं' : 'Helper accepts & details unlock',
                 desc: isHi
                   ? 'आधार-सत्यापित मददगार के स्वीकार करते ही फोन नंबर, लैंडमार्क व स्टार्ट/एंड OTP अनलॉक हो जाते हैं।'
                   : 'Once an Aadhaar-verified local helper accepts, verified phone/address details and Start/End OTP security codes unlock cleanly.',
               },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 flex flex-col gap-2"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-600 text-white font-display font-black text-sm shadow-xs">
-                    {item.step}
-                  </span>
-                  <h3 className="font-display font-extrabold text-slate-900 text-sm leading-snug">
-                    {item.title}
-                  </h3>
+            ].map((item) => {
+              const StepIcon = item.icon;
+              return (
+                <div
+                  key={item.step}
+                  className={`rounded-2xl border border-slate-200/80 border-t-[3px] ${item.topAccent} bg-slate-50/50 hover:bg-white hover:shadow-xs transition-all p-4 sm:p-5 flex flex-col gap-3`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`grid h-10 w-10 place-items-center rounded-xl ${item.iconWrap}`}>
+                      <StepIcon className="h-5 w-5" />
+                    </div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-wider ${item.pillBg}`}>
+                      STEP {item.step}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="font-display font-extrabold text-[#0B2545] text-sm leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed pl-11">
-                  {item.desc}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1023,15 +1047,18 @@ export default function Homepage() {
                   ? `${cleanLocation} में मददगार ऑनबोर्ड किए जा रहे हैं। लॉन्च अलर्ट पाने के लिए Notify Me दबाएं या ऊपर हेडर से किसी अन्य सक्रिय क्षेत्र को चुनें।`
                   : `Helpers are currently onboarding in ${cleanLocation}. Tap Notify Me to get alerted when services go live here, or switch areas from the top header location selector.`}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
-                  ✓ Aadhaar-Verified Helpers
+              <div className="mt-3.5 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/90 px-3 py-1.5 shadow-2xs">
+                  <BadgeCheck className="h-3.5 w-3.5 text-[#2C6E7F] shrink-0" />
+                  <span>Aadhaar-Verified Helpers</span>
                 </span>
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
-                  ✓ Upfront Fixed Rate Cards
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/90 px-3 py-1.5 shadow-2xs">
+                  <Tag className="h-3.5 w-3.5 text-[#0B2545] shrink-0" />
+                  <span>Upfront Fixed Rate Cards</span>
                 </span>
-                <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1">
-                  ✓ 48-Hour Re-work Support
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/90 px-3 py-1.5 shadow-2xs">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#E59A2B] shrink-0" />
+                  <span>48-Hour Re-work Support</span>
                 </span>
               </div>
             </div>
@@ -1076,17 +1103,20 @@ export default function Homepage() {
 
       {/* ════════════════ JOIN AS A PARTNER (MULTI-CITY HELPERS CTA) ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
-        <div className="rounded-3xl bg-gradient-to-br from-[#0B2545] via-[#13355A] to-[#234B73] p-6 sm:p-9 text-white shadow-elevated border border-brand-900/40">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D566B] p-6 sm:p-9 text-white shadow-elevated border border-brand-900/40">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#E59A2B]/15 blur-3xl pointer-events-none" />
+          <div className="absolute -left-12 -bottom-12 h-48 w-48 rounded-full bg-[#2C6E7F]/25 blur-3xl pointer-events-none" />
+
+          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59B2B]/20 border border-[#F59B2B]/40 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FFD18A]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E59A2B]/20 border border-[#E59A2B]/40 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FFD18A]">
                 <Briefcase className="h-3.5 w-3.5" />
                 {isHi ? 'पार्टनर प्रोग्राम' : 'Partner Program'}
               </span>
               <h2 className="font-display text-xl sm:text-3xl font-black text-white mt-3 leading-tight">
                 {isHi
-                  ? 'मेड, कुक, क्लीनर और होम हेल्पर्स — 100% कमाई खुद रखें'
-                  : 'Maids, Cooks, Cleaners & Home Helpers — Keep 100% of Your Earnings'}
+                  ? 'मेड, क्लीनर और होम हेल्पर्स — 100% कमाई खुद रखें'
+                  : 'Maids, Cleaners & Home Helpers — Keep 100% of Your Earnings'}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-100 leading-relaxed">
                 {isHi
@@ -1094,28 +1124,53 @@ export default function Homepage() {
                   : 'Register from any city or locality with zero commission cuts and get verified household jobs directly to your phone.'}
               </p>
               <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-slate-100">
-                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ 0% Labor Commission</span>
-                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Direct Cash / UPI Payout</span>
-                <span className="rounded-lg bg-white/10 border border-white/15 px-3 py-1">✓ Any City &amp; Locality Onboarding</span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/15 px-3 py-1.5">
+                  <IndianRupee className="h-3.5 w-3.5 text-[#E59A2B] shrink-0" />
+                  <span>0% Labor Commission</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/15 px-3 py-1.5">
+                  <Wallet className="h-3.5 w-3.5 text-teal-300 shrink-0" />
+                  <span>Direct Cash / UPI Payout</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/15 px-3 py-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[#FFD18A] shrink-0" />
+                  <span>Any City &amp; Locality Onboarding</span>
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => setView('partner-join')}
-                className="btn bg-accent-400 hover:bg-accent-300 text-brand-950 font-black py-3.5 px-6 min-h-[44px] text-xs sm:text-sm rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
-              >
-                <Briefcase className="h-4 w-4 shrink-0" />
-                <span>{isHi ? 'पार्टनर के रूप में जुड़ें →' : 'Join as a Partner →'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAuthModal('worker', 'signup')}
-                className="btn bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold py-3 px-5 min-h-[44px] text-xs rounded-2xl inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
-              >
-                <span>{isHi ? 'त्वरित मोबाइल पंजीकरण' : 'Quick Partner Sign Up'}</span>
-              </button>
+            <div className="flex flex-col gap-3 shrink-0 lg:min-w-[250px]">
+              <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-4 py-3 flex items-center gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E59A2B] text-[#0B2545] font-display font-black text-sm shadow-xs">
+                  100%
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-white leading-tight">
+                    {isHi ? 'सीधे मददगार को भुगतान' : 'Direct Helper Take-Home'}
+                  </div>
+                  <div className="text-[11px] text-slate-200 mt-0.5">
+                    {isHi ? 'कोई मध्यस्थ कमीशन नहीं' : 'Zero platform commission cut'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setView('partner-join')}
+                  className="btn bg-accent-400 hover:bg-accent-300 text-brand-950 font-black py-3.5 px-6 min-h-[44px] text-xs sm:text-sm rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+                >
+                  <Briefcase className="h-4 w-4 shrink-0" />
+                  <span>{isHi ? 'पार्टनर के रूप में जुड़ें →' : 'Join as a Partner →'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('worker', 'signup')}
+                  className="btn bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold py-3 px-5 min-h-[44px] text-xs rounded-2xl inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <span>{isHi ? 'त्वरित मोबाइल पंजीकरण' : 'Quick Partner Sign Up'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1163,24 +1218,36 @@ export default function Homepage() {
             ].map((faq, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
-                <div key={faq.q} className="bg-white">
+                <div
+                  key={faq.q}
+                  className={`transition-colors ${isOpen ? 'bg-[#2C6E7F]/[0.03] border-l-2 border-l-[#2C6E7F]' : 'bg-white'}`}
+                >
                   <button
                     type="button"
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="w-full px-4 sm:px-6 py-4 min-h-[48px] text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="w-full px-4 sm:px-6 py-4 min-h-[48px] text-left flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors cursor-pointer"
                   >
-                    <span className="font-display font-bold text-slate-900 text-xs sm:text-sm leading-snug">
-                      {faq.q}
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[10px] font-black transition-colors ${
+                          isOpen ? 'bg-[#2C6E7F] text-white' : 'bg-[#0B2545]/8 text-[#0B2545]'
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+                      <span className="font-display font-bold text-[#0B2545] text-xs sm:text-sm leading-snug">
+                        {faq.q}
+                      </span>
                     </span>
                     {isOpen ? (
-                      <ChevronUp className="h-4 w-4 text-brand-600 shrink-0" />
+                      <ChevronUp className="h-4 w-4 text-[#2C6E7F] shrink-0" />
                     ) : (
                       <ChevronDown className="h-4 w-4 text-slate-600 shrink-0" />
                     )}
                   </button>
                   {isOpen && (
-                    <div className="px-4 sm:px-6 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <div className="px-4 sm:px-6 pb-4 pl-[3.25rem] sm:pl-[3.75rem] text-xs sm:text-sm text-slate-600 leading-relaxed">
                       {faq.a}
                     </div>
                   )}
