@@ -139,6 +139,18 @@ export interface ServiceItemSKU {
   excluded: string[];
   badge?: string;
   thumbnail?: string;
+  subCategory?: string;
+}
+
+export interface ServiceSubCategory {
+  id: string;
+  serviceId: ServiceId;
+  title: string;
+  titleHi: string;
+  subtitle: string;
+  subtitleHi: string;
+  image: string;
+  badge?: string;
 }
 
 export interface HardwarePartItem {

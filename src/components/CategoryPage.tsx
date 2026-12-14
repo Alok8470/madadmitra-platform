@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
-import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker } from '../data/mockData';
+import { SERVICES, SERVICE_SKUS, SERVICE_SUBCATEGORIES, HARDWARE_PARTS, type Worker } from '../data/mockData';
 import { isDeoriaLocation } from '../services/availabilityService';
 import { getLocalityDistanceInfo } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
@@ -39,6 +39,8 @@ export default function CategoryPage() {
     city,
     selectedCategory,
     setSelectedCategory,
+    selectedSubCategory,
+    setSelectedSubCategory,
     setView,
     setSelectedWorker,
     preferredHelper,
@@ -89,6 +91,23 @@ export default function CategoryPage() {
     return SERVICE_SKUS.filter((s) => s.serviceId === activeCategoryId);
   }, [activeCategoryId]);
 
+  const subCategories = useMemo(
+    () => SERVICE_SUBCATEGORIES[activeCategoryId] || [],
+    [activeCategoryId]
+  );
+
+  const activeSubCategory = useMemo(() => {
+    if (!selectedSubCategory || subCategories.length === 0) return null;
+    return subCategories.some((sc) => sc.id === selectedSubCategory)
+      ? selectedSubCategory
+      : null;
+  }, [selectedSubCategory, subCategories]);
+
+  const displayedSkus = useMemo(() => {
+    if (!activeSubCategory) return categorySkus;
+    return categorySkus.filter((s) => s.subCategory === activeSubCategory);
+  }, [categorySkus, activeSubCategory]);
+
   // Available Hardware Parts for this service
   const categoryParts = useMemo(() => {
     return HARDWARE_PARTS.filter((p) => p.serviceId === activeCategoryId);
@@ -97,6 +116,7 @@ export default function CategoryPage() {
   const handleSwitchCategory = (nextCatId: ServiceId) => {
     if (nextCatId === activeCategoryId) return;
     setSelectedCategory(nextCatId);
+    setSelectedSubCategory(null);
     setSelectedSkus({});
     setSelectedParts({});
     setExpandedSku(null);
@@ -620,8 +640,62 @@ export default function CategoryPage() {
             )}
           </div>
 
+          {/* Sub-Category Quick Filter Pills (e.g. All / House Maid / Cleaning) */}
+          {subCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter by sub-service">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!activeSubCategory}
+                onClick={() => setSelectedSubCategory(null)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border transition-all cursor-pointer ${
+                  !activeSubCategory
+                    ? 'bg-[#0B2545] text-white border-[#0B2545] shadow-xs'
+                    : 'bg-white text-[#0B2545] border-[#E5E2D8] hover:bg-slate-50'
+                }`}
+              >
+                <span>{isHi ? 'सभी' : 'All'}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
+                    !activeSubCategory ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {categorySkus.length}
+                </span>
+              </button>
+
+              {subCategories.map((sc) => {
+                const count = categorySkus.filter((s) => s.subCategory === sc.id).length;
+                const isSelected = activeSubCategory === sc.id;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setSelectedSubCategory(sc.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#0B2545] text-white border-[#0B2545] shadow-xs'
+                        : 'bg-white text-[#0B2545] border-[#E5E2D8] hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{isHi ? sc.titleHi : sc.title}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
+                        isSelected ? 'bg-[#E59A2B] text-[#0B2545]' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className={`grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
-            {categorySkus.map((sku) => {
+            {displayedSkus.map((sku) => {
               const adjustedSku = getAdjustedSku(sku, planFrequency);
               const qty = selectedSkus[sku.id] || 0;
               const isExpanded = expandedSku === sku.id;

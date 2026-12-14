@@ -48,6 +48,8 @@ interface AppState {
   setPreferredHelper: (w: Worker | null) => void;
   selectedCategory: string | null;
   setSelectedCategory: (c: string | null) => void;
+  selectedSubCategory: string | null;
+  setSelectedSubCategory: (sub: string | null) => void;
   workers: Worker[];
   toggleWorkerOnline: (id: string) => void;
   toggleWorkerVerified: (id: string) => void;
@@ -171,16 +173,28 @@ function getInitialCategoryFromUrl(): string | null {
   return null;
 }
 
+function getInitialSubCategoryFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const sub = params.get('sub');
+  return sub ? sub.trim().toLowerCase() : null;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState<string>('Deoria (All Areas)');
   const [view, setViewState] = useState<View>(getViewFromPathname);
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [preferredHelper, setPreferredHelper] = useState<Worker | null>(null);
   const [selectedCategory, setSelectedCategoryState] = useState<string | null>(getInitialCategoryFromUrl);
+  const [selectedSubCategory, setSelectedSubCategoryState] = useState<string | null>(getInitialSubCategoryFromUrl);
   const selectedCategoryRef = useRef<string | null>(selectedCategory);
+  const selectedSubCategoryRef = useRef<string | null>(selectedSubCategory);
   useEffect(() => {
     selectedCategoryRef.current = selectedCategory;
   }, [selectedCategory]);
+  useEffect(() => {
+    selectedSubCategoryRef.current = selectedSubCategory;
+  }, [selectedSubCategory]);
 
   const setSelectedCategory = useCallback((cat: string | null) => {
     const next = cat ? normalizeCategorySlug(cat) : null;
@@ -189,7 +203,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (typeof window !== 'undefined' && next) {
       const cleanPath = window.location.pathname.replace(/\.html$/i, '').toLowerCase();
       if (cleanPath === '/category' || cleanPath.startsWith('/category/')) {
-        const nextUrl = `/category?service=${encodeURIComponent(next)}`;
+        const sub = selectedSubCategoryRef.current;
+        const nextUrl = sub
+          ? `/category?service=${encodeURIComponent(next)}&sub=${encodeURIComponent(sub)}`
+          : `/category?service=${encodeURIComponent(next)}`;
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
+    }
+  }, []);
+
+  const setSelectedSubCategory = useCallback((sub: string | null) => {
+    const next = sub ? sub.trim().toLowerCase() : null;
+    selectedSubCategoryRef.current = next;
+    setSelectedSubCategoryState(next);
+    if (typeof window !== 'undefined') {
+      const cleanPath = window.location.pathname.replace(/\.html$/i, '').toLowerCase();
+      if (cleanPath === '/category' || cleanPath.startsWith('/category/')) {
+        const cat = normalizeCategorySlug(selectedCategoryRef.current);
+        const nextUrl = next
+          ? `/category?service=${encodeURIComponent(cat)}&sub=${encodeURIComponent(next)}`
+          : `/category?service=${encodeURIComponent(cat)}`;
         if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
           window.history.replaceState(null, '', nextUrl);
         }
@@ -300,7 +335,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const cat = normalizeCategorySlug(selectedCategoryRef.current);
         selectedCategoryRef.current = cat;
         setSelectedCategoryState(cat);
-        const nextUrl = `/category?service=${encodeURIComponent(cat)}`;
+        const sub = selectedSubCategoryRef.current;
+        const nextUrl = sub
+          ? `/category?service=${encodeURIComponent(cat)}&sub=${encodeURIComponent(sub)}`
+          : `/category?service=${encodeURIComponent(cat)}`;
         if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
           window.history.pushState(null, '', nextUrl);
         }
@@ -320,8 +358,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setViewState(nextView);
       if (nextView === 'category') {
         const nextCat = getInitialCategoryFromUrl() || 'cleaner';
+        const nextSub = getInitialSubCategoryFromUrl();
         selectedCategoryRef.current = nextCat;
+        selectedSubCategoryRef.current = nextSub;
         setSelectedCategoryState(nextCat);
+        setSelectedSubCategoryState(nextSub);
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -1181,6 +1222,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPreferredHelper,
       selectedCategory,
       setSelectedCategory,
+      selectedSubCategory,
+      setSelectedSubCategory,
       workers,
       toggleWorkerOnline,
       toggleWorkerVerified,
@@ -1225,6 +1268,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       preferredHelper,
       selectedCategory,
       setSelectedCategory,
+      selectedSubCategory,
+      setSelectedSubCategory,
       workers,
       toggleWorkerOnline,
       toggleWorkerVerified,

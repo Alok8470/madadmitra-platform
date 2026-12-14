@@ -1,7 +1,7 @@
 import { Sparkles, Zap, Wrench, Users, UserPlus, Hammer, Paintbrush } from 'lucide-react';
-import type { ServiceId, Service, Worker, Booking, Testimonial } from '../types';
+import type { ServiceId, Service, ServiceSubCategory, Worker, Booking, Testimonial } from '../types';
 
-export { type ServiceId, type Service, type Worker, type Booking, type Testimonial };
+export { type ServiceId, type Service, type ServiceSubCategory, type Worker, type Booking, type Testimonial };
 
 export const SERVICES: Service[] = [
   {
@@ -77,6 +77,90 @@ export const SERVICES: Service[] = [
     popularItems: ['1 Cook + 1 Maid', 'Express 1-Hr Complete', 'Family Gathering Prep'],
   },
 ];
+
+export const SERVICE_SUBCATEGORIES: Partial<Record<ServiceId, ServiceSubCategory[]>> = {
+  cleaner: [
+    {
+      id: 'maid',
+      serviceId: 'cleaner',
+      title: 'House Maid',
+      titleHi: 'हाउस मेड (दैनिक सहायता)',
+      subtitle: 'Daily sweeping/mopping, utensil washing & everyday household chores',
+      subtitleHi: 'दैनिक झाड़ू-पोछा, बर्तन धुलाई और रोज़मर्रा के घरेलू काम',
+      image: '/images/tasks/clean-daily.jpg',
+      badge: 'Most Popular',
+    },
+    {
+      id: 'cleaning',
+      serviceId: 'cleaner',
+      title: 'Cleaning',
+      titleHi: 'डीप क्लीनिंग',
+      subtitle: 'Kitchen slab & tile degreasing, bathroom deep stain scrubbing',
+      subtitleHi: 'रसोई चिकनाई, गैस चूल्हा और बाथरूम टाइल्स की गहन सफाई',
+      image: '/images/tasks/clean-kitchen.jpg',
+    },
+  ],
+  electrician: [
+    {
+      id: 'wiring-mcb',
+      serviceId: 'electrician',
+      title: 'Wiring, Switches & MCB',
+      titleHi: 'वायरिंग, स्विच व एमसीबी',
+      subtitle: 'Fault inspection, switch/socket fitting & inverter fuse box repair',
+      subtitleHi: 'फॉल्ट जांच, स्विच-सॉकेट बदलना और एमसीबी/इनवर्टर रिपेयर',
+      image: '/images/tasks/elec-inspect.jpg',
+    },
+    {
+      id: 'appliances',
+      serviceId: 'electrician',
+      title: 'Fans & Geyser Repair',
+      titleHi: 'पंखा व गीज़र रिपेयर',
+      subtitle: 'Ceiling fan capacitor/speed repair & geyser power socket fitting',
+      subtitleHi: 'सीलिंग फैन कैपेसिटर, स्पीड रिपेयर व गीज़र पावर कनेक्शन',
+      image: '/images/tasks/elec-fan.jpg',
+    },
+  ],
+  plumber: [
+    {
+      id: 'taps-pipes',
+      serviceId: 'plumber',
+      title: 'Taps, Sinks & Pipes',
+      titleHi: 'नल, सिंक व पाइप',
+      subtitle: 'Tap leakage fix, washer change & kitchen/washbasin blockage clearing',
+      subtitleHi: 'टपकते नल की मरम्मत और सिंक/वाशबेसिन का जाम खोलना',
+      image: '/images/tasks/plumber.jpg',
+    },
+    {
+      id: 'sanitary-tank',
+      serviceId: 'plumber',
+      title: 'Flush Tank & Water Tank',
+      titleHi: 'फ्लश व पानी की टंकी',
+      subtitle: 'Flush siphon/jet spray repair & rooftop overhead water tank deep scrub',
+      subtitleHi: 'फ्लश टैंक, जेट स्प्रे फिटिंग और छत की पानी टंकी की धुलाई',
+      image: '/images/tasks/plumb-tank.jpg',
+    },
+  ],
+  carpenter: [
+    {
+      id: 'locks',
+      serviceId: 'carpenter',
+      title: 'Door Locks & Latches',
+      titleHi: 'ताला, हैंडल व सिटकनी',
+      subtitle: 'Mortise door locks, handles, aldrops & tower bolt fitting',
+      subtitleHi: 'मुख्य दरवाज़ा या कमरे का ताला, हैंडल और सिटकनी लगाना',
+      image: '/images/tasks/carp-lock.jpg',
+    },
+    {
+      id: 'hinges-doors',
+      serviceId: 'carpenter',
+      title: 'Door Alignment & Hinges',
+      titleHi: 'दरवाज़ा व कब्ज़ा रिपेयर',
+      subtitle: 'Fix scraping doors, tight latches & loose wardrobe/cabinet hinges',
+      subtitleHi: 'जाम दरवाज़ों की रंदाई और अलमारी/दरवाज़े के कब्ज़े ठीक करना',
+      image: '/images/tasks/carpenter.jpg',
+    },
+  ],
+};
 
 // Standardized Deoria customer & helper areas
 export const DEORIA_CUSTOMER_AREAS = [
@@ -182,6 +266,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     excluded: ['Cost of replacement wires or MCB units'],
     badge: 'Most Booked',
     thumbnail: '/images/tasks/elec-inspect.jpg',
+    subCategory: 'wiring-mcb',
   },
   {
     id: 'sku_elec_switch',
@@ -195,6 +280,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Safe removal of old switch', 'Connection insulation & testing', 'Screw tight fitting'],
     excluded: ['Cost of new modular switch (available at store MRP)'],
     thumbnail: '/images/tasks/electrician.jpg',
+    subCategory: 'wiring-mcb',
   },
   {
     id: 'sku_elec_fan',
@@ -209,6 +295,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     excluded: ['Full motor re-winding'],
     badge: 'Priority Local Dispatch',
     thumbnail: '/images/tasks/elec-fan.jpg',
+    subCategory: 'appliances',
   },
   {
     id: 'sku_elec_mcb',
@@ -222,6 +309,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Load balancing check', 'Neutral-phase polarity test', 'Secure wiring terminal clamp'],
     excluded: ['New MCB hardware purchase'],
     thumbnail: '/images/tasks/elec-mcb.jpg',
+    subCategory: 'wiring-mcb',
   },
   {
     id: 'sku_elec_geyser',
@@ -235,6 +323,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Heavy 16A power socket wiring', 'Thermostat auto-cut testing', 'Earth leakage check'],
     excluded: ['Plumbing water inlet/outlet pipes'],
     thumbnail: '/images/tasks/elec-geyser.jpg',
+    subCategory: 'appliances',
   },
 
   // Plumber SKUs
@@ -251,6 +340,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     excluded: ['Cost of new designer tap if replaced'],
     badge: 'Popular',
     thumbnail: '/images/tasks/plumber.jpg',
+    subCategory: 'taps-pipes',
   },
   {
     id: 'sku_plumb_flush',
@@ -264,6 +354,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Flush siphon valve tuning', 'Angle cock connector fitting', 'Zero-leak testing'],
     excluded: ['Cost of new siphon set'],
     thumbnail: '/images/tasks/plumb-flush.jpg',
+    subCategory: 'sanitary-tank',
   },
   {
     id: 'sku_plumb_block',
@@ -278,6 +369,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     excluded: ['Underground sewer line main line excavation'],
     badge: 'Essential',
     thumbnail: '/images/tasks/plumb-block.jpg',
+    subCategory: 'taps-pipes',
   },
   {
     id: 'sku_plumb_tank',
@@ -291,6 +383,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Full sludge draining', 'Algae scrubbing with safe disinfectant', 'Refill check'],
     excluded: ['Repair of cracked plastic tank bodies'],
     thumbnail: '/images/tasks/plumb-tank.jpg',
+    subCategory: 'sanitary-tank',
   },
 
   // Cleaner SKUs
@@ -307,6 +400,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     excluded: ['Heavy furniture shifting'],
     badge: 'Daily Favorite',
     thumbnail: '/images/tasks/clean-daily.jpg',
+    subCategory: 'maid',
   },
   {
     id: 'sku_clean_kitchen',
@@ -320,6 +414,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Gas stove & burner degrease', 'Wall tiles splash wiping', 'Sink rim bleaching'],
     excluded: ['Chimney motor overhaul'],
     thumbnail: '/images/tasks/clean-kitchen.jpg',
+    subCategory: 'cleaning',
   },
   {
     id: 'sku_clean_bath',
@@ -333,6 +428,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Western/Indian pot deep scrub', 'Mirror and chrome tap shine', 'Floor drain unclog'],
     excluded: ['Exhaust fan motor rewinding'],
     thumbnail: '/images/tasks/clean-bath.jpg',
+    subCategory: 'cleaning',
   },
   {
     id: 'sku_clean_utensil',
@@ -346,6 +442,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Kadhai, pressure cooker, dishes scrub', 'Sink drying rack organization'],
     excluded: ['Party cookware for 25+ guests'],
     thumbnail: '/images/tasks/clean-utensil.jpg',
+    subCategory: 'maid',
   },
 
   // Cook SKUs
@@ -388,6 +485,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Chiseling wooden groove', 'Heavy screws fitting', 'Smooth key turn test'],
     excluded: ['Cost of lock hardware'],
     thumbnail: '/images/tasks/carp-lock.jpg',
+    subCategory: 'locks',
   },
   {
     id: 'sku_carp_hinge',
@@ -401,6 +499,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Wood planing/trimming', 'Hinge screw tightening', 'Silent swing test'],
     excluded: ['Replacement doors'],
     thumbnail: '/images/tasks/carpenter.jpg',
+    subCategory: 'hinges-doors',
   },
 
   // Painter SKUs

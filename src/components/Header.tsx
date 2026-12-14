@@ -242,7 +242,7 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 inset-x-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-xl border-b border-[#E5E2D8] shadow-xs box-border pt-[env(safe-area-inset-top,0px)]">
+    <header className="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 box-border pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto max-w-6xl px-2.5 sm:px-5 lg:px-6 w-full box-border">
         <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-4 min-w-0">
           {/* Logo */}
