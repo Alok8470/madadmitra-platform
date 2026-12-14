@@ -2,7 +2,7 @@
 // MADADMITRA HIGH-EFFICIENCY SERVICE WORKER (Tier-2/3 3G/4G Optimized)
 // ==============================================================================
 
-const CACHE_NAME = 'madadmitra-pwa-v2.16';
+const CACHE_NAME = 'madadmitra-pwa-v2.17';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

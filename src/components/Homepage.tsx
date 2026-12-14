@@ -672,23 +672,23 @@ export default function Homepage() {
                       {/* Mobile Compact 3-Column Tile (< 768px) */}
                       <div className="flex md:hidden flex-col items-center justify-center h-full w-full text-center py-0.5 bg-transparent">
                         {s.iconImage ? (
-                          <div className="grid h-12 w-12 place-items-center p-0.5 shrink-0 bg-transparent">
+                          <div className="h-14 w-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-2xs shrink-0">
                             <img
                               src={s.iconImage}
                               alt={s.title}
-                              width={181}
-                              height={194}
+                              width={360}
+                              height={360}
                               loading="lazy"
                               decoding="async"
-                              className="h-full w-full object-contain mix-blend-multiply icon-3d-blend bg-transparent group-hover:scale-105 transition-transform"
+                              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                           </div>
                         ) : (
-                          <div className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2 shrink-0`}>
-                            <Icon className="h-4 w-4" />
+                          <div className={`grid h-14 w-14 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2 shrink-0`}>
+                            <Icon className="h-5 w-5" />
                           </div>
                         )}
-                        <h3 className="mt-1 font-display text-[10.5px] font-extrabold text-brand-700 leading-tight line-clamp-2">
+                        <h3 className="mt-1.5 font-display text-[10.5px] font-extrabold text-brand-700 leading-tight line-clamp-2">
                           {s.title}
                         </h3>
                       </div>
@@ -698,19 +698,19 @@ export default function Homepage() {
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             {s.iconImage ? (
-                              <div className="grid h-12 w-12 place-items-center p-0.5 shrink-0 bg-transparent">
+                              <div className="h-14 w-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-xs shrink-0">
                                 <img
                                   src={s.iconImage}
                                   alt={s.title}
-                                  width={181}
-                                  height={194}
+                                  width={360}
+                                  height={360}
                                   loading="lazy"
                                   decoding="async"
-                                  className="h-full w-full object-contain mix-blend-multiply icon-3d-blend bg-transparent group-hover:scale-105 transition-transform"
+                                  className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
                               </div>
                             ) : (
-                              <div className={`grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
+                              <div className={`grid h-14 w-14 place-items-center rounded-xl bg-gradient-to-br ${s.accent} text-white shadow-soft p-2.5 shrink-0`}>
                                 <Icon className="h-5 w-5" />
                               </div>
                             )}
