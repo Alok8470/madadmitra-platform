@@ -10,6 +10,7 @@ import {
 interface AadhaarVerifyExplainerProps {
   isHi?: boolean;
   dark?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
@@ -19,6 +20,7 @@ interface AadhaarVerifyExplainerProps {
 export function AadhaarVerifyExplainer({
   isHi = false,
   dark = false,
+  compact = false,
   className = '',
 }: AadhaarVerifyExplainerProps) {
   const [open, setOpen] = useState(false);
@@ -36,13 +38,17 @@ export function AadhaarVerifyExplainer({
         }}
         title={explainerText}
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+        className={`inline-flex items-center gap-1 md:gap-1.5 rounded-full font-semibold transition-all cursor-pointer whitespace-nowrap ${
+          compact
+            ? 'min-h-[26px] md:min-h-[44px] px-2.5 md:px-3.5 py-0.5 md:py-2 text-[10px] md:text-xs'
+            : 'min-h-[44px] px-3.5 py-2 text-xs'
+        } ${
           dark
             ? 'text-white/95 hover:text-white bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25'
             : 'text-brand-800 hover:text-brand-950 bg-brand-50 hover:bg-brand-100 border border-brand-200'
         }`}
       >
-        <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+        <HelpCircle className="h-3 w-3 md:h-3.5 md:w-3.5 shrink-0" />
         <span>{isHi ? 'हम कैसे सत्यापित करते हैं' : 'How we verify'}</span>
       </button>
 

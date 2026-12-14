@@ -472,10 +472,10 @@ export default function CategoryPage() {
         <div className="absolute right-0 top-0 opacity-15 pointer-events-none overflow-hidden">
           <Icon className="w-28 h-28 md:w-56 md:h-56 transform translate-x-4 -translate-y-4" />
         </div>
-        <div className="relative z-10 max-w-2xl min-w-0">
-          <div className="flex items-center gap-1.5 md:gap-2 mb-2 md:mb-3 overflow-x-auto no-scrollbar flex-nowrap md:flex-wrap">
+        <div className="relative z-10 max-w-2xl w-full min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-2 md:mb-3 min-w-0">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-extrabold border whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-extrabold border whitespace-nowrap ${
                 isBookingLiveInSelectedArea
                   ? 'bg-teal-600/90 text-white border-teal-300/60'
                   : 'bg-accent-400 text-brand-950 border-accent-200'
@@ -498,14 +498,12 @@ export default function CategoryPage() {
                 </>
               )}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-md px-2.5 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-bold text-white border border-white/25 whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-md px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-bold text-white border border-white/25 whitespace-nowrap">
               <ShieldCheck className="h-3 w-3 md:h-3.5 md:w-3.5 text-emerald-300 shrink-0" />
-              <span className="md:hidden">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
+              <span className="md:hidden">{isHi ? 'आधार सत्यापित' : 'Aadhaar-verified'}</span>
               <span className="hidden md:inline">{isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-verified helpers'}</span>
             </span>
-            <span className="shrink-0">
-              <AadhaarVerifyExplainer isHi={isHi} dark />
-            </span>
+            <AadhaarVerifyExplainer isHi={isHi} dark compact />
           </div>
           <h1 className="font-display text-xl md:text-4xl font-black tracking-tight text-white leading-tight">
             {categoryData.title}
@@ -712,7 +710,7 @@ export default function CategoryPage() {
             )}
           </div>
 
-          <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
+          <div className={`grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
             {categorySkus.map((sku) => {
               const adjustedSku = getAdjustedSku(sku, planFrequency);
               const qty = selectedSkus[sku.id] || 0;
@@ -726,19 +724,19 @@ export default function CategoryPage() {
               return (
                 <div
                   key={sku.id}
-                  className={`card p-3.5 md:p-5 flex flex-col justify-between transition-all ${
+                  className={`card p-3 md:p-5 flex flex-col justify-between transition-all ${
                     qty > 0 ? 'border-brand-500 ring-2 ring-brand-200 bg-brand-50/20' : 'hover:border-slate-300'
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-2.5 md:gap-3">
                       <div className="min-w-0">
                         {adjustedSku.displayBadge && (
                           <span className="hidden md:inline-block badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1.5">
                             {adjustedSku.displayBadge}
                           </span>
                         )}
-                        <h3 className="font-display font-extrabold text-slate-950 text-[15px] md:text-base leading-snug">
+                        <h3 className="font-display font-extrabold text-slate-950 text-sm md:text-base leading-snug">
                           {isHi ? adjustedSku.titleHi : adjustedSku.title}
                         </h3>
                         <div className="flex items-center gap-2 mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 md:text-slate-600">
@@ -758,7 +756,7 @@ export default function CategoryPage() {
                           </span>
                         )}
                         <div className="flex items-baseline justify-end gap-1 md:block">
-                          <span className="font-display text-xl md:text-2xl font-black text-slate-950 leading-none">
+                          <span className="font-display text-lg md:text-2xl font-black text-slate-950 leading-none">
                             ₹{adjustedSku.displayPrice}
                           </span>
                           {compactUnit && (
@@ -771,17 +769,17 @@ export default function CategoryPage() {
                       </div>
                     </div>
 
-                    <p className="mt-1.5 md:mt-2 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-2 md:line-clamp-none">
+                    <p className="mt-1 md:mt-2 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-1 md:line-clamp-none">
                       {adjustedSku.displayDescription}
                     </p>
                   </div>
 
                   {/* Clean Action Row (What's Included + Add to Bill) */}
-                  <div className="mt-3 pt-2.5 md:mt-4 md:pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="mt-2.5 pt-2 md:mt-4 md:pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setExpandedSku(isExpanded ? null : sku.id)}
-                      className="text-xs md:text-[11px] font-bold text-brand-600 hover:text-brand-800 inline-flex items-center gap-1 py-1 cursor-pointer"
+                      className="text-[11px] font-bold text-brand-600 hover:text-brand-800 inline-flex items-center gap-1 py-1 cursor-pointer"
                     >
                       <span>{isExpanded ? 'Hide Details' : 'What is Included?'}</span>
                       {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -790,7 +788,7 @@ export default function CategoryPage() {
                     {!checkingArea && !isBookingLiveInSelectedArea ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 md:py-2.5 px-3.5 md:px-4 text-xs font-bold rounded-xl shadow-soft min-h-[40px] md:min-h-[44px] flex items-center gap-1.5 active:scale-95 shrink-0"
+                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-1.5 md:py-2.5 px-3 md:px-4 text-xs font-bold rounded-xl shadow-soft min-h-[36px] md:min-h-[44px] flex items-center gap-1.5 active:scale-95 shrink-0"
                       >
                         <Bell className="h-3.5 w-3.5" />
                         <span>Notify When Live</span>
@@ -798,7 +796,7 @@ export default function CategoryPage() {
                     ) : qty === 0 ? (
                       <button
                         onClick={() => handleAddSku(sku.id)}
-                        className="btn-primary py-2 md:py-2.5 px-4 md:px-5 text-xs font-bold rounded-xl shadow-soft min-h-[40px] active:scale-95 shrink-0"
+                        className="btn-primary py-1.5 md:py-2.5 px-3.5 md:px-5 text-xs font-bold rounded-xl shadow-soft min-h-[36px] md:min-h-[40px] active:scale-95 shrink-0"
                       >
                         + Add to Bill
                       </button>
