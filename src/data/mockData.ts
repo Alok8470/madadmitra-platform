@@ -181,7 +181,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Checking switchboard voltage', 'Tripped breaker test', 'Safety earthing verification'],
     excluded: ['Cost of replacement wires or MCB units'],
     badge: 'Most Booked',
-    thumbnail: '/images/tasks/electrician.jpg',
+    thumbnail: '/images/tasks/elec-inspect.jpg',
   },
   {
     id: 'sku_elec_switch',
@@ -208,7 +208,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Fan unmounting & motor diagnosis', 'Capacitor replacement & speed test', 'Bearing lubrication check'],
     excluded: ['Full motor re-winding'],
     badge: 'Priority Local Dispatch',
-    thumbnail: '/images/tasks/electrician.jpg',
+    thumbnail: '/images/tasks/elec-fan.jpg',
   },
   {
     id: 'sku_elec_mcb',
@@ -221,7 +221,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 45,
     included: ['Load balancing check', 'Neutral-phase polarity test', 'Secure wiring terminal clamp'],
     excluded: ['New MCB hardware purchase'],
-    thumbnail: '/images/tasks/electrician.jpg',
+    thumbnail: '/images/tasks/elec-mcb.jpg',
   },
   {
     id: 'sku_elec_geyser',
@@ -234,7 +234,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 45,
     included: ['Heavy 16A power socket wiring', 'Thermostat auto-cut testing', 'Earth leakage check'],
     excluded: ['Plumbing water inlet/outlet pipes'],
-    thumbnail: '/images/tasks/electrician.jpg',
+    thumbnail: '/images/tasks/elec-geyser.jpg',
   },
 
   // Plumber SKUs
@@ -263,7 +263,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 35,
     included: ['Flush siphon valve tuning', 'Angle cock connector fitting', 'Zero-leak testing'],
     excluded: ['Cost of new siphon set'],
-    thumbnail: '/images/tasks/plumber.jpg',
+    thumbnail: '/images/tasks/plumb-flush.jpg',
   },
   {
     id: 'sku_plumb_block',
@@ -277,7 +277,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['P-trap pipe uncoupling & deep clean', 'Snake wire debris clearance', 'Hot water flush test'],
     excluded: ['Underground sewer line main line excavation'],
     badge: 'Essential',
-    thumbnail: '/images/tasks/plumber.jpg',
+    thumbnail: '/images/tasks/plumb-block.jpg',
   },
   {
     id: 'sku_plumb_tank',
@@ -290,7 +290,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 60,
     included: ['Full sludge draining', 'Algae scrubbing with safe disinfectant', 'Refill check'],
     excluded: ['Repair of cracked plastic tank bodies'],
-    thumbnail: '/images/tasks/plumber.jpg',
+    thumbnail: '/images/tasks/plumb-tank.jpg',
   },
 
   // Cleaner SKUs
@@ -387,7 +387,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 30,
     included: ['Chiseling wooden groove', 'Heavy screws fitting', 'Smooth key turn test'],
     excluded: ['Cost of lock hardware'],
-    thumbnail: '/images/tasks/carpenter.jpg',
+    thumbnail: '/images/tasks/carp-lock.jpg',
   },
   {
     id: 'sku_carp_hinge',
@@ -431,7 +431,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Fresh 2-meal cooking', 'Full house floor mopping', 'Dishes washing & kitchen sink clean'],
     excluded: ['Laundry / Ironing (available as add-on)'],
     badge: 'Best Value',
-    thumbnail: '/images/tasks/all-rounder.jpg',
+    thumbnail: '/images/tasks/all-halfday.jpg',
   },
   {
     id: 'sku_all_fullday',
@@ -474,7 +474,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 180,
     included: ['Large batch meal preparation', 'Full deep floor scrubbing & dusting', 'Serving & utensil cleanup assistance'],
     excluded: ['Ingredients and party disposable supplies'],
-    thumbnail: '/images/tasks/tag-team.jpg',
+    thumbnail: '/images/tasks/tag-festival.jpg',
   },
 ];
 

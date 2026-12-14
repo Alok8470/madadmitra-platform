@@ -620,7 +620,7 @@ export default function CategoryPage() {
             )}
           </div>
 
-          <div className={`grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
+          <div className={`grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
             {categorySkus.map((sku) => {
               const adjustedSku = getAdjustedSku(sku, planFrequency);
               const qty = selectedSkus[sku.id] || 0;
@@ -634,14 +634,62 @@ export default function CategoryPage() {
               return (
                 <div
                   key={sku.id}
-                  className={`card p-3 md:p-5 flex flex-col justify-between transition-all ${
-                    qty > 0 ? 'border-brand-500 ring-2 ring-brand-200 bg-brand-50/20' : 'hover:border-slate-300'
+                  className={`rounded-2xl bg-white border p-4 md:p-5 flex flex-col justify-between transition-all shadow-2xs ${
+                    qty > 0 ? 'border-brand-500 ring-2 ring-brand-200 bg-brand-50/15' : 'border-slate-200/90 hover:border-slate-300'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start gap-2.5 md:gap-3.5">
+                  <div className="flex items-start justify-between gap-3.5 md:gap-4">
+                    {/* Left Info Column */}
+                    <div className="flex-1 min-w-0">
+                      {adjustedSku.displayBadge && (
+                        <span className="inline-block rounded-full bg-amber-50 border border-amber-200/80 text-amber-900 font-bold text-[10px] px-2 py-0.5 mb-1.5">
+                          {adjustedSku.displayBadge}
+                        </span>
+                      )}
+                      <h3 className="font-display font-extrabold text-slate-950 text-[15px] md:text-base leading-snug">
+                        {isHi ? adjustedSku.titleHi : adjustedSku.title}
+                      </h3>
+
+                      {/* Price + Duration on one clean row */}
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1.5">
+                        {adjustedSku.originalPrice && (
+                          <span className="text-xs text-slate-400 line-through font-semibold">
+                            ₹{adjustedSku.originalPrice}
+                          </span>
+                        )}
+                        <span className="font-display text-lg md:text-xl font-black text-slate-950 leading-none">
+                          ₹{adjustedSku.displayPrice}
+                        </span>
+                        {compactUnit && (
+                          <span className="text-xs text-slate-500 font-medium">
+                            {compactUnit}
+                          </span>
+                        )}
+                        <span className="text-slate-300 text-xs">•</span>
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-500 font-medium">
+                          <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+                          {adjustedSku.timeEstimateMins} mins
+                        </span>
+                      </div>
+
+                      <p className="mt-2 text-xs text-slate-600 leading-relaxed line-clamp-2">
+                        {adjustedSku.displayDescription}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSku(isExpanded ? null : sku.id)}
+                        className="mt-2.5 text-[11px] font-bold text-brand-700 hover:text-brand-900 inline-flex items-center gap-1 py-0.5 cursor-pointer"
+                      >
+                        <span>{isExpanded ? 'Hide details' : 'What is included?'}</span>
+                        {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+
+                    {/* Right Media + Add Stack */}
+                    <div className="shrink-0 flex flex-col items-center gap-2 w-[88px] sm:w-[96px]">
                       {adjustedSku.thumbnail && !failedThumbs[sku.id] ? (
-                        <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0 shadow-xs">
+                        <div className="relative h-[88px] w-[88px] sm:h-24 sm:w-24 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-xs">
                           <img
                             src={adjustedSku.thumbnail}
                             alt={isHi ? adjustedSku.titleHi : adjustedSku.title}
@@ -652,101 +700,45 @@ export default function CategoryPage() {
                         </div>
                       ) : (
                         <div
-                          className={`h-14 w-14 md:h-16 md:w-16 rounded-xl bg-gradient-to-br ${categoryData.accent} flex items-center justify-center text-white shrink-0 shadow-xs`}
+                          className={`h-[88px] w-[88px] sm:h-24 sm:w-24 rounded-2xl bg-gradient-to-br ${categoryData.accent} flex items-center justify-center text-white shadow-xs`}
                         >
-                          <Icon className="h-6 w-6 md:h-7 md:w-7" />
+                          <Icon className="h-8 w-8" />
                         </div>
                       )}
 
-                      <div className="flex-1 min-w-0 flex items-start justify-between gap-2 md:gap-3">
-                        <div className="min-w-0">
-                          {adjustedSku.displayBadge && (
-                            <span className="hidden md:inline-block badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1">
-                              {adjustedSku.displayBadge}
-                            </span>
-                          )}
-                          <h3 className="font-display font-extrabold text-slate-950 text-sm md:text-base leading-snug">
-                            {isHi ? adjustedSku.titleHi : adjustedSku.title}
-                          </h3>
-                          <div className="flex items-center gap-2 mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 md:text-slate-600">
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-slate-400 md:text-slate-500" />
-                              {adjustedSku.timeEstimateMins} mins
-                            </span>
-                            <span className="hidden md:inline">•</span>
-                            <span className="hidden md:inline text-emerald-700 font-semibold">{adjustedSku.guaranteeText}</span>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          {adjustedSku.originalPrice && (
-                            <span className="block text-[10px] md:text-[11px] text-slate-500 md:text-slate-600 line-through font-bold leading-none mb-0.5">
-                              ₹{adjustedSku.originalPrice}
-                            </span>
-                          )}
-                          <div className="flex items-baseline justify-end gap-1 md:block">
-                            <span className="font-display text-lg md:text-2xl font-black text-slate-950 leading-none">
-                              ₹{adjustedSku.displayPrice}
-                            </span>
-                            {compactUnit && (
-                              <span className="text-[11px] md:block md:text-[10px] text-slate-500 md:text-slate-600 font-semibold md:font-bold md:uppercase md:mt-0.5">
-                                <span className="md:hidden">{compactUnit}</span>
-                                <span className="hidden md:inline">{adjustedSku.unitSuffix}</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="mt-1.5 md:mt-2.5 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-1 md:line-clamp-none">
-                      {adjustedSku.displayDescription}
-                    </p>
-                  </div>
-
-                  {/* Clean Action Row (What's Included + Add to Bill) */}
-                  <div className="mt-2.5 pt-2 md:mt-4 md:pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedSku(isExpanded ? null : sku.id)}
-                      className="text-[11px] font-bold text-brand-600 hover:text-brand-800 inline-flex items-center gap-1 py-1 cursor-pointer"
-                    >
-                      <span>{isExpanded ? 'Hide Details' : 'What is Included?'}</span>
-                      {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-
-                    {qty === 0 ? (
-                      <button
-                        onClick={() => handleAddSku(sku.id)}
-                        className="btn-primary py-1.5 md:py-2.5 px-3.5 md:px-5 text-xs font-bold rounded-xl shadow-soft min-h-[36px] md:min-h-[40px] active:scale-95 shrink-0"
-                      >
-                        + Add to Bill
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-2 bg-brand-50 border border-brand-200 p-1 rounded-xl shrink-0">
-                        <button
-                          onClick={() => handleRemoveSku(sku.id)}
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg bg-white text-brand-700 font-bold flex items-center justify-center hover:bg-brand-100 shadow-xs active:scale-90 transition-transform"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="font-bold text-brand-900 text-sm px-2 select-none">
-                          {isSubscriptionCategory && planFrequency === 'monthly' ? '1 Pkg' : qty}
-                        </span>
+                      {qty === 0 ? (
                         <button
                           onClick={() => handleAddSku(sku.id)}
-                          disabled={
-                            (isSubscriptionCategory && planFrequency === 'monthly' && qty >= 1) ||
-                            qty >= 10
-                          }
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg bg-brand-600 text-white font-bold flex items-center justify-center hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs active:scale-90 transition-transform"
-                          aria-label="Increase quantity"
+                          className="w-full py-1.5 px-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-xs min-h-[34px] active:scale-95 transition-all cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          + Add
                         </button>
-                      </div>
-                    )}
+                      ) : (
+                        <div className="w-full flex items-center justify-between bg-brand-50 border border-brand-200 p-0.5 rounded-xl">
+                          <button
+                            onClick={() => handleRemoveSku(sku.id)}
+                            className="h-7 w-7 rounded-lg bg-white text-brand-700 font-bold flex items-center justify-center hover:bg-brand-100 shadow-2xs active:scale-90 transition-transform cursor-pointer"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="font-extrabold text-brand-900 text-xs select-none">
+                            {isSubscriptionCategory && planFrequency === 'monthly' ? '1' : qty}
+                          </span>
+                          <button
+                            onClick={() => handleAddSku(sku.id)}
+                            disabled={
+                              (isSubscriptionCategory && planFrequency === 'monthly' && qty >= 1) ||
+                              qty >= 10
+                            }
+                            className="h-7 w-7 rounded-lg bg-brand-700 text-white font-bold flex items-center justify-center hover:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs active:scale-90 transition-transform cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {isExpanded && (
