@@ -113,6 +113,7 @@ export default function CategoryPage() {
   }, [city, activeCategoryId, workers]);
 
   const cleanArea = city.replace(/\(coming soon\)/i, '').trim();
+  const mobileAreaLabel = cleanArea === 'Deoria (All Areas)' ? 'Deoria' : cleanArea;
 
   const categoryData = useMemo(
     () => SERVICES.find((s) => s.id === activeCategoryId) || SERVICES.find((s) => s.id === 'cleaner') || SERVICES[0],
@@ -406,9 +407,9 @@ export default function CategoryPage() {
   ];
 
   return (
-    <div className="pb-44 sm:pb-36 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
+    <div className="pb-24 md:pb-36 max-w-6xl mx-auto px-3 sm:px-6 py-3 md:py-6 animate-fade-in w-full max-w-full overflow-x-hidden">
       {/* Header Back & Location */}
-      <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
+      <div className="flex items-center justify-between gap-2 mb-2.5 md:mb-4 min-w-0">
         <button
           onClick={() => setView('home')}
           className="btn-ghost flex items-center gap-1.5 sm:gap-2 text-slate-600 px-2 sm:px-3 shrink-0"
@@ -432,7 +433,7 @@ export default function CategoryPage() {
       </div>
 
       {/* Category Switcher Strip (direct route friendly) */}
-      <nav aria-label="Service categories" className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-3">
+      <nav aria-label="Service categories" className="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar pb-2 md:pb-3 mb-2.5 md:mb-3">
         {SERVICES.filter((s) => (cfgStatuses[s.id] || 'coming_soon') !== 'hidden').map((s) => {
           const selected = s.id === activeCategoryId;
           const isCatLive =
@@ -466,15 +467,15 @@ export default function CategoryPage() {
 
       {/* Premium Hero Banner */}
       <div
-        className={`rounded-3xl bg-gradient-to-br ${categoryData.accent} p-5 sm:p-10 text-white shadow-elevated relative overflow-hidden mb-6 w-full max-w-full flex items-center justify-between gap-6`}
+        className={`rounded-2xl md:rounded-3xl bg-gradient-to-br ${categoryData.accent} p-4 md:p-10 text-white shadow-elevated relative overflow-hidden mb-4 md:mb-6 w-full max-w-full flex items-center justify-between gap-6`}
       >
         <div className="absolute right-0 top-0 opacity-15 pointer-events-none overflow-hidden">
-          <Icon className="w-36 h-36 sm:w-56 sm:h-56 transform translate-x-4 -translate-y-4" />
+          <Icon className="w-28 h-28 md:w-56 md:h-56 transform translate-x-4 -translate-y-4" />
         </div>
-        <div className="relative z-10 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 mb-3">
+        <div className="relative z-10 max-w-2xl min-w-0">
+          <div className="flex items-center gap-1.5 md:gap-2 mb-2 md:mb-3 overflow-x-auto no-scrollbar flex-nowrap md:flex-wrap">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold border ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-extrabold border whitespace-nowrap shrink-0 ${
                 isBookingLiveInSelectedArea
                   ? 'bg-teal-600/90 text-white border-teal-300/60'
                   : 'bg-accent-400 text-brand-950 border-accent-200'
@@ -485,27 +486,34 @@ export default function CategoryPage() {
                   isBookingLiveInSelectedArea ? 'bg-white animate-pulse' : 'bg-brand-950'
                 }`}
               />
-              {isBookingLiveInSelectedArea
-                ? isHi
-                  ? `${cleanArea} में लाइव`
-                  : `Live now in ${cleanArea}`
-                : isHi
-                ? `${cleanArea} में जल्द आ रहा है`
-                : `Coming soon in ${cleanArea}`}
+              {isBookingLiveInSelectedArea ? (
+                <>
+                  <span className="md:hidden">{isHi ? `${mobileAreaLabel} में लाइव` : `Live in ${mobileAreaLabel}`}</span>
+                  <span className="hidden md:inline">{isHi ? `${cleanArea} में लाइव` : `Live now in ${cleanArea}`}</span>
+                </>
+              ) : (
+                <>
+                  <span className="md:hidden">{isHi ? `${mobileAreaLabel} • जल्द` : `Soon • ${mobileAreaLabel}`}</span>
+                  <span className="hidden md:inline">{isHi ? `${cleanArea} में जल्द आ रहा है` : `Coming soon in ${cleanArea}`}</span>
+                </>
+              )}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-xs font-bold text-white border border-white/25">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-              {isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-verified helpers'}
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-md px-2.5 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-bold text-white border border-white/25 whitespace-nowrap shrink-0">
+              <ShieldCheck className="h-3 w-3 md:h-3.5 md:w-3.5 text-emerald-300 shrink-0" />
+              <span className="md:hidden">{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
+              <span className="hidden md:inline">{isHi ? 'हर मददगार आधार-सत्यापित' : 'Aadhaar-verified helpers'}</span>
             </span>
-            <AadhaarVerifyExplainer isHi={isHi} dark />
+            <span className="shrink-0">
+              <AadhaarVerifyExplainer isHi={isHi} dark />
+            </span>
           </div>
-          <h1 className="font-display text-2xl sm:text-4xl font-black tracking-tight text-white">
+          <h1 className="font-display text-xl md:text-4xl font-black tracking-tight text-white leading-tight">
             {categoryData.title}
           </h1>
-          <p className="mt-2 text-white/95 text-xs sm:text-sm leading-relaxed font-medium">
+          <p className="mt-1 md:mt-2 text-white/95 text-xs md:text-sm leading-snug md:leading-relaxed font-medium line-clamp-2 md:line-clamp-none">
             {isHi
               ? `₹${categoryData.startingPrice} से शुरू फिक्स्ड रेट-कार्ड • ₹29+ बुकिंग शुल्क • काम के बाद 0% कमीशन के साथ सीधे मददगार को भुगतान।`
-              : `${categoryData.description} Fixed rate-card tasks starting from ${activeCategoryId === 'cleaner' ? '₹119–₹299' : `₹${categoryData.startingPrice}`} • ₹29+ booking fee • 0% commission for helpers.`}
+              : `${categoryData.description} Starting from ${activeCategoryId === 'cleaner' ? '₹119–₹299' : `₹${categoryData.startingPrice}`} • ₹29+ booking fee • 0% helper commission.`}
           </p>
         </div>
 
@@ -526,39 +534,39 @@ export default function CategoryPage() {
 
       {/* COMING SOON AREA GATE BANNER */}
       {!checkingArea && !isBookingLiveInSelectedArea && (
-        <div className="mb-6 rounded-2xl border border-accent-300 bg-accent-50/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs animate-fade-in">
+        <div className="mb-4 md:mb-6 rounded-2xl border border-accent-300 bg-accent-50/90 p-3.5 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4 shadow-xs animate-fade-in">
           <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl bg-accent-400 text-brand-950 shadow-xs">
-              <Sparkles className="h-5 w-5" />
+            <div className="grid h-9 w-9 md:h-12 md:w-12 shrink-0 place-items-center rounded-xl bg-accent-400 text-brand-950 shadow-xs">
+              <Sparkles className="h-4 w-4 md:h-5 md:w-5" />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
+              <div className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
                 <span>Coming Soon in {cleanArea}</span>
               </div>
-              <h2 className="font-display font-black text-brand-700 text-sm sm:text-base">
+              <h2 className="font-display font-black text-brand-700 text-xs sm:text-base leading-snug">
                 {isHi
                   ? `${cleanArea} में ${categoryData.title} सेवा जल्द शुरू हो रही है!`
                   : `Verified ${categoryData.title}s are Launching Soon in ${cleanArea}!`}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-700 leading-relaxed max-w-xl">
+              <p className="mt-0.5 text-[11px] md:text-xs text-slate-700 leading-snug md:leading-relaxed max-w-xl">
                 {isHi
-                  ? `वर्तमान में ${cleanArea} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। बुकिंग अस्थायी रूप से अक्षम है। सेवा शुरू होते ही अलर्ट पाने के लिए नीचे क्लिक करें।`
-                  : `No verified helpers are currently online in ${cleanArea} for this service. Booking is temporarily disabled. Request an alert to be notified when live!`}
+                  ? `वर्तमान में ${cleanArea} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। बुकिंग अस्थायी रूप से अक्षम है।`
+                  : `No verified helpers online in ${cleanArea} yet. Tap below to get alerted at launch!`}
               </p>
             </div>
           </div>
           <button
             onClick={() => setShowNotifyModal(true)}
-            className="btn bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 min-h-[44px] text-xs rounded-xl shadow-soft shrink-0 self-start sm:self-auto flex items-center gap-1.5 active:scale-95 transition-transform"
+            className="btn bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 md:py-2.5 px-4 min-h-[40px] md:min-h-[44px] text-xs rounded-xl shadow-soft shrink-0 self-start sm:self-auto flex items-center gap-1.5 active:scale-95 transition-transform"
           >
-            <Bell className="h-4 w-4" />
+            <Bell className="h-3.5 w-3.5 md:h-4 md:w-4" />
             <span>{isHi ? 'लॉन्च पर मुझे सूचित करें' : 'Notify Me When Live'}</span>
           </button>
         </div>
       )}
 
       {/* SUB-TABS: Rate Card vs Verified Local Helpers vs Spare Parts */}
-      <div className="flex flex-wrap sm:flex-nowrap border-b border-slate-200 mb-6 gap-1.5 sm:gap-4 w-full max-w-full">
+      <div className="flex flex-wrap sm:flex-nowrap border-b border-slate-200 mb-4 md:mb-6 gap-1.5 sm:gap-4 w-full max-w-full">
         <button
           onClick={() => setActiveTab('rate_card')}
           className={`pb-2.5 sm:pb-3 px-2.5 sm:px-3 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 border-b-2 transition-all cursor-pointer ${
@@ -642,12 +650,12 @@ export default function CategoryPage() {
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 md:gap-3">
             <div>
-              <h2 className="font-display text-lg font-black text-slate-950">
+              <h2 className="font-display text-base md:text-lg font-black text-slate-950">
                 {isHi ? 'फिक्स्ड रेट टास्क मेन्यू' : 'Transparent Fixed-Price Rate Card'}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="hidden md:block text-xs text-slate-500">
                 {isHi
                   ? 'पहले से तय दरें। कोई गुप्त शुल्क या घर पहुँचकर मोलभाव नहीं।'
                   : 'Upfront task prices starting from ₹119. No hourly ambiguity or on-site haggling.'}
@@ -704,113 +712,85 @@ export default function CategoryPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-28 sm:pb-32">
+          <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 ${totalCartCount > 0 ? 'pb-28 md:pb-32' : 'pb-6 md:pb-10'}`}>
             {categorySkus.map((sku) => {
               const adjustedSku = getAdjustedSku(sku, planFrequency);
               const qty = selectedSkus[sku.id] || 0;
               const isExpanded = expandedSku === sku.id;
+              const compactUnit = adjustedSku.unitSuffix
+                ? adjustedSku.unitSuffix.toLowerCase().startsWith('per ')
+                  ? `/ ${adjustedSku.unitSuffix.slice(4).toLowerCase()}`
+                  : adjustedSku.unitSuffix
+                : '';
+
               return (
                 <div
                   key={sku.id}
-                  className={`card p-5 flex flex-col justify-between transition-all ${
+                  className={`card p-3.5 md:p-5 flex flex-col justify-between transition-all ${
                     qty > 0 ? 'border-brand-500 ring-2 ring-brand-200 bg-brand-50/20' : 'hover:border-slate-300'
                   }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         {adjustedSku.displayBadge && (
-                          <span className="badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1.5">
+                          <span className="hidden md:inline-block badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1.5">
                             {adjustedSku.displayBadge}
                           </span>
                         )}
-                        <h3 className="font-display font-extrabold text-slate-950 text-base">
+                        <h3 className="font-display font-extrabold text-slate-950 text-[15px] md:text-base leading-snug">
                           {isHi ? adjustedSku.titleHi : adjustedSku.title}
                         </h3>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-600">
+                        <div className="flex items-center gap-2 mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 md:text-slate-600">
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-slate-500" />
+                            <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-slate-400 md:text-slate-500" />
                             {adjustedSku.timeEstimateMins} mins
                           </span>
-                          <span>•</span>
-                          <span className="text-emerald-700 font-semibold">{adjustedSku.guaranteeText}</span>
+                          <span className="hidden md:inline">•</span>
+                          <span className="hidden md:inline text-emerald-700 font-semibold">{adjustedSku.guaranteeText}</span>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         {adjustedSku.originalPrice && (
-                          <span className="block text-[11px] text-slate-600 line-through font-bold">
+                          <span className="block text-[10px] md:text-[11px] text-slate-500 md:text-slate-600 line-through font-bold leading-none mb-0.5">
                             ₹{adjustedSku.originalPrice}
                           </span>
                         )}
-                        <span className="font-display text-2xl font-black text-slate-950">
-                          ₹{adjustedSku.displayPrice}
-                        </span>
-                        {adjustedSku.unitSuffix && (
-                          <span className="block text-[10px] text-slate-600 font-bold uppercase">
-                            {adjustedSku.unitSuffix}
+                        <div className="flex items-baseline justify-end gap-1 md:block">
+                          <span className="font-display text-xl md:text-2xl font-black text-slate-950 leading-none">
+                            ₹{adjustedSku.displayPrice}
                           </span>
-                        )}
+                          {compactUnit && (
+                            <span className="text-[11px] md:block md:text-[10px] text-slate-500 md:text-slate-600 font-semibold md:font-bold md:uppercase md:mt-0.5">
+                              <span className="md:hidden">{compactUnit}</span>
+                              <span className="hidden md:inline">{adjustedSku.unitSuffix}</span>
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
-                    <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                    <p className="mt-1.5 md:mt-2 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-2 md:line-clamp-none">
                       {adjustedSku.displayDescription}
                     </p>
-
-                    {/* What's Included Accordion */}
-                    <div className="mt-3">
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSku(isExpanded ? null : sku.id)}
-                        className="text-[11px] font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1"
-                      >
-                        <span>{isExpanded ? 'Hide Details' : 'What is Included?'}</span>
-                        {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                      </button>
-
-                      {isExpanded && (
-                        <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs animate-scale-in">
-                          <div>
-                            <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider text-emerald-800">
-                              ✓ Included:
-                            </span>
-                            <ul className="mt-1 space-y-0.5 text-slate-600 text-[11px]">
-                              {sku.included.map((inc, i) => (
-                                <li key={i} className="flex items-center gap-1.5">
-                                  <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
-                                  <span>{inc}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          {sku.excluded.length > 0 && (
-                            <div className="pt-1.5 border-t border-slate-200">
-                              <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider text-rose-800">
-                                ✕ Excluded:
-                              </span>
-                              <ul className="mt-1 space-y-0.5 text-slate-600 text-[11px]">
-                                {sku.excluded.map((exc, i) => (
-                                  <li key={i}>• {exc}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
                   </div>
 
-                  {/* Add to Cart Control */}
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-600 font-semibold">
-                      {isRepairCategory ? 'Standard Fix' : 'Standard Service'}
-                    </span>
+                  {/* Clean Action Row (What's Included + Add to Bill) */}
+                  <div className="mt-3 pt-2.5 md:mt-4 md:pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedSku(isExpanded ? null : sku.id)}
+                      className="text-xs md:text-[11px] font-bold text-brand-600 hover:text-brand-800 inline-flex items-center gap-1 py-1 cursor-pointer"
+                    >
+                      <span>{isExpanded ? 'Hide Details' : 'What is Included?'}</span>
+                      {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                    </button>
+
                     {!checkingArea && !isBookingLiveInSelectedArea ? (
                       <button
                         onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
+                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 md:py-2.5 px-3.5 md:px-4 text-xs font-bold rounded-xl shadow-soft min-h-[40px] md:min-h-[44px] flex items-center gap-1.5 active:scale-95 shrink-0"
                       >
                         <Bell className="h-3.5 w-3.5" />
                         <span>Notify When Live</span>
@@ -818,12 +798,12 @@ export default function CategoryPage() {
                     ) : qty === 0 ? (
                       <button
                         onClick={() => handleAddSku(sku.id)}
-                        className="btn-primary py-2.5 px-5 text-xs font-bold rounded-xl shadow-soft min-h-[40px] active:scale-95"
+                        className="btn-primary py-2 md:py-2.5 px-4 md:px-5 text-xs font-bold rounded-xl shadow-soft min-h-[40px] active:scale-95 shrink-0"
                       >
                         + Add to Bill
                       </button>
                     ) : (
-                      <div className="flex items-center gap-2 bg-brand-50 border border-brand-200 p-1 rounded-xl">
+                      <div className="flex items-center gap-2 bg-brand-50 border border-brand-200 p-1 rounded-xl shrink-0">
                         <button
                           onClick={() => handleRemoveSku(sku.id)}
                           className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg bg-white text-brand-700 font-bold flex items-center justify-center hover:bg-brand-100 shadow-xs active:scale-90 transition-transform"
@@ -848,6 +828,37 @@ export default function CategoryPage() {
                       </div>
                     )}
                   </div>
+
+                  {isExpanded && (
+                    <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs animate-scale-in">
+                      <div>
+                        <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider text-emerald-800">
+                          ✓ Included:
+                        </span>
+                        <ul className="mt-1 space-y-0.5 text-slate-600 text-[11px]">
+                          {sku.included.map((inc, i) => (
+                            <li key={i} className="flex items-center gap-1.5">
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
+                              <span>{inc}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {sku.excluded.length > 0 && (
+                        <div className="pt-1.5 border-t border-slate-200">
+                          <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider text-rose-800">
+                            ✕ Excluded:
+                          </span>
+                          <ul className="mt-1 space-y-0.5 text-slate-600 text-[11px]">
+                            {sku.excluded.map((exc, i) => (
+                              <li key={i}>• {exc}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1102,10 +1113,10 @@ export default function CategoryPage() {
       )}
 
       {/* CATEGORY FAQs SECTION */}
-      <section className="mt-2 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
-        <div className="flex items-center gap-2 mb-4">
+      <section className="mt-4 md:mt-2 rounded-2xl md:rounded-3xl border border-slate-200/90 bg-white p-3.5 md:p-7 shadow-xs">
+        <div className="flex items-center gap-2 mb-3 md:mb-4">
           <HelpCircle className="h-4 w-4 text-brand-600 shrink-0" />
-          <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-950">
+          <h2 className="font-display text-base md:text-xl font-extrabold text-slate-950">
             {isHi ? `${categoryData.title} — अक्सर पूछे जाने वाले सवाल` : `${categoryData.title} FAQs`}
           </h2>
         </div>
@@ -1119,7 +1130,7 @@ export default function CategoryPage() {
                   type="button"
                   onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="w-full px-4 sm:px-5 py-3.5 min-h-[48px] text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="w-full px-3.5 sm:px-5 py-3 md:py-3.5 min-h-[44px] md:min-h-[48px] text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   <span className="font-display font-bold text-slate-900 text-xs sm:text-sm leading-snug">
                     {faq.q}
@@ -1131,7 +1142,7 @@ export default function CategoryPage() {
                   )}
                 </button>
                 {isOpen && (
-                  <div className="px-4 sm:px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <div className="px-3.5 sm:px-5 pb-3.5 md:pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
                     {faq.a}
                   </div>
                 )}
