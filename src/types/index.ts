@@ -138,6 +138,7 @@ export interface ServiceItemSKU {
   included: string[];
   excluded: string[];
   badge?: string;
+  thumbnail?: string;
 }
 
 export interface HardwarePartItem {

@@ -11,13 +11,13 @@ const STORAGE_CATALOG_CONFIG = 'madadmitra_platform_catalog_config_v1';
 
 export const DEFAULT_SERVICE_STATUSES: Record<ServiceId, ServiceLaunchStatus> = {
   cleaner: 'live',
-  cook: 'coming_soon',
-  electrician: 'coming_soon',
-  plumber: 'coming_soon',
-  carpenter: 'coming_soon',
-  painter: 'coming_soon',
-  'all-rounder': 'coming_soon',
-  'tag-team': 'coming_soon',
+  cook: 'live',
+  electrician: 'live',
+  plumber: 'live',
+  carpenter: 'live',
+  painter: 'live',
+  'all-rounder': 'live',
+  'tag-team': 'live',
 };
 
 export function getDefaultServicePrices(): Record<string, number> {
@@ -42,11 +42,14 @@ export function getPlatformCatalogConfig(): PlatformCatalogConfig {
       return { statuses: defaultStatuses, prices: defaultPrices };
     }
     const parsed = JSON.parse(raw) as Partial<PlatformCatalogConfig>;
+    const normalizedStatuses: Record<string, ServiceLaunchStatus> = { ...defaultStatuses };
+    if (parsed.statuses) {
+      Object.entries(parsed.statuses).forEach(([k, v]) => {
+        normalizedStatuses[k] = v === 'hidden' ? 'hidden' : 'live';
+      });
+    }
     return {
-      statuses: {
-        ...defaultStatuses,
-        ...(parsed.statuses || {}),
-      },
+      statuses: normalizedStatuses,
       prices: {
         ...defaultPrices,
         ...(parsed.prices || {}),

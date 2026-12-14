@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { COMING_SOON_CITIES, DEORIA_AREAS } from '../data/mockData';
+import { DEORIA_AREAS } from '../data/mockData';
 import type { Worker, AreaAvailabilityResult, ServiceDemandLog } from '../types';
 
 const STORAGE_DEMAND_LOGS = 'madadmitra_demand_logs';
@@ -26,16 +26,12 @@ export function isDeoriaLocation(locationStr: string): boolean {
 }
 
 /**
- * Extracts clean city & area from location strings (e.g. "Civil Lines (Deoria)", "Gorakhpur (Coming Soon)", or custom searched "Lucknow").
+ * Extracts clean city & area from location strings (e.g. "Civil Lines (Deoria)", "Gorakhpur", or custom searched "Lucknow").
  */
 export function parseAreaAndCity(
   locationStr: string
 ): { city: string; area: string; isComingSoon: boolean; isDeoriaScope: boolean } {
-  const cleanRaw = (locationStr || '').trim().toLowerCase();
-  const isComingSoon =
-    cleanRaw.includes('coming soon') ||
-    (cleanRaw.length > 0 && COMING_SOON_CITIES.some((c) => c.toLowerCase().includes(cleanRaw)));
-
+  const isComingSoon = false;
   const clean = (locationStr || '').replace(/\(coming soon\)/i, '').trim();
 
   // If format is "Area (City)" e.g. "Civil Lines (Deoria)"
@@ -88,18 +84,7 @@ export async function checkAreaAvailability(
   serviceCategory?: string,
   localWorkers: Worker[] = []
 ): Promise<AreaAvailabilityResult> {
-  const { city, area, isComingSoon, isDeoriaScope } = parseAreaAndCity(selectedAreaOrCity);
-
-  if (isComingSoon) {
-    return {
-      isAvailable: false,
-      helperCount: 0,
-      availableCategories: [],
-      isComingSoonArea: true,
-      checkedArea: area,
-      checkedCity: city,
-    };
-  }
+  const { city, area, isDeoriaScope } = parseAreaAndCity(selectedAreaOrCity);
 
   const normalizedArea = area.toLowerCase();
   const isAllDeoria =

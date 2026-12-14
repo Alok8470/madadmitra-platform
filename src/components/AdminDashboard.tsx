@@ -176,7 +176,7 @@ const INITIAL_PROMO_BANNERS: PromoBanner[] = [
     id: 'b3',
     label: 'PRIORITY',
     title: 'Priority Maid Dispatch',
-    subtitle: 'House Maid & Cleaning (+₹30 priority fee) across Deoria • Other categories launching soon',
+    subtitle: 'Priority dispatch (+₹30 priority fee) across Deoria & active service areas',
     cta: 'Request Now',
     active: true,
     bg: 'from-amber-500 via-orange-500 to-rose-500',
@@ -575,7 +575,7 @@ export default function AdminDashboard() {
     online: true,
   });
 
-  // Services Launch Status (Live / Coming Soon / Hidden) & Audited Pricing State
+  // Services Launch Status (Live / Hidden) & Audited Pricing State
   const [initialCatalogCfg] = useState(() => getPlatformCatalogConfig());
   const [serviceStatuses, setServiceStatuses] = useState<Record<string, ServiceLaunchStatus>>(
     initialCatalogCfg.statuses
@@ -594,7 +594,7 @@ export default function AdminDashboard() {
     serviceTitle: string,
     nextStatus: ServiceLaunchStatus
   ) => {
-    const prevStatus = serviceStatuses[serviceId] || 'coming_soon';
+    const prevStatus = serviceStatuses[serviceId] || 'live';
     if (prevStatus === nextStatus) return;
 
     const updatedStatuses = { ...serviceStatuses, [serviceId]: nextStatus };
@@ -622,7 +622,7 @@ export default function AdminDashboard() {
         }
       }
       showToast(
-        `${serviceTitle} set to ${nextStatus === 'live' ? 'Live' : nextStatus === 'coming_soon' ? 'Coming Soon' : 'Hidden'} & logged.`,
+        `${serviceTitle} set to ${nextStatus === 'live' ? 'Live' : 'Hidden'} & logged.`,
         'success'
       );
     } finally {
@@ -3719,7 +3719,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
               <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
-                Legacy Cook package banner archived while Home Cook is Coming Soon
+                Legacy Cook banner archived from active carousel
               </span>
             </div>
 
@@ -3917,19 +3917,18 @@ export default function AdminDashboard() {
                   Service Categories &amp; Audited Pricing Controls
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Set each category as <strong>Live</strong>, <strong>Coming Soon</strong> (matches customer "Launching Soon"), or <strong>Hidden</strong>, and save price updates with an audit log entry.
+                  Set each category as <strong>Live</strong> or <strong>Hidden</strong>, and save price updates with an audit log entry.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                 <span className="badge bg-emerald-100 text-emerald-800">Live</span>
-                <span className="badge bg-amber-100 text-amber-800">Coming Soon</span>
                 <span className="badge bg-slate-200 text-slate-700">Hidden</span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {SERVICES.map((srv) => {
-                const status = serviceStatuses[srv.id] || 'coming_soon';
+                const status = serviceStatuses[srv.id] === 'hidden' ? 'hidden' : 'live';
                 const savedPrice = Number(savedServicePricing[srv.id] ?? srv.startingPrice ?? 200);
                 const draftPrice = Number(draftServicePricing[srv.id] ?? savedPrice);
                 const isPriceDirty = draftPrice !== savedPrice;
@@ -3940,8 +3939,6 @@ export default function AdminDashboard() {
                     className={`p-4 rounded-2xl border-2 space-y-3 transition-all ${
                       status === 'live'
                         ? 'border-emerald-200 bg-emerald-50/20'
-                        : status === 'coming_soon'
-                        ? 'border-amber-200 bg-amber-50/20'
                         : 'border-slate-200 bg-slate-50 opacity-75'
                     }`}
                   >
@@ -3951,31 +3948,24 @@ export default function AdminDashboard() {
                         className={`badge text-[10px] font-bold shrink-0 ${
                           status === 'live'
                             ? 'bg-emerald-100 text-emerald-800'
-                            : status === 'coming_soon'
-                            ? 'bg-amber-100 text-amber-800'
                             : 'bg-slate-200 text-slate-700'
                         }`}
                       >
-                        {status === 'live'
-                          ? 'Live'
-                          : status === 'coming_soon'
-                          ? 'Coming Soon'
-                          : 'Hidden'}
+                        {status === 'live' ? 'Live' : 'Hidden'}
                       </span>
                     </div>
 
                     <p className="text-[11px] text-slate-500 line-clamp-2">{srv.description}</p>
 
-                    {/* 3-State Status Switcher */}
+                    {/* 2-State Status Switcher */}
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                         Category Status
                       </span>
-                      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
                         {(
                           [
                             ['live', 'Live'],
-                            ['coming_soon', 'Soon'],
                             ['hidden', 'Hidden'],
                           ] as const
                         ).map(([stKey, stLabel]) => (
@@ -3988,8 +3978,6 @@ export default function AdminDashboard() {
                               status === stKey
                                 ? stKey === 'live'
                                   ? 'bg-emerald-600 text-white shadow-2xs'
-                                  : stKey === 'coming_soon'
-                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
                                   : 'bg-slate-700 text-white shadow-2xs'
                                 : 'text-slate-600 hover:text-slate-900'
                             }`}

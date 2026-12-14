@@ -94,12 +94,12 @@ export default function NotifyDemandModal({
               <div className="mx-auto grid h-13 w-13 place-items-center rounded-2xl bg-brand-50 text-brand-600 shadow-soft border border-brand-100">
                 <Bell className="h-6 w-6 text-brand-600 animate-pulse" />
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-900 mt-3">
-                <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                <span>{isHi ? 'जल्द आ रहा है' : 'Coming Soon'}</span>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-teal-800 mt-3">
+                <Sparkles className="h-3.5 w-3.5 text-teal-600" />
+                <span>{isHi ? 'प्राथमिकता अनुरोध' : 'Priority Request'}</span>
               </div>
               <h3 className="mt-2 font-display text-xl sm:text-2xl font-black text-slate-900">
-                {isHi ? `${cleanArea} में लॉन्च होने पर सूचना पाएं` : `Get Notified When Live in ${cleanArea}`}
+                {isHi ? `${cleanArea} में उपलब्धता सूचना पाएं` : `Request Helper Alert in ${cleanArea}`}
               </h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
                 {isHi

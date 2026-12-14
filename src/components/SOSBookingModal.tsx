@@ -157,10 +157,10 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
               </button>
             </div>
 
-            {/* Upcoming Categories Waitlist */}
+            {/* Other Service Categories */}
             <div className="mt-4 space-y-2">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Launching Soon in Deoria (Notify Me Waitlist)
+                Other Home Categories in {cleanLocation}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {UPCOMING_SOS_CATEGORIES.map((srv) => (
@@ -170,29 +170,29 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                     onClick={() => setSelectedService(srv)}
                     className={`p-2.5 rounded-xl border text-[11px] font-bold transition-all text-left flex flex-col justify-between ${
                       selectedService === srv
-                        ? 'border-amber-500 bg-amber-50 text-amber-950 ring-2 ring-amber-200 shadow-sm'
-                        : 'border-slate-200 hover:border-amber-300 text-slate-600 bg-slate-50/70'
+                        ? 'border-brand-500 bg-brand-50 text-brand-950 ring-2 ring-brand-200 shadow-sm'
+                        : 'border-slate-200 hover:border-brand-300 text-slate-600 bg-slate-50/70'
                     }`}
                   >
                     <span className="leading-snug">{SERVICE_LABELS[srv]}</span>
-                    <span className="mt-1 text-[9px] font-black uppercase text-amber-700">
-                      Launching Soon
+                    <span className="mt-1 text-[9px] font-black uppercase text-teal-700">
+                      Rate Card
                     </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Route non-maid categories OR unavailable maid to Waitlist */}
+            {/* Route non-maid categories OR unavailable maid to Alert / Rate Card */}
             {!isEmergencyEligible ? (
-              <div className="mt-4 p-3.5 bg-amber-50 border border-amber-300 rounded-2xl text-xs space-y-2.5">
-                <div className="flex items-center gap-1.5 font-bold text-amber-950">
-                  <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>{SERVICE_LABELS[selectedService]} — Launching Soon in {cleanLocation}</span>
+              <div className="mt-4 p-3.5 bg-brand-50 border border-brand-200 rounded-2xl text-xs space-y-2.5">
+                <div className="flex items-center gap-1.5 font-bold text-brand-950">
+                  <Sparkles className="h-4 w-4 text-teal-600 shrink-0" />
+                  <span>{SERVICE_LABELS[selectedService]} in {cleanLocation}</span>
                 </div>
-                <p className="text-[11px] text-amber-900 leading-relaxed">
-                  Priority Dispatch (+₹30) is currently available only for <strong>House Maid &amp; Cleaning</strong>.
-                  Join the waitlist for {SERVICE_LABELS[selectedService]} and we will notify you at launch!
+                <p className="text-[11px] text-slate-700 leading-relaxed">
+                  Priority Express (+₹30) is active for <strong>House Maid &amp; Cleaning</strong>.
+                  You can request a coordinator callback or browse the rate card for {SERVICE_LABELS[selectedService]}!
                 </p>
                 <button
                   type="button"
@@ -201,7 +201,7 @@ export default function SOSBookingModal({ open, onClose }: SOSBookingModalProps)
                   className="btn bg-brand-600 hover:bg-brand-700 text-white w-full py-2.5 text-xs font-bold rounded-xl shadow-soft flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Bell className="h-3.5 w-3.5" />
-                  <span>{notifying ? 'Adding to Waitlist...' : `Launching Soon — Notify Me for ${SERVICE_LABELS[selectedService]}`}</span>
+                  <span>{notifying ? 'Sending Request...' : `Request Callback for ${SERVICE_LABELS[selectedService]}`}</span>
                 </button>
               </div>
             ) : availableHelpers.length === 0 ? (

@@ -1464,7 +1464,7 @@ export default function WorkerDashboard() {
                     disabled={!IS_PAYMENT_GATEWAY_LIVE}
                     className="btn bg-slate-200 text-slate-600 font-bold py-2 px-4 text-xs rounded-xl cursor-not-allowed"
                   >
-                    ₹{pack.price} • Coming Soon
+                    ₹{pack.price} • Portal Activation
                   </button>
                 </div>
               ))}

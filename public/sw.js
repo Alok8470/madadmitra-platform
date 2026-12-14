@@ -2,7 +2,7 @@
 // MADADMITRA HIGH-EFFICIENCY SERVICE WORKER (Tier-2/3 3G/4G Optimized)
 // ==============================================================================
 
-const CACHE_NAME = 'madadmitra-pwa-v2.14';
+const CACHE_NAME = 'madadmitra-pwa-v2.15';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -51,9 +51,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Brand & 3D icon assets and manifest use NetworkFirst so visual updates propagate immediately
+  // Brand, task thumbnails & 3D icon assets and manifest use NetworkFirst so visual updates propagate immediately
   if (
     url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/images/') ||
     url.pathname === '/favicon.png' ||
     url.pathname === '/madadmitra-logo.png' ||
     url.pathname === '/madadmitra-icon-maskable.png' ||

@@ -127,16 +127,16 @@ export const DEORIA_AREAS = [
   'Bhaluani',
 ];
 
-// Upcoming expansion regions
+// Expansion service regions
 export const COMING_SOON_CITIES = [
-  'Gorakhpur (Coming Soon)',
-  'Kushinagar (Coming Soon)',
-  'Maharajganj (Coming Soon)',
-  'Mau (Coming Soon)',
-  'Ballia (Coming Soon)',
-  'Azamgarh (Coming Soon)',
-  'Varanasi (Coming Soon)',
-  'Lucknow (Coming Soon)',
+  'Gorakhpur',
+  'Kushinagar',
+  'Maharajganj',
+  'Mau',
+  'Ballia',
+  'Azamgarh',
+  'Varanasi',
+  'Lucknow',
 ];
 
 export const CITIES = [
@@ -181,6 +181,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Checking switchboard voltage', 'Tripped breaker test', 'Safety earthing verification'],
     excluded: ['Cost of replacement wires or MCB units'],
     badge: 'Most Booked',
+    thumbnail: '/images/tasks/electrician.jpg',
   },
   {
     id: 'sku_elec_switch',
@@ -193,6 +194,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 20,
     included: ['Safe removal of old switch', 'Connection insulation & testing', 'Screw tight fitting'],
     excluded: ['Cost of new modular switch (available at store MRP)'],
+    thumbnail: '/images/tasks/electrician.jpg',
   },
   {
     id: 'sku_elec_fan',
@@ -206,6 +208,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Fan unmounting & motor diagnosis', 'Capacitor replacement & speed test', 'Bearing lubrication check'],
     excluded: ['Full motor re-winding'],
     badge: 'Priority Local Dispatch',
+    thumbnail: '/images/tasks/electrician.jpg',
   },
   {
     id: 'sku_elec_mcb',
@@ -218,6 +221,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 45,
     included: ['Load balancing check', 'Neutral-phase polarity test', 'Secure wiring terminal clamp'],
     excluded: ['New MCB hardware purchase'],
+    thumbnail: '/images/tasks/electrician.jpg',
   },
   {
     id: 'sku_elec_geyser',
@@ -230,6 +234,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 45,
     included: ['Heavy 16A power socket wiring', 'Thermostat auto-cut testing', 'Earth leakage check'],
     excluded: ['Plumbing water inlet/outlet pipes'],
+    thumbnail: '/images/tasks/electrician.jpg',
   },
 
   // Plumber SKUs
@@ -245,6 +250,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Spindle removal & cleaning', 'Teflon tape thread sealing', 'Flow pressure test'],
     excluded: ['Cost of new designer tap if replaced'],
     badge: 'Popular',
+    thumbnail: '/images/tasks/plumber.jpg',
   },
   {
     id: 'sku_plumb_flush',
@@ -257,6 +263,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 35,
     included: ['Flush siphon valve tuning', 'Angle cock connector fitting', 'Zero-leak testing'],
     excluded: ['Cost of new siphon set'],
+    thumbnail: '/images/tasks/plumber.jpg',
   },
   {
     id: 'sku_plumb_block',
@@ -270,6 +277,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['P-trap pipe uncoupling & deep clean', 'Snake wire debris clearance', 'Hot water flush test'],
     excluded: ['Underground sewer line main line excavation'],
     badge: 'Essential',
+    thumbnail: '/images/tasks/plumber.jpg',
   },
   {
     id: 'sku_plumb_tank',
@@ -282,6 +290,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 60,
     included: ['Full sludge draining', 'Algae scrubbing with safe disinfectant', 'Refill check'],
     excluded: ['Repair of cracked plastic tank bodies'],
+    thumbnail: '/images/tasks/plumber.jpg',
   },
 
   // Cleaner SKUs
@@ -297,6 +306,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['All bedrooms, hall, and balcony mopping', 'Dustbin bag replacement', 'Door mat shake'],
     excluded: ['Heavy furniture shifting'],
     badge: 'Daily Favorite',
+    thumbnail: '/images/tasks/clean-daily.jpg',
   },
   {
     id: 'sku_clean_kitchen',
@@ -309,6 +319,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 60,
     included: ['Gas stove & burner degrease', 'Wall tiles splash wiping', 'Sink rim bleaching'],
     excluded: ['Chimney motor overhaul'],
+    thumbnail: '/images/tasks/clean-kitchen.jpg',
   },
   {
     id: 'sku_clean_bath',
@@ -321,6 +332,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 45,
     included: ['Western/Indian pot deep scrub', 'Mirror and chrome tap shine', 'Floor drain unclog'],
     excluded: ['Exhaust fan motor rewinding'],
+    thumbnail: '/images/tasks/clean-bath.jpg',
   },
   {
     id: 'sku_clean_utensil',
@@ -333,6 +345,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 35,
     included: ['Kadhai, pressure cooker, dishes scrub', 'Sink drying rack organization'],
     excluded: ['Party cookware for 25+ guests'],
+    thumbnail: '/images/tasks/clean-utensil.jpg',
   },
 
   // Cook SKUs
@@ -374,6 +387,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 30,
     included: ['Chiseling wooden groove', 'Heavy screws fitting', 'Smooth key turn test'],
     excluded: ['Cost of lock hardware'],
+    thumbnail: '/images/tasks/carpenter.jpg',
   },
   {
     id: 'sku_carp_hinge',
@@ -386,6 +400,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 30,
     included: ['Wood planing/trimming', 'Hinge screw tightening', 'Silent swing test'],
     excluded: ['Replacement doors'],
+    thumbnail: '/images/tasks/carpenter.jpg',
   },
 
   // Painter SKUs
@@ -400,6 +415,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 60,
     included: ['Wall scraping and emery sanding', 'Waterproof putty application', '2-coat color match'],
     excluded: ['Cost of exterior terrace waterproofing'],
+    thumbnail: '/images/tasks/painter.jpg',
   },
 
   // All-Rounder Domestic Helper SKUs
@@ -415,6 +431,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Fresh 2-meal cooking', 'Full house floor mopping', 'Dishes washing & kitchen sink clean'],
     excluded: ['Laundry / Ironing (available as add-on)'],
     badge: 'Best Value',
+    thumbnail: '/images/tasks/all-rounder.jpg',
   },
   {
     id: 'sku_all_fullday',
@@ -428,6 +445,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Breakfast + Lunch + Tea preparation', 'Dusting, sweeping & mopping', 'Continuous kitchen support'],
     excluded: ['Heavy construction or garden lifting'],
     badge: 'Popular for Guests',
+    thumbnail: '/images/tasks/all-rounder.jpg',
   },
 
   // Tag-Team Combo SKUs
@@ -443,6 +461,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     included: ['Simultaneous cooking and cleaning', 'Double speed completion', 'Complete kitchen wipe-down'],
     excluded: ['Grocery procurement'],
     badge: 'Double Speed',
+    thumbnail: '/images/tasks/tag-team.jpg',
   },
   {
     id: 'sku_tag_festival',
@@ -455,6 +474,7 @@ export const SERVICE_SKUS: ServiceItemSKU[] = [
     timeEstimateMins: 180,
     included: ['Large batch meal preparation', 'Full deep floor scrubbing & dusting', 'Serving & utensil cleanup assistance'],
     excluded: ['Ingredients and party disposable supplies'],
+    thumbnail: '/images/tasks/tag-team.jpg',
   },
 ];
 

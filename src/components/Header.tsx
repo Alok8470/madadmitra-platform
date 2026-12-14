@@ -420,28 +420,28 @@ export default function Header() {
 
                         {filteredUpcoming.length > 0 && (
                           <div className="pt-1.5 border-t border-slate-100 space-y-0.5">
-                            <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 rounded-lg flex items-center justify-between">
-                              <span>{language === 'hi' ? '🚀 आगामी शहर' : '🚀 Upcoming Cities'}</span>
-                              <Sparkles className="h-3 w-3 text-amber-700" />
+                            <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-brand-700 bg-brand-50 rounded-lg flex items-center justify-between">
+                              <span>{language === 'hi' ? '📍 अन्य शहर' : '📍 More Cities'}</span>
+                              <Sparkles className="h-3 w-3 text-teal-600" />
                             </div>
                             {filteredUpcoming.map((cName) => {
                               const cleanName = cName.replace(' (Coming Soon)', '');
                               return (
                                 <button
                                   key={cName}
-                                  onClick={() => handleSelectLocation(cName)}
+                                  onClick={() => handleSelectLocation(cleanName)}
                                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 min-h-[44px] text-xs transition-colors cursor-pointer ${
-                                    cName === city
-                                      ? 'bg-amber-50 font-bold text-amber-900'
+                                    cleanName === city.replace(' (Coming Soon)', '')
+                                      ? 'bg-teal-50 font-bold text-teal-900'
                                       : 'text-slate-700 hover:bg-slate-50'
                                   }`}
                                 >
                                   <span className="flex items-center gap-2">
-                                    <MapPin className="h-3.5 w-3.5 text-slate-500" />
+                                    <MapPin className="h-3.5 w-3.5 text-teal-600" />
                                     {cleanName}
                                   </span>
-                                  <span className="rounded-full bg-amber-100 text-amber-800 font-extrabold text-[9px] px-2 py-0.5">
-                                    Coming Soon
+                                  <span className="rounded-full bg-teal-50 text-teal-700 border border-teal-200 font-bold text-[9px] px-2 py-0.5">
+                                    {language === 'hi' ? 'चुनें' : 'Select'}
                                   </span>
                                 </button>
                               );

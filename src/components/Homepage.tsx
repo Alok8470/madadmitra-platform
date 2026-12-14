@@ -134,29 +134,22 @@ export default function Homepage() {
   }, [workers, city, filter, query, catalogMode]);
 
   const dynamicLiveCategoryIds = useMemo(() => {
-    if (areaAvailability.isComingSoonArea) return new Set<string>();
     const liveSet = new Set<string>();
-    areaAvailability.availableCategories.forEach((c) => {
-      const id = c.toLowerCase();
-      if ((catalogConfig.statuses[id] || 'coming_soon') === 'live') {
-        liveSet.add(id);
+    SERVICES.forEach((s) => {
+      if ((catalogConfig.statuses[s.id] || 'live') !== 'hidden') {
+        liveSet.add(s.id);
       }
     });
     return liveSet;
-  }, [areaAvailability, catalogConfig]);
+  }, [catalogConfig]);
 
   const openCategoryOrWaitlist = useCallback(
     (categoryId: ServiceId) => {
-      if (dynamicLiveCategoryIds.has(categoryId)) {
-        setFilter(categoryId);
-        if (setSelectedCategory) setSelectedCategory(categoryId);
-        setView('category');
-      } else {
-        setNotifyTargetService(categoryId);
-        setNotifyModalOpen(true);
-      }
+      setFilter(categoryId);
+      if (setSelectedCategory) setSelectedCategory(categoryId);
+      setView('category');
     },
-    [dynamicLiveCategoryIds, setSelectedCategory, setView]
+    [setSelectedCategory, setView]
   );
 
   const handleSearch = () => {
@@ -270,13 +263,10 @@ export default function Homepage() {
       },
     ];
   }, [isHi]);
-  const availText = !areaAvailability.isAvailable
-    ? (isHi
-        ? `📍 ${cleanLocation} में जल्द आ रहे हैं • वेटलिस्ट से जुड़ें`
-        : `📍 Coming Soon in ${cleanLocation} • Helpers Onboarding`)
-    : liveCount > 0
-    ? `${liveCount} Verified Helper${liveCount === 1 ? '' : 's'} Available in ${cleanLocation}`
-    : `Verified Helpers Active in ${cleanLocation}`;
+  const availText =
+    liveCount > 0
+      ? `${liveCount} Verified Helper${liveCount === 1 ? '' : 's'} Available in ${cleanLocation}`
+      : `Verified Helpers Active in ${cleanLocation}`;
 
   // ── SUGGESTED SEARCH CHIPS ─────────────────────────────────────────────────
   const CHIPS: Array<{ text: string; filterKey: ServiceId }> = isHi
@@ -641,13 +631,9 @@ export default function Homepage() {
                       ? isHi
                         ? `${cleanLocation} में उपलब्ध मददगार जांच रहे हैं...`
                         : `Checking verified helper availability in ${cleanLocation}...`
-                      : areaAvailability.isAvailable
-                      ? isHi
-                        ? `${cleanLocation} में लाइव सेवाएं बुक करें या आगामी सेवाओं के लिए लॉन्च अलर्ट पाएं।`
-                        : `Book active services in ${cleanLocation} or tap Coming Soon categories for launch alerts.`
                       : isHi
-                      ? `${cleanLocation} में जल्द सेवा शुरू हो रही है — किसी भी सेवा पर टैप करके लॉन्च अलर्ट पाएं।`
-                      : `Onboarding verified helpers in ${cleanLocation} — tap any category below to join the waitlist.`}
+                      ? `${cleanLocation} में सत्यापित घरेलू सेवाएं फिक्स्ड रेट-कार्ड के साथ बुक करें।`
+                      : `Book verified home services in ${cleanLocation} with upfront fixed rate cards.`}
                   </p>
                 </div>
                 {filter !== 'all' && (
@@ -728,22 +714,14 @@ export default function Homepage() {
                                 <Icon className="h-5 w-5" />
                               </div>
                             )}
-                            {s.isLive ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
-                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                                {isHi ? 'लाइव' : 'Live now'}
-                              </span>
-                            ) : (
-                              <span className="badge bg-accent-100 text-accent-800 border border-accent-200 text-[10px] px-2 font-bold uppercase tracking-wide whitespace-nowrap">
-                                {isHi ? 'जल्द आ रहा है' : 'Coming soon'}
-                              </span>
-                            )}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 text-white text-[10px] px-2 py-0.5 font-extrabold uppercase tracking-wide whitespace-nowrap">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                              {isHi ? 'लाइव' : 'Live now'}
+                            </span>
                           </div>
 
                           <h3
-                            className={`mt-2 font-display text-sm font-extrabold text-brand-700 leading-snug break-words transition-colors ${
-                              s.isLive ? 'group-hover:text-teal-700' : 'group-hover:text-accent-700'
-                            }`}
+                            className="mt-2 font-display text-sm font-extrabold text-brand-700 leading-snug break-words transition-colors group-hover:text-teal-700"
                           >
                             {s.title}
                           </h3>
@@ -753,42 +731,23 @@ export default function Homepage() {
                         </div>
 
                         <div className="mt-2.5 pt-2 border-t border-[#EFECE3] flex items-center justify-between gap-2">
-                          {s.isLive ? (
-                            <>
-                              <div>
-                                <span className="text-[10px] uppercase font-bold text-slate-600 block">
-                                  {s.id === 'cleaner'
-                                    ? isHi
-                                      ? 'रेट-कार्ड टास्क'
-                                      : 'Rate-card tasks'
-                                    : isHi
-                                    ? 'शुरुआती दर'
-                                    : 'From'}
-                                </span>
-                                <span className="font-extrabold text-brand-700 text-xs">
-                                  {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
-                                </span>
-                              </div>
-                              <span className="text-xs font-extrabold text-teal-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                                {isHi ? 'बुक करें →' : 'Book Now →'}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <div>
-                                <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                                  {isHi ? 'आगामी सेवा' : 'Launching soon'}
-                                </span>
-                                <span className="font-bold text-slate-700 text-xs">
-                                  {isHi ? `₹${s.startingPrice} से` : `From ₹${s.startingPrice}`}
-                                </span>
-                              </div>
-                              <span className="text-xs font-bold text-accent-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                                <Bell className="h-3.5 w-3.5 shrink-0" />
-                                <span>{isHi ? 'सूचित करें' : 'Notify Me'}</span>
-                              </span>
-                            </>
-                          )}
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-600 block">
+                              {s.id === 'cleaner'
+                                ? isHi
+                                  ? 'रेट-कार्ड टास्क'
+                                  : 'Rate-card tasks'
+                                : isHi
+                                ? 'शुरुआती दर'
+                                : 'From'}
+                            </span>
+                            <span className="font-extrabold text-brand-700 text-xs">
+                              {s.id === 'cleaner' ? '₹119–₹299' : `₹${s.startingPrice}`}
+                            </span>
+                          </div>
+                          <span className="text-xs font-extrabold text-teal-700 group-hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            {isHi ? 'बुक करें →' : 'Book Now →'}
+                          </span>
                         </div>
                       </div>
                     </button>
@@ -855,54 +814,6 @@ export default function Homepage() {
           );
         })()}
       </div>
-
-      {/* ════════════════ COMING SOON LOCATION BANNER (WHEN NO ACTIVE HELPERS IN SELECTED AREA) ════════════════ */}
-      {!areaAvailability.isAvailable && (
-        <section className="mx-auto max-w-6xl px-4 mt-7 w-full min-w-0">
-          <div className="rounded-3xl border border-accent-300 bg-gradient-to-r from-accent-50 via-[#FAF8F2] to-teal-50/60 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
-            <div className="flex items-start gap-4">
-              <div className="grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl bg-accent-400 text-brand-950 shadow-soft">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
-                  <span>Coming Soon in {cleanLocation}</span>
-                </div>
-                <h2 className="font-display font-black text-brand-700 text-base sm:text-xl">
-                  {isHi
-                    ? `${cleanLocation} में मददमित्र सेवा जल्द शुरू हो रही है!`
-                    : `MadadMitra is Launching Soon in ${cleanLocation}!`}
-                </h2>
-                <p className="mt-1 text-xs sm:text-sm text-slate-700 leading-relaxed max-w-2xl">
-                  {isHi
-                    ? `हम ${cleanLocation} में आधार-सत्यापित स्थानीय साथियों को जोड़ रहे हैं। नीचे 'Notify Me' दबाएं ताकि सेवा शुरू होते ही आपको सूचना मिल सके।`
-                    : `We are onboarding Aadhaar-verified helpers in ${cleanLocation}. Request your area below to get notified at launch!`}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifyTargetService(null);
-                  setNotifyModalOpen(true);
-                }}
-                className="btn-primary py-3 px-5 min-h-[44px] text-xs sm:text-sm font-black rounded-xl shadow-soft flex items-center gap-2 shrink-0 active:scale-95"
-              >
-                <Bell className="h-4 w-4" />
-                <span>{isHi ? 'लॉन्च पर मुझे सूचित करें' : 'Notify Me When Live'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openAuthModal('worker', 'signup')}
-                className="btn bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 py-3 px-4 min-h-[44px] text-xs font-bold rounded-xl shadow-xs shrink-0"
-              >
-                {isHi ? 'पार्टनर बनें' : 'Pre-Register as Partner'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ════════════════ GUARANTEE CARDS ════════════════ */}
       <section className="mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">

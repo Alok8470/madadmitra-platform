@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import {
   ArrowLeft,
   Star,
@@ -14,14 +14,13 @@ import {
   Store,
   ArrowRight,
   Sparkles,
-  Bell,
   Lock,
   HelpCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, HARDWARE_PARTS, type Worker } from '../data/mockData';
-import { checkAreaAvailability, isDeoriaLocation } from '../services/availabilityService';
+import { isDeoriaLocation } from '../services/availabilityService';
 import { getLocalityDistanceInfo } from '../services/dispatchService';
 import { getPlatformFee } from '../services/pricingService';
 import { getPlatformCatalogConfig } from '../services/catalogConfigService';
@@ -29,9 +28,8 @@ import { isNewHelper, toTitleCase } from '../utils/formatters';
 import DispatchRadarModal from './DispatchRadarModal';
 import MadadSurakshaModal from './MadadSurakshaModal';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
-import NotifyDemandModal from './NotifyDemandModal';
 import RateCardCheckoutModal, { type ConfirmedRateCardDispatch } from './RateCardCheckoutModal';
-import type { AreaAvailabilityResult, ServiceId, ServiceItemSKU } from '../types';
+import type { ServiceId, ServiceItemSKU } from '../types';
 
 type PlanFrequency = 'one_time' | 'weekly' | 'monthly';
 
@@ -64,53 +62,19 @@ export default function CategoryPage() {
   const [selectedSkus, setSelectedSkus] = useState<Record<string, number>>({});
   const [selectedParts, setSelectedParts] = useState<Record<string, number>>({});
   const [expandedSku, setExpandedSku] = useState<string | null>(null);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [showCartCheckout, setShowCartCheckout] = useState(false);
   const [confirmedDispatchData, setConfirmedDispatchData] = useState<ConfirmedRateCardDispatch | null>(null);
   const [showRadarModal, setShowRadarModal] = useState(false);
   const [showSurakshaModal, setShowSurakshaModal] = useState(false);
 
-  // Area availability state
-  const [areaAvailability, setAreaAvailability] = useState<AreaAvailabilityResult>({
-    isAvailable: true,
-    helperCount: 0,
-    availableCategories: [],
-    isComingSoonArea: false,
-    checkedArea: 'Deoria',
-    checkedCity: 'Deoria',
-  });
-  const [showNotifyModal, setShowNotifyModal] = useState(false);
-  const [checkingArea, setCheckingArea] = useState(true);
-
   const isCategoryEnabledInCatalog = useMemo(() => {
     const cfg = getPlatformCatalogConfig();
-    return (cfg.statuses[activeCategoryId] || 'coming_soon') === 'live';
+    return (cfg.statuses[activeCategoryId] || 'live') !== 'hidden';
   }, [activeCategoryId]);
 
-  const isBookingLiveInSelectedArea =
-    !checkingArea &&
-    isCategoryEnabledInCatalog &&
-    !areaAvailability.isComingSoonArea &&
-    areaAvailability.isAvailable &&
-    areaAvailability.helperCount > 0;
-
-  useEffect(() => {
-    let active = true;
-    setCheckingArea(true);
-    checkAreaAvailability(city, activeCategoryId, workers)
-      .then((res) => {
-        if (active) {
-          setAreaAvailability(res);
-          setCheckingArea(false);
-        }
-      })
-      .catch(() => {
-        if (active) setCheckingArea(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [city, activeCategoryId, workers]);
+  const isBookingLiveInSelectedArea = isCategoryEnabledInCatalog;
 
   const cleanArea = city.replace(/\(coming soon\)/i, '').trim();
   const mobileAreaLabel = cleanArea === 'Deoria (All Areas)' ? 'Deoria' : cleanArea;
@@ -398,11 +362,11 @@ export default function CategoryPage() {
     },
     {
       q: isHi
-        ? `यदि ${cleanArea} में अभी मददगार उपलब्ध न हों या री-वर्क की ज़रूरत हो तो क्या होगा?`
-        : `What if helpers are not live in ${cleanArea} yet or I need 48-hour support?`,
+        ? `${cleanArea} में बुकिंग के बाद मददगार कैसे मिलता है और री-वर्क सहायता क्या है?`
+        : `How are helpers assigned in ${cleanArea} and how does 48-hour support work?`,
       a: isHi
-        ? `यदि ${cleanArea} में कोई सेवा अभी 'Coming soon' है तो आप 'Notify Me' से वेटलिस्ट अलर्ट पा सकते हैं। सक्रिय बुकिंग में काम पूरा होने के 48 घंटे के भीतर समस्या होने पर My Bookings या हेल्प डेस्क से निःशुल्क री-वर्क सहायता मिलती है।`
-        : `If this category shows Coming soon in ${cleanArea}, tap Notify Me When Live to join the area launch waitlist. For completed bookings, our Support Help Desk coordinates 48-hour re-work assistance at zero extra booking fee.`,
+        ? `${cleanArea} में सभी श्रेणियां फिक्स्ड रेट-कार्ड के साथ बुकिंग के लिए उपलब्ध हैं। बुकिंग के बाद हमारा सत्यापित स्थानीय समन्वयक नजदीकी आधार-सत्यापित मददगार नियुक्त करता है, और काम पूरा होने के 48 घंटे के भीतर समस्या होने पर निःशुल्क री-वर्क सहायता मिलती है।`
+        : `All listed categories have upfront fixed rate cards available to book in ${cleanArea}. After you book, our verified local coordinator assigns the nearest Aadhaar-verified helper, and every completed visit includes 48-hour re-work assistance at zero extra booking fee.`,
     },
   ];
 
@@ -434,11 +398,9 @@ export default function CategoryPage() {
 
       {/* Category Switcher Strip (direct route friendly) */}
       <nav aria-label="Service categories" className="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar pb-2 md:pb-3 mb-2.5 md:mb-3">
-        {SERVICES.filter((s) => (cfgStatuses[s.id] || 'coming_soon') !== 'hidden').map((s) => {
+        {SERVICES.filter((s) => (cfgStatuses[s.id] || 'live') !== 'hidden').map((s) => {
           const selected = s.id === activeCategoryId;
-          const isCatLive =
-            (cfgStatuses[s.id] || 'coming_soon') === 'live' &&
-            !areaAvailability.isComingSoonArea;
+          const isCatLive = (cfgStatuses[s.id] || 'live') !== 'hidden';
           return (
             <button
               key={s.id}
@@ -474,29 +436,10 @@ export default function CategoryPage() {
         </div>
         <div className="relative z-10 max-w-2xl w-full min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-2 md:mb-3 min-w-0">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-extrabold border whitespace-nowrap ${
-                isBookingLiveInSelectedArea
-                  ? 'bg-teal-600/90 text-white border-teal-300/60'
-                  : 'bg-accent-400 text-brand-950 border-accent-200'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isBookingLiveInSelectedArea ? 'bg-white animate-pulse' : 'bg-brand-950'
-                }`}
-              />
-              {isBookingLiveInSelectedArea ? (
-                <>
-                  <span className="md:hidden">{isHi ? `${mobileAreaLabel} में लाइव` : `Live in ${mobileAreaLabel}`}</span>
-                  <span className="hidden md:inline">{isHi ? `${cleanArea} में लाइव` : `Live now in ${cleanArea}`}</span>
-                </>
-              ) : (
-                <>
-                  <span className="md:hidden">{isHi ? `${mobileAreaLabel} • जल्द` : `Soon • ${mobileAreaLabel}`}</span>
-                  <span className="hidden md:inline">{isHi ? `${cleanArea} में जल्द आ रहा है` : `Coming soon in ${cleanArea}`}</span>
-                </>
-              )}
+            <span className="inline-flex items-center gap-1 rounded-full px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-extrabold border whitespace-nowrap bg-teal-600/90 text-white border-teal-300/60">
+              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+              <span className="md:hidden">{isHi ? `${mobileAreaLabel} में लाइव` : `Live in ${mobileAreaLabel}`}</span>
+              <span className="hidden md:inline">{isHi ? `${cleanArea} में लाइव` : `Live now in ${cleanArea}`}</span>
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-md px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs font-bold text-white border border-white/25 whitespace-nowrap">
               <ShieldCheck className="h-3 w-3 md:h-3.5 md:w-3.5 text-emerald-300 shrink-0" />
@@ -529,39 +472,6 @@ export default function CategoryPage() {
           </div>
         )}
       </div>
-
-      {/* COMING SOON AREA GATE BANNER */}
-      {!checkingArea && !isBookingLiveInSelectedArea && (
-        <div className="mb-4 md:mb-6 rounded-2xl border border-accent-300 bg-accent-50/90 p-3.5 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4 shadow-xs animate-fade-in">
-          <div className="flex items-start gap-3">
-            <div className="grid h-9 w-9 md:h-12 md:w-12 shrink-0 place-items-center rounded-xl bg-accent-400 text-brand-950 shadow-xs">
-              <Sparkles className="h-4 w-4 md:h-5 md:w-5" />
-            </div>
-            <div>
-              <div className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent-800 mb-1">
-                <span>Coming Soon in {cleanArea}</span>
-              </div>
-              <h2 className="font-display font-black text-brand-700 text-xs sm:text-base leading-snug">
-                {isHi
-                  ? `${cleanArea} में ${categoryData.title} सेवा जल्द शुरू हो रही है!`
-                  : `Verified ${categoryData.title}s are Launching Soon in ${cleanArea}!`}
-              </h2>
-              <p className="mt-0.5 text-[11px] md:text-xs text-slate-700 leading-snug md:leading-relaxed max-w-xl">
-                {isHi
-                  ? `वर्तमान में ${cleanArea} में कोई सत्यापित कारीगर ऑनलाइन नहीं है। बुकिंग अस्थायी रूप से अक्षम है।`
-                  : `No verified helpers online in ${cleanArea} yet. Tap below to get alerted at launch!`}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setShowNotifyModal(true)}
-            className="btn bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 md:py-2.5 px-4 min-h-[40px] md:min-h-[44px] text-xs rounded-xl shadow-soft shrink-0 self-start sm:self-auto flex items-center gap-1.5 active:scale-95 transition-transform"
-          >
-            <Bell className="h-3.5 w-3.5 md:h-4 md:w-4" />
-            <span>{isHi ? 'लॉन्च पर मुझे सूचित करें' : 'Notify Me When Live'}</span>
-          </button>
-        </div>
-      )}
 
       {/* SUB-TABS: Rate Card vs Verified Local Helpers vs Spare Parts */}
       <div className="flex flex-wrap sm:flex-nowrap border-b border-slate-200 mb-4 md:mb-6 gap-1.5 sm:gap-4 w-full max-w-full">
@@ -729,47 +639,67 @@ export default function CategoryPage() {
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2.5 md:gap-3">
-                      <div className="min-w-0">
-                        {adjustedSku.displayBadge && (
-                          <span className="hidden md:inline-block badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1.5">
-                            {adjustedSku.displayBadge}
-                          </span>
-                        )}
-                        <h3 className="font-display font-extrabold text-slate-950 text-sm md:text-base leading-snug">
-                          {isHi ? adjustedSku.titleHi : adjustedSku.title}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 md:text-slate-600">
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-slate-400 md:text-slate-500" />
-                            {adjustedSku.timeEstimateMins} mins
-                          </span>
-                          <span className="hidden md:inline">•</span>
-                          <span className="hidden md:inline text-emerald-700 font-semibold">{adjustedSku.guaranteeText}</span>
+                    <div className="flex items-start gap-2.5 md:gap-3.5">
+                      {adjustedSku.thumbnail && !failedThumbs[sku.id] ? (
+                        <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0 shadow-xs">
+                          <img
+                            src={adjustedSku.thumbnail}
+                            alt={isHi ? adjustedSku.titleHi : adjustedSku.title}
+                            loading="lazy"
+                            onError={() => setFailedThumbs((prev) => ({ ...prev, [sku.id]: true }))}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
-                      </div>
+                      ) : (
+                        <div
+                          className={`h-14 w-14 md:h-16 md:w-16 rounded-xl bg-gradient-to-br ${categoryData.accent} flex items-center justify-center text-white shrink-0 shadow-xs`}
+                        >
+                          <Icon className="h-6 w-6 md:h-7 md:w-7" />
+                        </div>
+                      )}
 
-                      <div className="text-right shrink-0">
-                        {adjustedSku.originalPrice && (
-                          <span className="block text-[10px] md:text-[11px] text-slate-500 md:text-slate-600 line-through font-bold leading-none mb-0.5">
-                            ₹{adjustedSku.originalPrice}
-                          </span>
-                        )}
-                        <div className="flex items-baseline justify-end gap-1 md:block">
-                          <span className="font-display text-lg md:text-2xl font-black text-slate-950 leading-none">
-                            ₹{adjustedSku.displayPrice}
-                          </span>
-                          {compactUnit && (
-                            <span className="text-[11px] md:block md:text-[10px] text-slate-500 md:text-slate-600 font-semibold md:font-bold md:uppercase md:mt-0.5">
-                              <span className="md:hidden">{compactUnit}</span>
-                              <span className="hidden md:inline">{adjustedSku.unitSuffix}</span>
+                      <div className="flex-1 min-w-0 flex items-start justify-between gap-2 md:gap-3">
+                        <div className="min-w-0">
+                          {adjustedSku.displayBadge && (
+                            <span className="hidden md:inline-block badge bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 mb-1">
+                              {adjustedSku.displayBadge}
                             </span>
                           )}
+                          <h3 className="font-display font-extrabold text-slate-950 text-sm md:text-base leading-snug">
+                            {isHi ? adjustedSku.titleHi : adjustedSku.title}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-0.5 md:mt-1 text-[11px] md:text-xs text-slate-500 md:text-slate-600">
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-slate-400 md:text-slate-500" />
+                              {adjustedSku.timeEstimateMins} mins
+                            </span>
+                            <span className="hidden md:inline">•</span>
+                            <span className="hidden md:inline text-emerald-700 font-semibold">{adjustedSku.guaranteeText}</span>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          {adjustedSku.originalPrice && (
+                            <span className="block text-[10px] md:text-[11px] text-slate-500 md:text-slate-600 line-through font-bold leading-none mb-0.5">
+                              ₹{adjustedSku.originalPrice}
+                            </span>
+                          )}
+                          <div className="flex items-baseline justify-end gap-1 md:block">
+                            <span className="font-display text-lg md:text-2xl font-black text-slate-950 leading-none">
+                              ₹{adjustedSku.displayPrice}
+                            </span>
+                            {compactUnit && (
+                              <span className="text-[11px] md:block md:text-[10px] text-slate-500 md:text-slate-600 font-semibold md:font-bold md:uppercase md:mt-0.5">
+                                <span className="md:hidden">{compactUnit}</span>
+                                <span className="hidden md:inline">{adjustedSku.unitSuffix}</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    <p className="mt-1 md:mt-2 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-1 md:line-clamp-none">
+                    <p className="mt-1.5 md:mt-2.5 text-xs text-slate-600 leading-snug md:leading-relaxed line-clamp-1 md:line-clamp-none">
                       {adjustedSku.displayDescription}
                     </p>
                   </div>
@@ -785,15 +715,7 @@ export default function CategoryPage() {
                       {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                     </button>
 
-                    {!checkingArea && !isBookingLiveInSelectedArea ? (
-                      <button
-                        onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-1.5 md:py-2.5 px-3 md:px-4 text-xs font-bold rounded-xl shadow-soft min-h-[36px] md:min-h-[44px] flex items-center gap-1.5 active:scale-95 shrink-0"
-                      >
-                        <Bell className="h-3.5 w-3.5" />
-                        <span>Notify When Live</span>
-                      </button>
-                    ) : qty === 0 ? (
+                    {qty === 0 ? (
                       <button
                         onClick={() => handleAddSku(sku.id)}
                         className="btn-primary py-1.5 md:py-2.5 px-3.5 md:px-5 text-xs font-bold rounded-xl shadow-soft min-h-[36px] md:min-h-[40px] active:scale-95 shrink-0"
@@ -1068,15 +990,7 @@ export default function CategoryPage() {
 
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[11px] text-emerald-700 font-bold">In-Stock at Local Shop</span>
-                    {!checkingArea && !isBookingLiveInSelectedArea ? (
-                      <button
-                        onClick={() => setShowNotifyModal(true)}
-                        className="btn bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3.5 text-xs font-bold rounded-xl shadow-soft min-h-[44px] flex items-center gap-1.5 active:scale-95"
-                      >
-                        <Bell className="h-3.5 w-3.5" />
-                        <span>Notify When Live</span>
-                      </button>
-                    ) : qty === 0 ? (
+                    {qty === 0 ? (
                       <button
                         onClick={() => handleAddPart(part.id)}
                         className="btn bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 px-4 text-xs font-black rounded-xl shadow-soft min-h-[40px] active:scale-95"
@@ -1250,15 +1164,6 @@ export default function CategoryPage() {
           onClose={() => setShowSurakshaModal(false)}
         />
       )}
-
-      {/* NOTIFY DEMAND MODAL */}
-      <NotifyDemandModal
-        open={showNotifyModal}
-        onClose={() => setShowNotifyModal(false)}
-        area={cleanArea}
-        city={areaAvailability.checkedCity}
-        serviceCategory={activeCategoryId}
-      />
     </div>
   );
 }
