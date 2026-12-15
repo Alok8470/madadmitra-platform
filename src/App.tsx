@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useState, useCallback } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -7,6 +7,7 @@ import Header from './components/Header';
 import Homepage from './components/Homepage';
 import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
+import IntroSplash from './components/IntroSplash';
 import type { UserProfile } from './types';
 
 // Performance Optimization: Dynamic Route & Modal Code-Splitting for Sub-2.5s LCP
@@ -56,6 +57,17 @@ function Shell() {
     setGlobalToast,
   } = useApp();
 
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('skipIntro') === '1') return false;
+    return view !== 'admin' && view !== 'admin-login' && view !== 'reset-password';
+  });
+
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
+
   // Keep page <title>, meta description, canonical, and OG tags unique per route
   useEffect(() => {
     const meta = getRouteSeoMeta(view, selectedCategory);
@@ -73,6 +85,7 @@ function Shell() {
 
   return (
     <div className="min-h-screen bg-[#F7F6F1] flex flex-col justify-between pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0 overflow-x-hidden w-full max-w-full">
+      {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
       {/* Floating Global Toast Alert */}
       {globalToast && (
         <div

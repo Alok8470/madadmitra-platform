@@ -135,3 +135,163 @@ html, body {
     background-color: transparent;
   }
 }
+
+/* MadadMitra Intro Splash Keyframes */
+@keyframes mm-arc-draw {
+  0% {
+    stroke-dasharray: 160;
+    stroke-dashoffset: 160;
+    opacity: 0.25;
+  }
+  70% {
+    stroke-dasharray: 160;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 160;
+    stroke-dashoffset: 0;
+    opacity: 0.75;
+  }
+}
+
+@keyframes mm-emblem-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+    clip-path: circle(0% at 50% 58%);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(0.92);
+    clip-path: circle(22% at 50% 56%);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.06);
+    clip-path: circle(85% at 50% 50%);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: circle(100% at 50% 50%);
+  }
+}
+
+@keyframes mm-ring-expand {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes mm-spark-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--spark-x) * 0.65), calc(-50% + var(--spark-y) * 0.65)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(0.35);
+  }
+}
+
+@keyframes mm-word-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mm-sheen-pass {
+  0% {
+    transform: translateX(-120%) skewX(-22deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(360%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes mm-progress-run {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.mm-intro-arc-left {
+  animation: mm-arc-draw 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mm-intro-arc-right {
+  animation: mm-arc-draw 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
+.mm-intro-emblem-bloom {
+  animation: mm-emblem-bloom 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.mm-intro-ring {
+  animation: mm-ring-expand 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both;
+}
+
+.mm-intro-ring-secondary {
+  animation: mm-ring-expand 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
+}
+
+.mm-intro-spark {
+  animation: mm-spark-pop 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mm-intro-word-in {
+  animation: mm-word-rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.mm-intro-word-in-delayed {
+  animation: mm-word-rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.mm-intro-sheen {
+  animation: mm-sheen-pass 0.72s ease-out forwards;
+}
+
+.mm-intro-progress {
+  animation: mm-progress-run 1.98s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-intro-arc-left,
+  .mm-intro-arc-right,
+  .mm-intro-emblem-bloom,
+  .mm-intro-ring,
+  .mm-intro-ring-secondary,
+  .mm-intro-spark,
+  .mm-intro-word-in,
+  .mm-intro-word-in-delayed,
+  .mm-intro-sheen,
+  .mm-intro-progress {
+    animation: none !important;
+  }
+}

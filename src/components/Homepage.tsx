@@ -4,6 +4,7 @@ import {
   Star,
   ShieldCheck,
   CheckCircle2,
+  Clock,
   Zap,
   ChevronDown,
   ChevronUp,
@@ -17,11 +18,11 @@ import {
   X,
   Wallet,
   KeyRound,
-  IndianRupee,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SERVICES, SERVICE_SKUS, SERVICE_SUBCATEGORIES, type ServiceId } from '../data/mockData';
+import { isDeoriaLocation } from '../services/availabilityService';
 import { setPendingPromoCode } from '../services/pricingService';
 import { getPlatformCatalogConfig, type PlatformCatalogConfig } from '../services/catalogConfigService';
 import { AadhaarVerifyExplainer } from './AadhaarVerifyExplainer';
@@ -39,7 +40,6 @@ export default function Homepage() {
     openAuthModal,
     setSelectedCategory,
     setSelectedSubCategory,
-    selectedCategory,
   } = useApp();
   const { language } = useLanguage();
   const isHi = language === 'hi';
@@ -63,6 +63,37 @@ export default function Homepage() {
   }, []);
 
   const cleanLocation = city.replace(/\(coming soon\)/i, '').trim() || 'Deoria';
+
+  const liveCount = useMemo(() => {
+    const isDeoriaSelected = isDeoriaLocation(city);
+    const sel = cleanLocation.toLowerCase();
+    return workers.filter((w) => {
+      if (!w.online) return false;
+      const wCity = (w.city || 'deoria').toLowerCase().trim();
+      const wArea = (w.primary_area || w.area || '').toLowerCase().trim();
+      if (isDeoriaSelected && (sel.includes('all areas') || sel === 'deoria')) {
+        return wCity.includes('deoria') || isDeoriaLocation(wArea);
+      }
+      return wArea.includes(sel) || sel.includes(wArea) || wCity === sel;
+    }).length;
+  }, [workers, city, cleanLocation]);
+
+  const availText =
+    liveCount > 0
+      ? `${liveCount} Verified Helper${liveCount === 1 ? '' : 's'} Available in ${cleanLocation}`
+      : `Verified Helpers Active in ${cleanLocation}`;
+
+  const CHIPS: Array<{ text: string; filterKey: ServiceId; subKey: string }> = isHi
+    ? [
+        { text: 'फ्लोर स्क्रबिंग (झाड़ू-पोछा)', filterKey: 'cleaner', subKey: 'maid' },
+        { text: 'बर्तन धुलाई', filterKey: 'cleaner', subKey: 'maid' },
+        { text: 'रसोई सफाई', filterKey: 'cleaner', subKey: 'cleaning' },
+      ]
+    : [
+        { text: 'Floor Scrubbing', filterKey: 'cleaner', subKey: 'maid' },
+        { text: 'Utensil Wash', filterKey: 'cleaner', subKey: 'maid' },
+        { text: 'Kitchen Clean', filterKey: 'cleaner', subKey: 'cleaning' },
+      ];
 
   const navigateToCategory = useCallback(
     (categoryId: ServiceId, subCategoryId: string | null = null) => {
@@ -302,253 +333,230 @@ export default function Homepage() {
         </section>
       </div>
 
-      {/* ════════════════════════ DESKTOP URBAN-CLEAN SPLIT HERO (>= 768px) ════════════════════════ */}
-      <section className="hidden md:block bg-white border-b border-slate-100">
-        <div className="mx-auto max-w-6xl px-4 pt-6 pb-8 lg:pt-8 lg:pb-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+      {/* ════════════════════════ DESKTOP HERO (>= 768px, Deep Navy-to-Slate Gradient) ════════════════════════ */}
+      <section className="hidden md:block relative w-full max-w-full bg-gradient-to-br from-[#0B2545] via-[#133858] to-[#1D4E6E] text-white hero-clip overflow-hidden" style={{ contain: 'paint' }}>
+        {/* Crisp dot-grid texture */}
+        <div
+          className="absolute inset-0 opacity-[0.09] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',
+            backgroundSize: '22px 22px',
+          }}
+        />
+        {/* Subtle ambient radial accents matching logo slate-blue & warm amber */}
+        <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-[#355C84]/35 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 bottom-0 h-72 w-72 rounded-full bg-[#F59B2B]/15 blur-3xl pointer-events-none" />
 
-            {/* ── LEFT COLUMN: Clean Headline + Framed "What are you looking for?" Picker Box ── */}
-            <div className="lg:col-span-5 min-w-0">
-              <h1 className="font-display text-3xl lg:text-[2.25rem] font-extrabold tracking-tight text-[#0B2545] leading-[1.15]">
-                {isHi
-                  ? 'आपके घर पर भरोसेमंद\nघरेलू सेवाएं'
-                  : 'Home services at\nyour doorstep'}
+        <div className="relative mx-auto max-w-6xl px-4 pt-8 pb-12 sm:pt-11 sm:pb-16 w-full min-w-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
+
+            {/* ── LEFT COLUMN: crisp white copy + search + frosted chips + CTA ── */}
+            <div className="lg:col-span-7 min-w-0">
+              {/* Live Location & Helper Status Pill */}
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white max-w-full min-w-0 mb-5 shadow-xs">
+                <span className="h-2 w-2 rounded-full shrink-0 bg-teal-300 animate-pulse" />
+                <span className="truncate min-w-0">{availText}</span>
+              </div>
+
+              {/* Primary Headline */}
+              <h1 className="font-display text-[1.9rem] sm:text-4xl lg:text-[3.05rem] font-extrabold leading-[1.09] tracking-tight text-white text-balance">
+                {isHi ? 'घर के लिए भरोसेमंद\nमददगार खोजें' : 'Find Trusted Helpers\nfor Your Home'}
               </h1>
+              <p className="mt-3 text-sm sm:text-base text-slate-100 leading-relaxed max-w-xl font-normal">
+                {isHi
+                  ? '₹119 से सेवाएं शुरू • ₹29+ बुकिंग शुल्क ऑनलाइन • 0% कमीशन के साथ सीधे आधार-सत्यापित मददगार को भुगतान।'
+                  : 'Services starting from ₹119 • ₹29+ booking fee online • 0% commission for helpers — pay your verified helper directly after work.'}
+              </p>
 
-              {/* Clean bordered service selector box */}
-              <div className="mt-5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_12px_rgba(11,37,69,0.04)]">
-                <p className="text-sm font-semibold text-slate-500 mb-3.5">
-                  {isHi ? 'आप क्या खोज रहे हैं?' : 'What are you looking for?'}
-                </p>
-
-                <div className="grid grid-cols-3 gap-x-3 gap-y-3">
-                  {visibleServices.map((s) => {
-                    const Icon = s.icon;
-                    const isActive = selectedCategory === s.id;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => handleOpenService(s.id)}
-                        className={`group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none transition-transform active:scale-[0.97] ${
-                          isActive ? 'opacity-100' : ''
-                        }`}
-                      >
-                        <div
-                          className={`w-full aspect-[4/3] rounded-xl bg-[#F5F5F7] group-hover:bg-slate-200/75 p-1 overflow-hidden flex items-center justify-center transition-colors ${
-                            isActive ? 'ring-2 ring-[#0B2545]' : ''
-                          }`}
-                        >
-                          {s.iconImage ? (
-                            <img
-                              src={s.iconImage}
-                              alt={s.title}
-                              width={360}
-                              height={360}
-                              loading="eager"
-                              decoding="async"
-                              className="h-full w-full rounded-lg object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <Icon className="h-6 w-6 text-[#0B2545]" />
-                          )}
-                        </div>
-                        <span className="mt-2 text-[11.5px] font-semibold text-slate-800 group-hover:text-[#0B2545] leading-snug line-clamp-2">
-                          {s.title}
-                        </span>
-                      </button>
-                    );
-                  })}
-
-                  {/* Priority Dispatch tile inside picker */}
-                  <button
-                    type="button"
-                    onClick={() => setShowSosModal(true)}
-                    className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none transition-transform active:scale-[0.97]"
-                  >
-                    <div className="w-full aspect-[4/3] rounded-xl bg-[#0B2545]/[0.05] group-hover:bg-[#0B2545]/10 flex items-center justify-center transition-colors">
-                      <div className="h-10 w-10 rounded-full bg-[#E59A2B] text-[#0B2545] flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
-                        <Zap className="h-5 w-5 fill-[#0B2545]" />
-                      </div>
-                    </div>
-                    <span className="mt-2 text-[11.5px] font-semibold text-slate-800 group-hover:text-[#0B2545] leading-snug line-clamp-2">
-                      {isHi ? 'प्राथमिकता डिस्पैच' : 'Priority Dispatch'}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Compact inline search bar right inside/below picker */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleSearch();
-                  }}
-                  className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2"
-                >
+              {/* Streamlined Single White Search Bar */}
+              <div className="mt-6 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-white/25 w-full max-w-xl min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      aria-label={isHi ? 'सेवा खोजें' : 'Search for service'}
-                      placeholder={isHi ? 'मेड, सफाई, पंखा, नल रिपेयर...' : 'Search maid, kitchen clean, fan repair...'}
-                      className="w-full rounded-xl bg-[#F5F5F7] focus:bg-white border border-transparent focus:border-slate-300 py-2.5 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-500 outline-none transition-colors"
+                      onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                      aria-label={isHi ? 'सेवा खोजें' : 'Search for home service'}
+                      placeholder={isHi ? 'सफाईकर्मी, इलेक्ट्रीशियन, प्लंबर खोजें...' : 'Search for maid, electrician, plumber...'}
+                      className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-[#24496D]/30 transition min-w-0"
                     />
                   </div>
                   <button
-                    type="submit"
-                    className="shrink-0 rounded-xl bg-[#0B2545] hover:bg-[#133858] text-white px-4 py-2.5 text-xs font-bold transition-colors cursor-pointer"
+                    type="button"
+                    onClick={handleSearch}
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#24496D] hover:bg-[#1B3957] active:scale-95 text-white px-4 sm:px-5 py-3 min-h-[44px] text-sm font-bold shadow-md transition-all cursor-pointer"
                   >
-                    {isHi ? 'खोजें' : 'Search'}
+                    <Search className="h-4 w-4 shrink-0" />
+                    <span>{isHi ? 'खोजें' : 'Search'}</span>
                   </button>
-                </form>
-              </div>
-            </div>
-
-            {/* ── RIGHT COLUMN: Calm Lifestyle Mosaic Showcase + Trust Bar (Urban Company Reference) ── */}
-            <div className="lg:col-span-7 flex flex-col justify-between gap-5 min-w-0">
-              <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => handleOpenService('cleaner', 'maid')}
-                  className="group relative block w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer text-left"
-                >
-                  <img
-                    src="/hero-helper.jpg"
-                    alt="Verified domestic helper cleaning Indian kitchen counter"
-                    loading="eager"
-                    decoding="async"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                  <div className="absolute bottom-3 left-3.5 right-3.5 text-white">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                      {isHi ? 'रोज़मर्रा की मदद' : 'House Maid & Kitchen'}
-                    </span>
-                    <div className="text-sm font-bold leading-snug">
-                      {isHi ? '₹119 से तय रेट-कार्ड' : 'Upfront plans from ₹119'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleOpenService('electrician')}
-                  className="group relative block w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer text-left"
-                >
-                  <img
-                    src="/images/tasks/electrician.jpg"
-                    alt="Electrician fixing modular switchboard"
-                    loading="eager"
-                    decoding="async"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                  <div className="absolute bottom-2.5 left-3.5 text-white text-xs font-bold">
-                    {isHi ? 'इलेक्ट्रीशियन • ₹89 से' : 'Electrician • From ₹89'}
-                  </div>
-                </button>
-              </div>
-
-              <div className="space-y-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => handleOpenService('cleaner', 'cleaning')}
-                  className="group relative block w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer text-left"
-                >
-                  <img
-                    src="/images/tasks/clean-kitchen.jpg"
-                    alt="Deep cleaned Indian kitchen granite counter and stove"
-                    loading="eager"
-                    decoding="async"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                  <div className="absolute bottom-2.5 left-3.5 text-white text-xs font-bold">
-                    {isHi ? 'रसोई व बाथरूम सफाई' : 'Kitchen & Bath Scrub'}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleOpenService('plumber')}
-                  className="group relative block w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer text-left"
-                >
-                  <img
-                    src="/images/tasks/plumber.jpg"
-                    alt="Plumber fixing kitchen chrome mixer tap"
-                    loading="eager"
-                    decoding="async"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                  <div className="absolute bottom-3 left-3.5 right-3.5 text-white">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-teal-200">
-                      {isHi ? 'प्लंबर व कारपेंटर' : 'Repairs & Sanitary'}
-                    </span>
-                    <div className="text-sm font-bold leading-snug">
-                      {isHi ? '₹89 से तुरंत सुधार' : 'Fixed rates • 48-hr support'}
-                    </div>
-                  </div>
-                </button>
-              </div>
-              </div>
-
-              {/* Clean balanced inline trust bar aligned beneath photo collage */}
-              <div className="rounded-2xl bg-[#F7F7F8] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-5 w-5 text-[#2C6E7F] shrink-0" />
-                  <div>
-                    <div className="text-xs font-extrabold text-[#0B2545] leading-none">
-                      {isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {isHi ? 'सहमति-आधारित KYC' : 'Consent KYC pros'}
-                    </div>
-                  </div>
                 </div>
+              </div>
 
-                <div className="flex items-center gap-2.5">
-                  <IndianRupee className="h-4.5 w-4.5 text-[#E59A2B] shrink-0" />
-                  <div>
-                    <div className="text-xs font-extrabold text-[#0B2545] leading-none">
-                      {isHi ? '0% कमीशन' : '0% Commission'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {isHi ? 'सीधे मददगार को भुगतान' : 'Pay helper directly'}
-                    </div>
-                  </div>
-                </div>
+              {/* Clean Translucent Task Chips Underneath */}
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 min-w-0">
+                {CHIPS.map((chip, idx) => {
+                  const isPrimaryHighlight = idx === 0;
+                  return (
+                    <button
+                      key={chip.text}
+                      type="button"
+                      onClick={() => handleOpenService(chip.filterKey, chip.subKey)}
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full active:scale-95 text-xs font-bold transition-all cursor-pointer ${
+                        isPrimaryHighlight
+                          ? 'bg-[#E59A2B] hover:bg-[#EDA942] text-[#0B2545] shadow-md'
+                          : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-sm'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                          isPrimaryHighlight ? 'bg-[#0B2545]' : 'bg-teal-300'
+                        }`}
+                      />
+                      <span>{chip.text}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                <div className="flex items-center gap-2.5">
-                  <Tag className="h-4.5 w-4.5 text-[#0B2545] shrink-0" />
-                  <div>
-                    <div className="text-xs font-extrabold text-[#0B2545] leading-none">
-                      {isHi ? 'तय रेट-कार्ड' : 'Fixed Rate Cards'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {isHi ? '₹119 से शुरू' : 'Starting from ₹119'}
-                    </div>
-                  </div>
-                </div>
+              {/* Priority Dispatch CTA & Cohesive Glass Trust Strip */}
+              <div className="mt-5 flex flex-wrap items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setShowSosModal(true)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#E59A2B] hover:bg-[#EDA942] active:scale-95 text-[#0B2545] font-black px-5 py-2.5 text-xs sm:text-sm shadow-lg transition-all min-h-[44px] cursor-pointer"
+                >
+                  <Zap className="h-4 w-4 fill-[#0B2545] shrink-0" />
+                  <span className="leading-tight">{isHi ? '🚨 प्राथमिकता डिस्पैच (+₹30)' : 'Priority Dispatch (+₹30)'}</span>
+                </button>
+
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
+                  <ShieldCheck className="h-3.5 w-3.5 text-teal-300 shrink-0" />
+                  <span>{isHi ? 'आधार सत्यापित' : 'Aadhaar Verified'}</span>
+                </span>
+
+                <AadhaarVerifyExplainer isHi={isHi} dark />
+
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
+                  <Clock className="h-3.5 w-3.5 text-[#E59A2B] shrink-0" />
+                  <span>{isHi ? 'तेज़ स्थानीय सहायता' : 'Fast local response'}</span>
+                </span>
 
                 {showAggregateRating && computedAvgRating && (
-                  <div className="flex items-center gap-2">
-                    <Star className="h-4.5 w-4.5 text-[#E59A2B] fill-[#E59A2B] shrink-0" />
-                    <div>
-                      <div className="text-xs font-extrabold text-[#0B2545] leading-none">
-                        {computedAvgRating}★
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {isHi ? 'सत्यापित रेटिंग' : 'Service Rating'}
-                      </div>
-                    </div>
-                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 backdrop-blur-md text-white px-3.5 py-2 min-h-[44px] text-xs font-semibold">
+                    <Star className="h-3.5 w-3.5 text-[#E59A2B] fill-[#E59A2B] shrink-0" />
+                    <span>{computedAvgRating}★</span>
+                  </span>
                 )}
               </div>
             </div>
 
+            {/* ── RIGHT COLUMN: Balanced Showcase Card (Zero Overlapping Elements) ── */}
+            <div className="hidden lg:flex lg:col-span-5 items-center justify-center">
+              <div className="w-full max-w-md rounded-3xl bg-white border border-white/25 p-3 shadow-2xl space-y-3">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#EAE8DF]">
+                  <img
+                    src="/hero-helper.jpg"
+                    alt={
+                      isHi
+                        ? 'घर की रसोई साफ करती आधार-सत्यापित मददगार'
+                        : 'Aadhaar-verified Indian home care helper cleaning a sunlit kitchen counter'
+                    }
+                    width={1024}
+                    height={768}
+                    loading="eager"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+
+                <div className="rounded-2xl bg-[#FAF9F5] border border-[#EAE7DD] p-4 flex items-center justify-between gap-3 text-slate-900">
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#24496D]">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      <span>{isHi ? 'आधार-सत्यापित मददगार' : 'Aadhaar-Verified Helpers'}</span>
+                    </div>
+                    <p className="text-sm font-black text-[#0B2545] mt-1 leading-tight">
+                      {isHi ? '₹119 से सेवाएं • ₹29+ बुकिंग शुल्क' : 'Services from ₹119 • ₹29+ booking fee'}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">
+                      {isHi ? '0% कमीशन • तय रेट-कार्ड' : '0% helper commission • Fixed rate-card'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenService('cleaner')}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#E59A2B] hover:bg-[#EDA942] text-[#0B2545] px-4 py-2.5 min-h-[44px] text-xs font-extrabold shadow-soft transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>{isHi ? 'बुक करें →' : 'Book Now →'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>{/* end grid */}
+        </div>
+      </section>
+
+      {/* ════════════════════════ DESKTOP WORK CARDS SECTION ("WHAT ARE YOU LOOKING FOR?") ════════════════════════ */}
+      <section className="hidden md:block mx-auto max-w-6xl px-4 mt-8 w-full min-w-0">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_rgba(11,37,69,0.04)]">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-lg font-extrabold text-[#0B2545]">
+              {isHi ? 'आप क्या खोज रहे हैं?' : 'What are you looking for?'}
+            </h2>
+            <span className="text-xs font-semibold text-slate-500">
+              {isHi ? 'चुनने के लिए किसी भी सेवा पर क्लिक करें' : 'Pick any service to view fixed rate cards'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-4">
+            {visibleServices.map((s) => {
+              const Icon = s.icon;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => handleOpenService(s.id)}
+                  className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none transition-transform active:scale-[0.98]"
+                >
+                  <div className="w-full aspect-[4/3] rounded-2xl bg-[#F5F5F7] group-hover:bg-slate-200/75 p-1.5 overflow-hidden flex items-center justify-center transition-colors">
+                    {s.iconImage ? (
+                      <img
+                        src={s.iconImage}
+                        alt={s.title}
+                        width={360}
+                        height={360}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full rounded-xl object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <Icon className="h-7 w-7 text-[#0B2545]" />
+                    )}
+                  </div>
+                  <span className="mt-2.5 text-xs font-semibold text-slate-800 group-hover:text-[#0B2545] leading-snug line-clamp-2">
+                    {s.title}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Priority Dispatch tile to keep the 4x2 grid balanced */}
+            <button
+              type="button"
+              onClick={() => setShowSosModal(true)}
+              className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none transition-transform active:scale-[0.98]"
+            >
+              <div className="w-full aspect-[4/3] rounded-2xl bg-[#F5F5F7] group-hover:bg-slate-200/75 flex items-center justify-center transition-colors">
+                <div className="h-12 w-12 rounded-full bg-[#E59A2B] text-[#0B2545] flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                  <Zap className="h-5 w-5 fill-[#0B2545]" />
+                </div>
+              </div>
+              <span className="mt-2.5 text-xs font-semibold text-slate-800 group-hover:text-[#0B2545] leading-snug line-clamp-2">
+                {isHi ? 'प्राथमिकता डिस्पैच' : 'Priority Dispatch'}
+              </span>
+            </button>
           </div>
         </div>
       </section>
