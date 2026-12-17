@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, Home, RefreshCw } from 'lucide-react';
+import { reportClientError } from '../utils/telemetry';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -44,6 +45,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('MadadMitra ErrorBoundary caught error:', error, errorInfo);
+    reportClientError(error, 'error_boundary', this.props.fallbackTitle);
     this.setState({
       errorStack: errorInfo?.componentStack || error?.stack || '',
     });

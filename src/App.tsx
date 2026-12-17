@@ -61,10 +61,21 @@ function Shell() {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
     if (params.get('skipIntro') === '1') return false;
-    return view !== 'admin' && view !== 'admin-login' && view !== 'reset-password';
+    try {
+      if (window.sessionStorage.getItem('mm_intro_seen') === '1') return false;
+    } catch {
+      // ignore storage errors
+    }
+    // Only show splash on homepage landing; deep links open immediately for fast LCP
+    return view === 'home';
   });
 
   const handleIntroComplete = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('mm_intro_seen', '1');
+    } catch {
+      // ignore storage errors
+    }
     setShowIntro(false);
   }, []);
 

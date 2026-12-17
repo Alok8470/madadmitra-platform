@@ -27,8 +27,10 @@ import {
 } from '../services/pricingService';
 import { initiateAutoDispatch, type DispatchInitiationResult } from '../services/dispatchService';
 import { insertBookingToSupabase } from '../services/bookingService';
+import { parseAreaAndCity } from '../services/availabilityService';
 import {
   CHECKOUT_TIME_SLOTS,
+  generateSecureOtp,
   getFirstAvailableTimeSlot,
   getLocalDateString,
   isTimeSlotPassed,
@@ -79,7 +81,31 @@ interface Props {
 
 const NEUTRAL_AREA = 'Deoria (All Areas)';
 
-function resolveProfileArea(user: UserProfile | null): string {
+function resolveProfileArea(
+  user: UserProfile | null,
+  selectedLocationArea: string,
+  isDeoriaScope: boolean
+): string {
+  if (!isDeoriaScope) {
+    return selectedLocationArea && !selectedLocationArea.toLowerCase().includes('all areas')
+      ? selectedLocationArea
+      : '';
+  }
+
+  const cleanHeaderArea = selectedLocationArea.trim();
+  if (
+    cleanHeaderArea &&
+    !cleanHeaderArea.toLowerCase().includes('all areas') &&
+    cleanHeaderArea.toLowerCase() !== 'deoria'
+  ) {
+    const headerMatch = DEORIA_CUSTOMER_AREAS.find(
+      (a) =>
+        a.toLowerCase() === cleanHeaderArea.toLowerCase() ||
+        cleanHeaderArea.toLowerCase().includes(a.toLowerCase())
+    );
+    if (headerMatch) return headerMatch;
+  }
+
   if (!user || !user.area) return NEUTRAL_AREA;
   const clean = user.area.trim();
   if (!clean || clean.toLowerCase().includes('all areas') || clean.toLowerCase() === 'deoria') {
@@ -117,10 +143,17 @@ export default function RateCardCheckoutModal({
   onClearPreferredHelper,
   onDispatchConfirmed,
 }: Props) {
-  const { currentUser, workers, bookings, addBooking, cancelBooking, refreshBookings, openAuthModal, showToast } = useApp();
+  const { city, currentUser, workers, bookings, addBooking, cancelBooking, refreshBookings, openAuthModal, showToast } = useApp();
+
+  const parsedLocation = parseAreaAndCity(city);
+  const selectedHubCity = parsedLocation.city || 'Deoria';
+  const isDeoriaScope = parsedLocation.isDeoriaScope;
+  const selectedLocationArea = parsedLocation.area || NEUTRAL_AREA;
 
   const todayLocalDate = getLocalDateString();
-  const [bookingArea, setBookingArea] = useState<string>(() => resolveProfileArea(currentUser));
+  const [bookingArea, setBookingArea] = useState<string>(() =>
+    resolveProfileArea(currentUser, selectedLocationArea, isDeoriaScope)
+  );
   const [landmark, setLandmark] = useState('');
   const [bookingDate, setBookingDate] = useState<string>(todayLocalDate);
   const [selectedTime, setSelectedTime] = useState<string>(
@@ -145,14 +178,21 @@ export default function RateCardCheckoutModal({
     }
   }, [emergencyAllowed, isEmergency]);
 
-  // Auto-fill from profile.area ONLY when signed in; reset to neutral when logged out
+  // Sync with header location / profile.area; reset to neutral when logged out in Deoria
   useEffect(() => {
     let active = true;
-    if (currentUser) {
-      const profileArea = resolveProfileArea(currentUser);
-      if (profileArea !== NEUTRAL_AREA) {
-        setBookingArea((prev) => (prev === NEUTRAL_AREA ? profileArea : prev));
+    const resolvedArea = resolveProfileArea(currentUser, selectedLocationArea, isDeoriaScope);
+    if (!isDeoriaScope) {
+      setBookingArea(resolvedArea);
+    } else if (currentUser) {
+      if (resolvedArea !== NEUTRAL_AREA) {
+        setBookingArea((prev) => (prev === NEUTRAL_AREA ? resolvedArea : prev));
       }
+    } else {
+      setBookingArea(resolvedArea);
+    }
+
+    if (currentUser) {
       // Check public.promo_redemptions in Supabase before auto-applying MADADDO
       const pending = getPendingPromoCode();
       checkPromoRedemptionInDb(currentUser.id, LAUNCH_PROMO_CODE, bookings).then(({ redeemed }) => {
@@ -171,14 +211,13 @@ export default function RateCardCheckoutModal({
         }
       });
     } else {
-      setBookingArea(NEUTRAL_AREA);
       setAppliedPromoCode(null);
       setPromoMessage('');
     }
     return () => {
       active = false;
     };
-  }, [currentUser, appliedPromoCode, bookings]);
+  }, [currentUser, appliedPromoCode, bookings, selectedLocationArea, isDeoriaScope]);
 
   if (!open) return null;
 
@@ -215,7 +254,8 @@ export default function RateCardCheckoutModal({
   const platformFee = isPromoApplied ? 0 : basePlatformFee;
   const totalAmount = servicesTotal + platformFee;
 
-  const fullAddress = `Deoria, ${bookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
+  const resolvedBookingArea = bookingArea.trim() || selectedHubCity;
+  const fullAddress = `${selectedHubCity}, ${resolvedBookingArea}${landmark.trim() ? ` — ${landmark.trim()}` : ''}`;
 
   const handleApplyPromo = async (codeOverride?: string) => {
     const targetCode = typeof codeOverride === 'string' ? codeOverride : promoInput;
@@ -256,12 +296,16 @@ export default function RateCardCheckoutModal({
       return;
     }
 
-    if (!bookingArea.trim() || bookingArea === NEUTRAL_AREA) {
-      setAreaError('Please select a specific Deoria colony / area (cannot leave on Select Colony).');
+    if (!bookingArea.trim() || (isDeoriaScope && bookingArea === NEUTRAL_AREA)) {
+      setAreaError(
+        isDeoriaScope
+          ? 'Please select a specific Deoria colony / area (cannot leave on Select Colony).'
+          : `Please enter your locality / area in ${selectedHubCity}.`
+      );
       return;
     }
 
-    const landmarkErrMsg = validateDeoriaLandmark(landmark, bookingArea);
+    const landmarkErrMsg = validateDeoriaLandmark(landmark, bookingArea, selectedHubCity);
     if (landmarkErrMsg) {
       setLandmarkError(landmarkErrMsg);
       return;
@@ -326,11 +370,11 @@ export default function RateCardCheckoutModal({
       customerId: currentUser.id,
       serviceName: serviceTitle,
       serviceId,
-      area: bookingArea,
+      area: resolvedBookingArea,
       landmark: landmark.trim(),
       amount: servicesTotal,
       platformFee,
-      city: 'Deoria',
+      city: selectedHubCity,
     });
 
     if (!insertRes.success || !insertRes.booking) {
@@ -362,8 +406,8 @@ export default function RateCardCheckoutModal({
       }
     }
 
-    const startOtp = Math.floor(1000 + Math.random() * 9000).toString();
-    const endOtp = Math.floor(1000 + Math.random() * 9000).toString();
+    const startOtp = generateSecureOtp();
+    const endOtp = generateSecureOtp();
 
     const itemizedNotes = [
       ...addedSkuItems.map((x) => `${x.sku.title} ×${x.qty} (${FREQUENCY_LABELS[planFrequency]})`),
@@ -388,8 +432,8 @@ export default function RateCardCheckoutModal({
       dispatchRes = await initiateAutoDispatch({
         bookingId: savedBooking.id,
         serviceCategory: serviceId,
-        customerArea: bookingArea,
-        city: 'Deoria',
+        customerArea: resolvedBookingArea,
+        city: selectedHubCity,
         landmark: landmark.trim(),
         customerId: currentUser.id,
         customerName: currentUser.fullName,
@@ -428,8 +472,8 @@ export default function RateCardCheckoutModal({
       amount: servicesTotal,
       totalAmount,
       isUrgentSOS: isEmergency,
-      city: 'Deoria',
-      area: bookingArea,
+      city: selectedHubCity,
+      area: resolvedBookingArea,
       landmark: landmark.trim(),
       address: fullAddress,
       notes: itemizedNotes,
@@ -806,7 +850,7 @@ export default function RateCardCheckoutModal({
                 <div className="rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 bg-white">
                   <h3 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                     <MapPin className="h-4 w-4 text-brand-600" />
-                    <span>Service Location in Deoria</span>
+                    <span>Service Location in {selectedHubCity}</span>
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -814,35 +858,50 @@ export default function RateCardCheckoutModal({
                       <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
                         <span>City</span>
                         <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
-                          Fixed Hub
+                          {isDeoriaScope ? 'Active Hub' : 'Selected City'}
                         </span>
                       </label>
                       <input
                         type="text"
                         readOnly
-                        value="Deoria"
+                        value={selectedHubCity}
                         className="input mt-1 text-xs bg-slate-100 text-slate-700 font-bold cursor-not-allowed border-slate-200"
                       />
                     </div>
                     <div>
                       <label className="text-xs font-bold text-slate-700">Area / Locality *</label>
-                      <select
-                        value={bookingArea}
-                        onChange={(e) => {
-                          setBookingArea(e.target.value);
-                          if (areaError) setAreaError('');
-                        }}
-                        className={`input mt-1 text-xs bg-white font-semibold cursor-pointer ${
-                          areaError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''
-                        }`}
-                      >
-                        <option value={NEUTRAL_AREA}>Deoria (All Areas) — Select Colony</option>
-                        {DEORIA_CUSTOMER_AREAS.map((area) => (
-                          <option key={area} value={area}>
-                            {area}
-                          </option>
-                        ))}
-                      </select>
+                      {isDeoriaScope ? (
+                        <select
+                          value={bookingArea}
+                          onChange={(e) => {
+                            setBookingArea(e.target.value);
+                            if (areaError) setAreaError('');
+                          }}
+                          className={`input mt-1 text-xs bg-white font-semibold cursor-pointer ${
+                            areaError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''
+                          }`}
+                        >
+                          <option value={NEUTRAL_AREA}>Deoria (All Areas) — Select Colony</option>
+                          {DEORIA_CUSTOMER_AREAS.map((area) => (
+                            <option key={area} value={area}>
+                              {area}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={bookingArea}
+                          onChange={(e) => {
+                            setBookingArea(e.target.value);
+                            if (areaError) setAreaError('');
+                          }}
+                          placeholder={`Locality / Sector in ${selectedHubCity}`}
+                          className={`input mt-1 text-xs bg-white font-semibold ${
+                            areaError ? 'border-rose-500 ring-2 ring-rose-500/20' : ''
+                          }`}
+                        />
+                      )}
                       {areaError && (
                         <p className="text-xs text-rose-600 font-bold mt-1">{areaError}</p>
                       )}
@@ -940,7 +999,7 @@ export default function RateCardCheckoutModal({
 
                 {/* Early-Launch Reassurance Note */}
                 <p className="text-[11px] text-slate-500 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-                  🕒 Early launch in Deoria: matching with an available helper may take a few minutes.
+                  🕒 Early launch in {selectedHubCity}: matching with an available helper may take a few minutes.
                 </p>
 
                 {submitError && (

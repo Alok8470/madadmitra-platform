@@ -13,22 +13,22 @@ const DOMAIN = 'https://madadmitra.work';
 export function getRouteSeoMeta(view: View, selectedCategory?: string | null): RouteSeoMeta {
   if (view === 'category') {
     const catKey = (selectedCategory || '').toLowerCase() as ServiceId;
-    const catLabel = (catKey && SERVICE_LABELS[catKey]) || 'Deoria Home Services';
+    const catLabel = (catKey && SERVICE_LABELS[catKey]) || 'Home Services';
     const querySuffix = catKey ? `?service=${encodeURIComponent(catKey)}` : '';
 
     if (catKey === 'cleaner') {
       return {
-        title: 'House Maid & Cleaning in Deoria — From ₹119 | MadadMitra',
+        title: 'House Maid & Cleaning — From ₹119 | MadadMitra',
         description:
-          'Book Aadhaar-verified house maids & cleaners in Deoria from ₹119. Transparent rate cards, ₹29+ booking fee & 48-hour re-work support.',
+          'Book Aadhaar-verified house maids & cleaners starting in Deoria and expanding across cities from ₹119. Fixed rate cards, ₹29+ booking fee & 48-hour re-work support.',
         canonicalPath: `/category${querySuffix}`,
         robots: 'index, follow',
       };
     }
 
     return {
-      title: `${catLabel} in Deoria — Verified Local Helpers | MadadMitra`,
-      description: `Explore fixed rate cards & join the Deoria waitlist for ${catLabel} on MadadMitra. Aadhaar-verified partners with 0% helper commission.`,
+      title: `${catLabel} — Verified Local Helpers | MadadMitra`,
+      description: `Explore fixed rate cards & book verified helpers for ${catLabel} on MadadMitra across active localities. Aadhaar-verified partners with 0% helper commission.`,
       canonicalPath: `/category${querySuffix}`,
       robots: 'index, follow',
     };
@@ -37,17 +37,17 @@ export function getRouteSeoMeta(view: View, selectedCategory?: string | null): R
   switch (view) {
     case 'partner-join':
       return {
-        title: 'Join MadadMitra Deoria as a Helper — 0% Commission Partner',
+        title: 'Join MadadMitra as a Helper — 0% Commission Partner',
         description:
-          'Become an Aadhaar-verified MadadMitra partner in Deoria. Keep 100% of your service earnings with 0% commission plus 5 free acceptance credits.',
+          'Become an Aadhaar-verified MadadMitra partner in your city or locality. Keep 100% of your service earnings with 0% commission plus 5 free acceptance credits.',
         canonicalPath: '/partner-join',
         robots: 'index, follow',
       };
     case 'partner-pass':
       return {
-        title: 'Partner Pass & Acceptance Credits — Deoria Helpers | MadadMitra',
+        title: 'Partner Pass & Acceptance Credits — Helpers | MadadMitra',
         description:
-          'Manage MadadMitra Deoria Partner Pass plans & job acceptance credits. Keep 100% of every household Cash or UPI payment with zero commission.',
+          'Manage MadadMitra Partner Pass plans & job acceptance credits. Keep 100% of every household Cash or UPI payment with zero commission.',
         canonicalPath: '/partner-pass',
         robots: 'index, follow',
       };
@@ -119,9 +119,9 @@ export function getRouteSeoMeta(view: View, selectedCategory?: string | null): R
     case 'home':
     default:
       return {
-        title: 'MadadMitra — Verified Maids & Home Helpers in Deoria',
+        title: 'MadadMitra — Verified Maids & Home Helpers Across Your Neighbourhood',
         description:
-          'Book Aadhaar-verified maids & home cleaners in Deoria (Raghav Nagar, Civil Lines, Bhatwaliya). Services from ₹119; booking fee ₹29+ (0% commission).',
+          'Book Aadhaar-verified maids, cleaners, electricians, plumbers & home helpers (active in Deoria & expanding across cities). Services from ₹119; 0% helper commission.',
         canonicalPath: '/',
         robots: 'index, follow',
       };

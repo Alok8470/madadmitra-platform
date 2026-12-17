@@ -2,7 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
+import { installGlobalErrorHandlers } from './utils/telemetry.ts';
 import './index.css';
+
+installGlobalErrorHandlers();
 
 // Register PWA service worker in production; unregister stale workers in local dev so edits load immediately
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

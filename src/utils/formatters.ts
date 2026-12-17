@@ -12,9 +12,13 @@ export const CHECKOUT_TIME_SLOTS = [
 ] as const;
 
 /**
- * Validates that a Deoria landmark/address is meaningful (>= 6 chars) and does not merely repeat the area name.
+ * Validates that a landmark/address is meaningful (>= 6 chars) and does not merely repeat the area or city name.
  */
-export function validateDeoriaLandmark(rawLandmark: string, selectedArea: string): string | null {
+export function validateDeoriaLandmark(
+  rawLandmark: string,
+  selectedArea: string,
+  selectedCity = 'Deoria'
+): string | null {
   const clean = rawLandmark.trim();
   if (!clean || clean.length < 6) {
     return 'Please enter your House No., Gali & nearby landmark (at least 6 characters).';
@@ -22,16 +26,35 @@ export function validateDeoriaLandmark(rawLandmark: string, selectedArea: string
   const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const normLandmark = normalize(clean);
   const normArea = normalize(selectedArea);
+  const normCity = normalize(selectedCity);
   if (
-    normArea &&
-    (normLandmark === normArea ||
-      normLandmark === `${normArea}deoria` ||
-      normLandmark === `deoria${normArea}` ||
-      normLandmark === 'deoria')
+    (normArea &&
+      (normLandmark === normArea ||
+        (normCity && (normLandmark === `${normArea}${normCity}` || normLandmark === `${normCity}${normArea}`)))) ||
+    (normCity && normLandmark === normCity)
   ) {
     return `Please include a specific house no., gali, or nearby landmark rather than repeating "${selectedArea}".`;
   }
   return null;
+}
+
+/**
+ * Generates a 4-digit OTP ("1000"-"9999") using Web Crypto CSPRNG when available.
+ */
+export function generateSecureOtp(): string {
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (cryptoObj?.getRandomValues) {
+    // Rejection sample to avoid modulo bias on 9000 possible values
+    const maxValid = Math.floor(0x100000000 / 9000) * 9000;
+    const buf = new Uint32Array(1);
+    let rand = 0;
+    do {
+      cryptoObj.getRandomValues(buf);
+      rand = buf[0];
+    } while (rand >= maxValid);
+    return String(1000 + (rand % 9000));
+  }
+  return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 /**
