@@ -274,7 +274,33 @@ export default function Homepage() {
               id="mobile-hero-ad-slot"
               aria-label="Featured advertisement space"
               className="mt-3.5 min-h-[92px] w-full rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3"
-            />
+            >
+              <button
+                type="button"
+                onClick={handleApplyLaunchPromo}
+                aria-label={isHi ? 'MADADDO ऑफ़र लागू करें' : 'Apply MADADDO offer'}
+                className="relative flex w-full items-center gap-3 overflow-hidden rounded-xl bg-gradient-to-br from-[#F4B860] via-[#E59A2B] to-[#D98A1E] p-3.5 text-left shadow-lg shadow-black/25 cursor-pointer transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <span className="absolute right-2.5 top-2 rounded-full bg-[#0B2545]/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white/85">
+                  {isHi ? 'विज्ञापन' : 'Ad'}
+                </span>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/30">
+                  <Wallet className="h-5 w-5 text-[#0B2545]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#0B2545]/70">
+                    {isHi ? 'कोड: MADADDO' : 'Code: MADADDO'}
+                  </p>
+                  <p className="mt-0.5 text-[13px] font-extrabold leading-tight text-[#0B2545]">
+                    {isHi ? 'पहली बुकिंग पर ₹0 बुकिंग शुल्क' : '₹0 booking fee on your first order'}
+                  </p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0B2545] px-3 py-1.5 text-[11px] font-bold text-white">
+                  {isHi ? 'लागू करें' : 'Apply'}
+                  <ArrowRight className="h-3 w-3" />
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 
