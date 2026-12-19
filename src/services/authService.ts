@@ -1,7 +1,30 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { UserProfile, UserRole } from '../types';
+import type { Session, User } from '@supabase/supabase-js';
 
 const STORAGE_KEY = 'madadmitra_user_session';
+
+/**
+ * Session as returned by Supabase auth calls. Supabase may return `null`
+ * when a flow completes without an active session.
+ */
+export type AuthSession = Session | null;
+
+/**
+ * Authenticated user. Either a real Supabase `User`, or a plain offline
+ * demo object used when Supabase is not configured. The demo shape exposes
+ * the same fields consumers actually read so both branches stay compatible.
+ */
+export type AuthUser =
+  | User
+  | {
+      id: string;
+      email?: string;
+      phone?: string;
+      created_at?: string;
+      user_metadata?: Record<string, unknown>;
+      app_metadata?: Record<string, unknown>;
+    };
 
 export interface AuthState {
   user: UserProfile | null;
@@ -36,10 +59,8 @@ export function clearSession(): void {
 
 export interface AuthResponse {
   success: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  session?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  user?: any;
+  session?: AuthSession;
+  user?: AuthUser;
   message: string;
   isDemo?: boolean;
   errorCode?: string;
@@ -337,10 +358,8 @@ export interface SendEmailOtpResponse {
 
 export interface VerifyEmailOtpResponse {
   success: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  session?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  user?: any;
+  session?: AuthSession;
+  user?: AuthUser;
   message: string;
 }
 
