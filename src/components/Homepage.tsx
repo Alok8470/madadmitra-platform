@@ -284,8 +284,19 @@ export default function Homepage() {
                 <span className="absolute right-2.5 top-2 rounded-full bg-[#0B2545]/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white/85">
                   {isHi ? 'विज्ञापन' : 'Ad'}
                 </span>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/30">
-                  <Wallet className="h-5 w-5 text-[#0B2545]" />
+                <div className="relative shrink-0">
+                  <img
+                    src="/hero-helper.jpg"
+                    alt=""
+                    width={44}
+                    height={44}
+                    loading="eager"
+                    decoding="async"
+                    className="h-11 w-11 rounded-full object-cover object-[center_25%] shadow-sm ring-2 ring-white/70"
+                  />
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0B2545] ring-2 ring-[#E59A2B]">
+                    <ShieldCheck className="h-2.5 w-2.5 text-white" />
+                  </span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-black uppercase tracking-widest text-[#0B2545]/70">
